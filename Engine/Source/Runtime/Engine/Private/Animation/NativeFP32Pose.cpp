@@ -1,0 +1,142 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#include "NativeFP32Pose.h"
+
+#include "AutoRTFM.h"
+#include "Math/ScalarRegister.h"
+
+#if INTEL_ISPC
+#include "AnimationRuntime.ispc.generated.h"
+
+static_assert(sizeof(ispc::FTransform3f) == sizeof(FTransform3f), "ISPC and C++ FTransform3f sizes must match");
+static_assert(alignof(FTransform3f) >= alignof(ispc::FTransform3f), "C++ FTransform3f must satisfy ISPC alignment");
+static_assert(sizeof(ispc::FVector4f) == sizeof(FQuat4f), "ISPC FVector4f and C++ FQuat4f sizes must match");
+#endif
+
+namespace UE::Anim::Private
+{
+
+namespace
+{
+
+bool ValidateMatchingPoseSizes(const FNativeFP32Pose& SourcePose, const FNativeFP32Pose& ResultPose)
+{
+	return ensureMsgf(
+		SourcePose.Num() == ResultPose.Num(),
+		TEXT("Native FP32 pose sizes must match: source=%d result=%d"),
+		SourcePose.Num(),
+		ResultPose.Num());
+}
+
+} // namespace
+
+void BlendOverwrite(const FNativeFP32Pose& SourcePose, FNativeFP32Pose& ResultPose, float BlendWeight)
+{
+	if (!ValidateMatchingPoseSizes(SourcePose, ResultPose) || SourcePose.Num() == 0)
+	{
+		return;
+	}
+
+	const TConstArrayView<FTransform3f> SourceTransforms = SourcePose.GetTransforms();
+	TArray<FTransform3f>& ResultTransforms = ResultPose.GetMutableTransforms();
+
+#if INTEL_ISPC
+	UE_AUTORTFM_OPEN_NO_VALIDATION
+	{
+		AutoRTFM::RecordOpenWrite(ResultTransforms.GetData(), ResultTransforms.Num() * sizeof(FTransform3f));
+		ispc::BlendTransformOverwrite3f(
+			reinterpret_cast<const ispc::FTransform3f*>(SourceTransforms.GetData()),
+			reinterpret_cast<ispc::FTransform3f*>(ResultTransforms.GetData()),
+			BlendWeight,
+			SourceTransforms.Num());
+	};
+#else
+	const ScalarRegister Weight(BlendWeight);
+	for (int32 TransformIndex = 0; TransformIndex < SourceTransforms.Num(); ++TransformIndex)
+	{
+		const FTransform3f SourceTransform = SourceTransforms[TransformIndex];
+		ResultTransforms[TransformIndex] = SourceTransform * Weight;
+	}
+#endif
+}
+
+void BlendAccumulate(const FNativeFP32Pose& SourcePose, FNativeFP32Pose& ResultPose, float BlendWeight)
+{
+	if (!ValidateMatchingPoseSizes(SourcePose, ResultPose) || SourcePose.Num() == 0)
+	{
+		return;
+	}
+
+	const TConstArrayView<FTransform3f> SourceTransforms = SourcePose.GetTransforms();
+	TArray<FTransform3f>& ResultTransforms = ResultPose.GetMutableTransforms();
+
+#if INTEL_ISPC
+	UE_AUTORTFM_OPEN_NO_VALIDATION
+	{
+		AutoRTFM::RecordOpenWrite(ResultTransforms.GetData(), ResultTransforms.Num() * sizeof(FTransform3f));
+		ispc::BlendTransformAccumulate3f(
+			reinterpret_cast<const ispc::FTransform3f*>(SourceTransforms.GetData()),
+			reinterpret_cast<ispc::FTransform3f*>(ResultTransforms.GetData()),
+			BlendWeight,
+			SourceTransforms.Num());
+	};
+#else
+	const ScalarRegister Weight(BlendWeight);
+	for (int32 TransformIndex = 0; TransformIndex < SourceTransforms.Num(); ++TransformIndex)
+	{
+		const FTransform3f SourceTransform = SourceTransforms[TransformIndex];
+		ResultTransforms[TransformIndex].AccumulateWithShortestRotation(SourceTransform, Weight);
+	}
+#endif
+}
+
+void Lerp(
+	FNativeFP32Pose& PoseA,
+	const FNativeFP32Pose& PoseB,
+	float Alpha,
+	TConstArrayView<FBoneIndexType> RequiredBones)
+{
+	if (!ValidateMatchingPoseSizes(PoseB, PoseA) || RequiredBones.Num() == 0)
+	{
+		return;
+	}
+
+	for (FBoneIndexType BoneIndex : RequiredBones)
+	{
+		if (!ensureMsgf(PoseA.GetTransforms().IsValidIndex(BoneIndex), TEXT("Native FP32 pose bone index %u is out of range"), BoneIndex))
+		{
+			return;
+		}
+	}
+
+	TArray<FTransform3f>& ATransforms = PoseA.GetMutableTransforms();
+	const TConstArrayView<FTransform3f> BTransforms = PoseB.GetTransforms();
+
+#if INTEL_ISPC
+	UE_AUTORTFM_OPEN_NO_VALIDATION
+	{
+		AutoRTFM::RecordOpenWrite(ATransforms.GetData(), ATransforms.Num() * sizeof(FTransform3f));
+		ispc::LerpBoneTransforms3f(
+			reinterpret_cast<ispc::FTransform3f*>(ATransforms.GetData()),
+			reinterpret_cast<const ispc::FTransform3f*>(BTransforms.GetData()),
+			Alpha,
+			RequiredBones.GetData(),
+			RequiredBones.Num());
+	};
+#else
+	const ScalarRegister OneMinusAlpha(1.0f - Alpha);
+	const ScalarRegister BlendAlpha(Alpha);
+
+	for (FBoneIndexType BoneIndex : RequiredBones)
+	{
+		FTransform3f ATransform = ATransforms[BoneIndex];
+		const FTransform3f BTransform = BTransforms[BoneIndex];
+		ATransform *= OneMinusAlpha;
+		ATransform.AccumulateWithShortestRotation(BTransform, BlendAlpha);
+		ATransform.NormalizeRotation();
+		ATransforms[BoneIndex] = ATransform;
+	}
+#endif
+}
+
+} // namespace UE::Anim::Private
