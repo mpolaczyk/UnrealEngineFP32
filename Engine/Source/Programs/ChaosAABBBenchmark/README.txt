@@ -6,7 +6,8 @@ modify the engine module.
 Prerequisites:
   * Optimized MSVC x64 environment (for example, run from a VS developer prompt).
   * Engine\Source\ThirdParty\Intel\ISPC\bin\Windows\ispc.exe
-  * The AABB.ispc export TransformedAABBFloat with this signature:
+  * The AABB.ispc exports TransformedAABBFloat and
+    TransformedAABBFloatConservative with this signature:
       void TransformedAABBFloat(const FTransform3f&, const FVector3f&,
           const FVector3f&, FVector3f&, FVector3f&);
 
@@ -23,7 +24,9 @@ Chaos AABB.ispc, then links only the benchmark source and generated object.
 Generated products are kept under Engine\Intermediate\ChaosAABBBenchmark.
 
 Exit codes:
-  * 0: all outputs finite and ordered; no material inward bounds.
-  * 2: invalid/unordered output or material inward bounds. All inward bounds
-    are still reported. Material thresholds are 1e-8 for double and 1e-5
-    for float absolute units.
+  * 0: all outputs finite and ordered, double inward error is at most 1e-8,
+    and the conservative path has zero inward components.
+  * 2: invalid/unordered output, double threshold violation, or any
+    conservative inward component. Raw FP32 inward/outward errors are
+    diagnostic and are always reported. The targeted cases are identity,
+    cancellation, large translation, and degenerate bounds.

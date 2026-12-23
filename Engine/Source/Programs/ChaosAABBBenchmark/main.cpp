@@ -12,6 +12,13 @@
 
 namespace
 {
+enum class Path
+{
+	Double,
+	RawFloat,
+	Conservative
+};
+
 struct Vec3d
 {
 	double x;
@@ -48,7 +55,9 @@ struct ErrorStats
 	double maxAbs = 0.0;
 	double maxRelative = 0.0;
 	double maxInward = 0.0;
+	double maxOutward = 0.0;
 	std::size_t inwardCount = 0;
+	std::size_t outwardCount = 0;
 	std::size_t invalidCount = 0;
 	std::size_t maxErrorCase = 0;
 	std::size_t maxInwardCase = 0;
@@ -152,7 +161,7 @@ double Component(const Vec3d& value, int index)
 	return index == 0 ? value.x : index == 1 ? value.y : value.z;
 }
 
-ErrorStats Compare(const std::vector<Case>& cases, bool floatPath)
+ErrorStats Compare(const std::vector<Case>& cases, Path path)
 {
 	ErrorStats stats;
 	for (std::size_t i = 0; i < cases.size(); ++i)
@@ -162,10 +171,18 @@ ErrorStats Compare(const std::vector<Case>& cases, bool floatPath)
 		Vec3d actualMin{};
 		Vec3d actualMax{};
 
-		if (floatPath)
+		if (path == Path::RawFloat)
 		{
 			ispc::FVector3f outMin{}, outMax{};
 			ispc::TransformedAABBFloat(
+				input.transformFloat, input.minFloat, input.maxFloat, outMin, outMax);
+			actualMin = Load(outMin);
+			actualMax = Load(outMax);
+		}
+		else if (path == Path::Conservative)
+		{
+			ispc::FVector3f outMin{}, outMax{};
+			ispc::TransformedAABBFloatConservative(
 				input.transformFloat, input.minFloat, input.maxFloat, outMin, outMax);
 			actualMin = Load(outMin);
 			actualMax = Load(outMax);
@@ -210,6 +227,7 @@ ErrorStats Compare(const std::vector<Case>& cases, bool floatPath)
 			const double inwardMin = gotMin - refMin;
 			const double inwardMax = refMax - gotMax;
 			const double inward = std::max(0.0, std::max(inwardMin, inwardMax));
+			const double outward = std::max(0.0, std::max(-inwardMin, -inwardMax));
 			if (inward > 0.0)
 			{
 				++stats.inwardCount;
@@ -218,6 +236,11 @@ ErrorStats Compare(const std::vector<Case>& cases, bool floatPath)
 					stats.maxInward = inward;
 					stats.maxInwardCase = i;
 				}
+			}
+			if (outward > 0.0)
+			{
+				++stats.outwardCount;
+				stats.maxOutward = std::max(stats.maxOutward, outward);
 			}
 		}
 	}
@@ -232,6 +255,8 @@ struct TimingBuffers
 	std::vector<ispc::FVector> doubleMax;
 	std::vector<ispc::FVector3f> floatMin;
 	std::vector<ispc::FVector3f> floatMax;
+	std::vector<ispc::FVector3f> conservativeMin;
+	std::vector<ispc::FVector3f> conservativeMax;
 };
 
 TimingBuffers MakeTimingBuffers(std::size_t count)
@@ -240,23 +265,31 @@ TimingBuffers MakeTimingBuffers(std::size_t count)
 		std::vector<ispc::FVector>(count),
 		std::vector<ispc::FVector>(count),
 		std::vector<ispc::FVector3f>(count),
+		std::vector<ispc::FVector3f>(count),
+		std::vector<ispc::FVector3f>(count),
 		std::vector<ispc::FVector3f>(count)};
 }
 
 double RunTimed(
 	const std::vector<Case>& cases,
-	bool floatPath,
+	Path path,
 	std::size_t repetitions,
 	TimingBuffers& buffers)
 {
 	const std::size_t count = cases.size();
 	for (std::size_t i = 0; i != count; ++i)
 	{
-		if (floatPath)
+		if (path == Path::RawFloat)
 		{
 			ispc::TransformedAABBFloat(
 				cases[i].transformFloat, cases[i].minFloat, cases[i].maxFloat,
 				buffers.floatMin[i], buffers.floatMax[i]);
+		}
+		else if (path == Path::Conservative)
+		{
+			ispc::TransformedAABBFloatConservative(
+				cases[i].transformFloat, cases[i].minFloat, cases[i].maxFloat,
+				buffers.conservativeMin[i], buffers.conservativeMax[i]);
 		}
 		else
 		{
@@ -271,11 +304,17 @@ double RunTimed(
 	{
 		for (std::size_t i = 0; i != count; ++i)
 		{
-			if (floatPath)
+			if (path == Path::RawFloat)
 			{
 				ispc::TransformedAABBFloat(
 					cases[i].transformFloat, cases[i].minFloat, cases[i].maxFloat,
 					buffers.floatMin[i], buffers.floatMax[i]);
+			}
+			else if (path == Path::Conservative)
+			{
+				ispc::TransformedAABBFloatConservative(
+					cases[i].transformFloat, cases[i].minFloat, cases[i].maxFloat,
+					buffers.conservativeMin[i], buffers.conservativeMax[i]);
 			}
 			else
 			{
@@ -289,13 +328,22 @@ double RunTimed(
 		std::chrono::steady_clock::now() - start).count();
 
 	double checksum = 0.0;
-	if (floatPath)
+	if (path == Path::RawFloat)
 	{
 		for (std::size_t i = 0; i != count; ++i)
 		{
 			checksum += buffers.floatMin[i].V[0] + buffers.floatMin[i].V[1] +
 				buffers.floatMin[i].V[2] + buffers.floatMax[i].V[0] +
 				buffers.floatMax[i].V[1] + buffers.floatMax[i].V[2];
+		}
+	}
+	else if (path == Path::Conservative)
+	{
+		for (std::size_t i = 0; i != count; ++i)
+		{
+			checksum += buffers.conservativeMin[i].V[0] + buffers.conservativeMin[i].V[1] +
+				buffers.conservativeMin[i].V[2] + buffers.conservativeMax[i].V[0] +
+				buffers.conservativeMax[i].V[1] + buffers.conservativeMax[i].V[2];
 		}
 	}
 	else
@@ -324,6 +372,37 @@ double Median(std::vector<double> samples)
 	return 0.5 * (upper + *(middle - 1));
 }
 
+Case MakeCase(
+	std::array<float, 3> min,
+	std::array<float, 3> max,
+	std::array<float, 4> rotation,
+	std::array<float, 3> translation,
+	std::array<float, 3> scale)
+{
+	Case value;
+	for (int i = 0; i != 3; ++i)
+	{
+		value.minFloat.V[i] = min[i];
+		value.maxFloat.V[i] = max[i];
+		value.min.V[i] = static_cast<double>(min[i]);
+		value.max.V[i] = static_cast<double>(max[i]);
+		value.transformFloat.Translation.V.v[i] = translation[i];
+		value.transform.Translation.V[i] = static_cast<double>(translation[i]);
+		value.transformFloat.Scale3D.V.v[i] = scale[i];
+		value.transform.Scale3D.V[i] = static_cast<double>(scale[i]);
+	}
+	for (int i = 0; i != 4; ++i)
+	{
+		value.transformFloat.Rotation.V.v[i] = rotation[i];
+		value.transform.Rotation.V[i] = static_cast<double>(rotation[i]);
+	}
+	value.transformFloat.Translation.V.v[3] = 0.0f;
+	value.transformFloat.Scale3D.V.v[3] = 0.0f;
+	value.transform.Translation.V[3] = 0.0;
+	value.transform.Scale3D.V[3] = 0.0;
+	return value;
+}
+
 std::vector<Case> MakeCases()
 {
 	std::mt19937 rng(0xAABB59u);
@@ -333,7 +412,24 @@ std::vector<Case> MakeCases()
 	std::uniform_real_distribution<float> quaternion(-1.0f, 1.0f);
 
 	std::vector<Case> cases;
-	cases.reserve(4096);
+	cases.reserve(4100);
+	cases.push_back(MakeCase(
+		{-1.0f, -2.0f, -3.0f}, {2.0f, 4.0f, 8.0f},
+		{0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f},
+		{1.0f, 1.0f, 1.0f}));
+	cases.push_back(MakeCase(
+		{100000000.0f, -100000000.0f, 1024.0f},
+		{100001024.0f, -99998976.0f, 2048.0f},
+		{0.0f, 0.0f, 0.0f, 1.0f}, {-100000000.0f, 100000000.0f, -1024.0f},
+		{1.0f, 1.0f, 1.0f}));
+	cases.push_back(MakeCase(
+		{-1000.01f, -2000.02f, -3000.03f}, {1000.01f, 2000.02f, 3000.03f},
+		{0.0f, 0.0f, 0.0f, 1.0f}, {1.0e6f, -1.0e6f, 3.0e5f},
+		{1.0f, 1.0f, 1.0f}));
+	cases.push_back(MakeCase(
+		{7.0f, -4.0f, 9.0f}, {7.0f, -4.0f, 9.0f},
+		{0.38268343f, 0.0f, 0.0f, 0.9238795f}, {12.0f, -8.0f, 4.0f},
+		{-2.0f, 0.5f, -3.0f}));
 	for (std::size_t i = 0; i != 4096; ++i)
 	{
 		const float cx = coordinate(rng);
@@ -412,32 +508,45 @@ std::vector<Case> MakeCases()
 int main()
 {
 	const std::vector<Case> cases = MakeCases();
-	const ErrorStats doubleStats = Compare(cases, false);
-	const ErrorStats floatStats = Compare(cases, true);
+	const ErrorStats doubleStats = Compare(cases, Path::Double);
+	const ErrorStats rawStats = Compare(cases, Path::RawFloat);
+	const ErrorStats conservativeStats = Compare(cases, Path::Conservative);
 	TimingBuffers buffers = MakeTimingBuffers(cases.size());
 	std::vector<double> floatSamples;
 	std::vector<double> doubleSamples;
+	std::vector<double> conservativeSamples;
 	floatSamples.reserve(12);
 	doubleSamples.reserve(12);
+	conservativeSamples.reserve(12);
 
-	for (int pair = 0; pair != 12; ++pair)
+	const std::array<std::array<Path, 3>, 6> orders = {{
+		{Path::Double, Path::RawFloat, Path::Conservative},
+		{Path::Double, Path::Conservative, Path::RawFloat},
+		{Path::RawFloat, Path::Double, Path::Conservative},
+		{Path::RawFloat, Path::Conservative, Path::Double},
+		{Path::Conservative, Path::Double, Path::RawFloat},
+		{Path::Conservative, Path::RawFloat, Path::Double}}};
+	for (int round = 0; round != 12; ++round)
 	{
-		const bool floatFirst = pair % 2 == 0;
-		const double first = RunTimed(cases, floatFirst, 200, buffers);
-		const double second = RunTimed(cases, !floatFirst, 200, buffers);
-		if (floatFirst)
+		const auto& order = orders[round % orders.size()];
+		std::array<double, 3> sample{};
+		for (int i = 0; i != 3; ++i)
 		{
-			floatSamples.push_back(first);
-			doubleSamples.push_back(second);
+			sample[i] = RunTimed(cases, order[i], 200, buffers);
 		}
-		else
+		for (int i = 0; i != 3; ++i)
 		{
-			doubleSamples.push_back(first);
-			floatSamples.push_back(second);
+			switch (order[i])
+			{
+			case Path::Double: doubleSamples.push_back(sample[i]); break;
+			case Path::RawFloat: floatSamples.push_back(sample[i]); break;
+			case Path::Conservative: conservativeSamples.push_back(sample[i]); break;
+			}
 		}
 	}
-	std::printf("timing_pairs=12 median_float_ns_per_box=%.3f median_double_ns_per_box=%.3f\n",
-		Median(floatSamples), Median(doubleSamples));
+	std::printf(
+		"timing_rounds=12 median_raw_float_ns_per_box=%.3f median_conservative_ns_per_box=%.3f median_double_ns_per_box=%.3f\n",
+		Median(floatSamples), Median(conservativeSamples), Median(doubleSamples));
 
 	std::printf(
 		"double max_abs=%.17g max_relative=%.17g inward_count=%zu max_inward=%.17g error_case=%zu inward_case=%zu invalid_count=%zu\n",
@@ -445,11 +554,21 @@ int main()
 		doubleStats.maxInward, doubleStats.maxErrorCase, doubleStats.maxInwardCase,
 		doubleStats.invalidCount);
 	std::printf(
-		"float  max_abs=%.17g max_relative=%.17g inward_count=%zu max_inward=%.17g error_case=%zu inward_case=%zu invalid_count=%zu\n",
-		floatStats.maxAbs, floatStats.maxRelative, floatStats.inwardCount,
-		floatStats.maxInward, floatStats.maxErrorCase, floatStats.maxInwardCase,
-		floatStats.invalidCount);
+		"raw_float max_abs=%.17g max_relative=%.17g inward_count=%zu max_inward=%.17g outward_count=%zu max_outward=%.17g error_case=%zu inward_case=%zu invalid_count=%zu\n",
+		rawStats.maxAbs, rawStats.maxRelative, rawStats.inwardCount,
+		rawStats.maxInward, rawStats.outwardCount, rawStats.maxOutward,
+		rawStats.maxErrorCase, rawStats.maxInwardCase, rawStats.invalidCount);
+	std::printf(
+		"conservative max_abs=%.17g max_relative=%.17g inward_count=%zu max_inward=%.17g outward_count=%zu max_outward=%.17g error_case=%zu inward_case=%zu invalid_count=%zu\n",
+		conservativeStats.maxAbs, conservativeStats.maxRelative, conservativeStats.inwardCount,
+		conservativeStats.maxInward, conservativeStats.outwardCount, conservativeStats.maxOutward,
+		conservativeStats.maxErrorCase, conservativeStats.maxInwardCase,
+		conservativeStats.invalidCount);
 	const bool materialError =
-		doubleStats.maxInward > 1.0e-8 || floatStats.maxInward > 1.0e-5;
-	return (!materialError && doubleStats.invalidCount == 0 && floatStats.invalidCount == 0) ? 0 : 2;
+		doubleStats.maxInward > 1.0e-8 ||
+		doubleStats.invalidCount != 0 ||
+		rawStats.invalidCount != 0 ||
+		conservativeStats.invalidCount != 0 ||
+		conservativeStats.inwardCount != 0;
+	return materialError ? 2 : 0;
 }
