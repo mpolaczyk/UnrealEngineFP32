@@ -36,6 +36,15 @@ struct FAnimPoseDecompressionData
 			const BoneTrackArray& InRotationPairs,
 			const BoneTrackArray& InTranslationPairs,
 			const BoneTrackArray& InScalePairs,
+			TArrayView<FTransform3f> InOutAtoms)
+		: FAnimPoseDecompressionData(InRotationPairs, InTranslationPairs, InScalePairs,
+			reinterpret_cast<uint8*>(InOutAtoms.GetData()), InOutAtoms.Num(), EAnimationPoseFormatType::AnimBP3f)
+	{}
+
+	FAnimPoseDecompressionData(
+			const BoneTrackArray& InRotationPairs,
+			const BoneTrackArray& InTranslationPairs,
+			const BoneTrackArray& InScalePairs,
 			uint8* InPoseBufferData,
 			uint32 InNumBones,
 			EAnimationPoseFormatType InPoseFormat)
@@ -79,6 +88,7 @@ struct FAnimPoseDecompressionData
 
 	// Returns a raw pointer to the pose buffer data
 	// For the AnimBP pose format, this is: FTransform*
+	// For the AnimBP3f pose format, this is: FTransform3f*
 	// For the UAF pose format (FPoseValueBundle), this is: TBoundValueMap<FBoneTransformAnimationAttribute>*
 	// For the UAF pose format (FLODPose), this is: nullptr (@see GetOutAtomRotations)
 	uint8* GetPoseBufferData() const

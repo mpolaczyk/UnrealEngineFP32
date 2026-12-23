@@ -87,7 +87,10 @@ enum class EAnimationPoseFormatType : uint8
 
 	// Uses FPoseValueBundle
 	UAF,
+
+	// Contiguous FTransform3f bone transforms, not FCompactPose storage.
+	AnimBP3f,
 };
 
 // How many animation pose formats are supported, @see EAnimationPoseFormatType
-static constexpr uint32 NUM_ANIMATION_POSE_FORMAT_TYPES = 2;
+static constexpr uint32 NUM_ANIMATION_POSE_FORMAT_TYPES = 3;

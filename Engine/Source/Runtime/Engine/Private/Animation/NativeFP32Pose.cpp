@@ -2,6 +2,8 @@
 
 #include "NativeFP32Pose.h"
 
+#include "Animation/AnimBoneCompressionCodec.h"
+#include "Animation/AnimBoneDecompressionData.h"
 #include "AutoRTFM.h"
 #include "Math/ScalarRegister.h"
 
@@ -29,6 +31,25 @@ bool ValidateMatchingPoseSizes(const FNativeFP32Pose& SourcePose, const FNativeF
 }
 
 } // namespace
+
+void DecompressPose3f(const UAnimBoneCompressionCodec& Codec, FAnimSequenceDecompressionContext& Context,
+	const BoneTrackArray& RotationPairs, const BoneTrackArray& TranslationPairs, const BoneTrackArray& ScalePairs,
+	FNativeFP32Pose& OutPose)
+{
+	if (RotationPairs.IsEmpty() && TranslationPairs.IsEmpty() && ScalePairs.IsEmpty())
+	{
+		return;
+	}
+
+	if (!ensureMsgf(Codec.SupportsPoseFormat(EAnimationPoseFormatType::AnimBP3f),
+		TEXT("Bone codec does not support native FP32 pose decompression")))
+	{
+		return;
+	}
+
+	const FAnimPoseDecompressionData Data(RotationPairs, TranslationPairs, ScalePairs, MakeArrayView(OutPose.GetMutableTransforms()));
+	Codec.DecompressPose(Context, Data);
+}
 
 void BlendOverwrite(const FNativeFP32Pose& SourcePose, FNativeFP32Pose& ResultPose, float BlendWeight)
 {
