@@ -103,10 +103,13 @@ class UAnimBoneCompressionCodec_ACLBase : public UAnimBoneCompressionCodec
 	// Default implementation for the AnimBP pose format
 	template<class CodecObjectType>
 	static void DecompressPose_AnimBP(const UAnimBoneCompressionCodec_ACLBase* Codec, FAnimSequenceDecompressionContext& DecompContext, const UE::Anim::FAnimPoseDecompressionData& DecompressionData);
+
+	template<class CodecObjectType>
+	static void DecompressPose_AnimBP3f(const UAnimBoneCompressionCodec_ACLBase* Codec, FAnimSequenceDecompressionContext& DecompContext, const UE::Anim::FAnimPoseDecompressionData& DecompressionData);
 };
 
-template<class CodecObjectType>
-inline void UAnimBoneCompressionCodec_ACLBase::DecompressPose_AnimBP(const UAnimBoneCompressionCodec_ACLBase* Codec, FAnimSequenceDecompressionContext& DecompContext, const UE::Anim::FAnimPoseDecompressionData& DecompressionData)
+template<class CodecObjectType, typename TransformType, template<bool> class OutputWriterType, bool bValidateMappings>
+inline void DecompressPose_AnimBPImpl(const UAnimBoneCompressionCodec_ACLBase* Codec, FAnimSequenceDecompressionContext& DecompContext, const UE::Anim::FAnimPoseDecompressionData& DecompressionData)
 {
 	using DecompressionSettingsType = typename CodecObjectType::DecompressionSettingsType;
 	using AnimDataType = typename CodecObjectType::AnimDataType;
@@ -123,14 +126,24 @@ inline void UAnimBoneCompressionCodec_ACLBase::DecompressPose_AnimBP(const UAnim
 	const acl::compressed_tracks* CompressedClipData = ACLContext.get_compressed_tracks();
 	check(CompressedClipData != nullptr && CompressedClipData->is_valid(false).empty());
 
-	const float Time = DecompContext.GetEvaluationTime();
+	// Seek first so ACL can prefetch while we build the track map.
+	ACLContext.seek(DecompContext.GetEvaluationTime(), get_rounding_policy(DecompContext.Interpolation));
 
-	// Seek first, we'll start prefetching ahead right away
-	ACLContext.seek(Time, get_rounding_policy(DecompContext.Interpolation));
+	const FAtomIndices* TrackToAtomsMap;
+	if constexpr (bValidateMappings)
+	{
+		TrackToAtomsMap = BuildTrackToAtomsMapChecked(CompressedClipData, DecompressionData.GetRotationPairs(), DecompressionData.GetTranslationPairs(), DecompressionData.GetScalePairs(), DecompressionData.GetNumBones());
+		if (TrackToAtomsMap == nullptr)
+		{
+			return;
+		}
+	}
+	else
+	{
+		TrackToAtomsMap = BuildTrackToAtomsMap(CompressedClipData, DecompressionData.GetRotationPairs(), DecompressionData.GetTranslationPairs(), DecompressionData.GetScalePairs());
+	}
 
-	TArrayView<FTransform> OutAtoms = MakeArrayView((FTransform*)DecompressionData.GetPoseBufferData(), DecompressionData.GetNumBones());
-
-	const FAtomIndices* TrackToAtomsMap = BuildTrackToAtomsMap(CompressedClipData, DecompressionData.GetRotationPairs(), DecompressionData.GetTranslationPairs(), DecompressionData.GetScalePairs());
+	TArrayView<TransformType> OutAtoms = MakeArrayView(reinterpret_cast<TransformType*>(DecompressionData.GetPoseBufferData()), DecompressionData.GetNumBones());
 
 	// We will decompress the whole pose even if we only care about a smaller subset of bone tracks.
 	// This ensures we read the compressed pose data once, linearly.
@@ -144,7 +157,7 @@ inline void UAnimBoneCompressionCodec_ACLBase::DecompressPose_AnimBP(const UAnim
 		// stripped, no need for the bind pose.
 		constexpr bool bUseBindPose = true;
 
-		FUEOutputWriter<bUseBindPose> PoseWriter(DecompContext.GetRefLocalPoses(), DecompContext.GetTrackToSkeletonMap(), TrackToAtomsMap, OutAtoms);
+		OutputWriterType<bUseBindPose> PoseWriter(DecompContext.GetRefLocalPoses(), DecompContext.GetTrackToSkeletonMap(), TrackToAtomsMap, OutAtoms);
 		ACLContext.decompress_tracks(PoseWriter);
 	}
 	else
@@ -153,7 +166,19 @@ inline void UAnimBoneCompressionCodec_ACLBase::DecompressPose_AnimBP(const UAnim
 		// We also output the regular identity if bind pose stripping isn't enabled.
 		constexpr bool bUseBindPose = false;
 
-		FUEOutputWriter<bUseBindPose> PoseWriter(TrackToAtomsMap, OutAtoms);
+		OutputWriterType<bUseBindPose> PoseWriter(TrackToAtomsMap, OutAtoms);
 		ACLContext.decompress_tracks(PoseWriter);
 	}
+}
+
+template<class CodecObjectType>
+inline void UAnimBoneCompressionCodec_ACLBase::DecompressPose_AnimBP(const UAnimBoneCompressionCodec_ACLBase* Codec, FAnimSequenceDecompressionContext& DecompContext, const UE::Anim::FAnimPoseDecompressionData& DecompressionData)
+{
+	DecompressPose_AnimBPImpl<CodecObjectType, FTransform, FUEOutputWriter, false>(Codec, DecompContext, DecompressionData);
+}
+
+template<class CodecObjectType>
+inline void UAnimBoneCompressionCodec_ACLBase::DecompressPose_AnimBP3f(const UAnimBoneCompressionCodec_ACLBase* Codec, FAnimSequenceDecompressionContext& DecompContext, const UE::Anim::FAnimPoseDecompressionData& DecompressionData)
+{
+	DecompressPose_AnimBPImpl<CodecObjectType, FTransform3f, FUEOutputWriter3f, true>(Codec, DecompContext, DecompressionData);
 }

@@ -163,6 +163,71 @@ struct FUEOutputWriter final : public acl::track_writer
 };
 
 /*
+ * FP32 output pose writer that can selectively skip certain tracks.
+ */
+template<bool bUseBindPose>
+struct FUEOutputWriter3f final : public acl::track_writer
+{
+	// Raw pointers for performance reasons, caller is responsible for ensuring data is valid
+	const FTransform* RefPoses;
+	const FTrackToSkeletonMap* TrackToBoneMapping;
+	const FAtomIndices* TrackToAtomsMap;
+	FTransform3f* Atoms;
+
+	FUEOutputWriter3f(const FAtomIndices* TrackToAtomsMap_, TArrayView<FTransform3f>& Atoms_)
+		: RefPoses(nullptr)
+		, TrackToBoneMapping(nullptr)
+		, TrackToAtomsMap(TrackToAtomsMap_)
+		, Atoms(Atoms_.GetData())
+	{}
+
+	FUEOutputWriter3f(const TArrayView<const FTransform>& RefPoses_, const TArrayView<const FTrackToSkeletonMap>& TrackToSkeletonMap, const FAtomIndices* TrackToAtomsMap_, TArrayView<FTransform3f>& Atoms_)
+		: RefPoses(RefPoses_.GetData())
+		, TrackToBoneMapping(TrackToSkeletonMap.GetData())
+		, TrackToAtomsMap(TrackToAtomsMap_)
+		, Atoms(Atoms_.GetData())
+	{}
+
+	FORCEINLINE_DEBUGGABLE bool skip_track_rotation(uint32_t BoneIndex) const { return TrackToAtomsMap[BoneIndex].Rotation == 0xFFFF; }
+	FORCEINLINE_DEBUGGABLE bool skip_track_translation(uint32_t BoneIndex) const { return TrackToAtomsMap[BoneIndex].Translation == 0xFFFF; }
+	FORCEINLINE_DEBUGGABLE bool skip_track_scale(uint32_t BoneIndex) const { return TrackToAtomsMap[BoneIndex].Scale == 0xFFFF; }
+
+	static constexpr acl::default_sub_track_mode get_default_rotation_mode() { return bUseBindPose ? acl::default_sub_track_mode::variable : acl::default_sub_track_mode::constant; }
+	static constexpr acl::default_sub_track_mode get_default_translation_mode() { return bUseBindPose ? acl::default_sub_track_mode::variable : acl::default_sub_track_mode::constant; }
+	static constexpr acl::default_sub_track_mode get_default_scale_mode() { return bUseBindPose ? acl::default_sub_track_mode::variable : acl::default_sub_track_mode::legacy; }
+
+	FORCEINLINE_DEBUGGABLE rtm::quatf RTM_SIMD_CALL get_variable_default_rotation(uint32_t TrackIndex) const
+	{
+		return UEQuatToACL(RefPoses[TrackToBoneMapping[TrackIndex].BoneTreeIndex].GetRotation());
+	}
+
+	FORCEINLINE_DEBUGGABLE rtm::vector4f RTM_SIMD_CALL get_variable_default_translation(uint32_t TrackIndex) const
+	{
+		return UEVector3ToACL(RefPoses[TrackToBoneMapping[TrackIndex].BoneTreeIndex].GetTranslation());
+	}
+
+	FORCEINLINE_DEBUGGABLE rtm::vector4f RTM_SIMD_CALL get_variable_default_scale(uint32_t TrackIndex) const
+	{
+		return UEVector3ToACL(RefPoses[TrackToBoneMapping[TrackIndex].BoneTreeIndex].GetScale3D());
+	}
+
+	FORCEINLINE_DEBUGGABLE void RTM_SIMD_CALL write_rotation(uint32_t BoneIndex, rtm::quatf_arg0 Rotation)
+	{
+		Atoms[TrackToAtomsMap[BoneIndex].Rotation].SetRotation(ACLQuatToUE(Rotation));
+	}
+
+	FORCEINLINE_DEBUGGABLE void RTM_SIMD_CALL write_translation(uint32_t BoneIndex, rtm::vector4f_arg0 Translation)
+	{
+		Atoms[TrackToAtomsMap[BoneIndex].Translation].SetTranslation(ACLVector3ToUE(Translation));
+	}
+
+	FORCEINLINE_DEBUGGABLE void RTM_SIMD_CALL write_scale(uint32_t BoneIndex, rtm::vector4f_arg0 Scale)
+	{
+		Atoms[TrackToAtomsMap[BoneIndex].Scale].SetScale3D(ACLVector3ToUE(Scale));
+	}
+};
+
+/*
  * Output pose writer that can selectively skip certain tracks.
  */
 template<bool bUseBindPose>
@@ -427,6 +492,45 @@ inline const FAtomIndices* BuildTrackToAtomsMap(
 	}
 
 	return TrackToAtomsMap;
+}
+
+inline bool ValidateTrackToAtomsPairs(const BoneTrackArray& Pairs, uint32 NumTracks, uint32 NumBones)
+{
+	for (const BoneTrackPair& Pair : Pairs)
+	{
+		if (Pair.TrackIndex < 0 || static_cast<uint32>(Pair.TrackIndex) >= NumTracks)
+		{
+			ensureMsgf(false, TEXT("ACL AnimBP3f mapping has invalid track index %d for %u compressed tracks"), Pair.TrackIndex, NumTracks);
+			return false;
+		}
+
+		// FAtomIndices stores uint16 destinations with 0xFFFF reserved for skipped channels.
+		if (Pair.AtomIndex < 0 || Pair.AtomIndex >= 0xFFFF || static_cast<uint32>(Pair.AtomIndex) >= NumBones)
+		{
+			ensureMsgf(false, TEXT("ACL AnimBP3f mapping has invalid atom index %d for %u output bones"), Pair.AtomIndex, NumBones);
+			return false;
+		}
+	}
+
+	return true;
+}
+
+inline const FAtomIndices* BuildTrackToAtomsMapChecked(
+	const acl::compressed_tracks* CompressedClipData,
+	const BoneTrackArray& RotationPairs,
+	const BoneTrackArray& TranslationPairs,
+	const BoneTrackArray& ScalePairs,
+	uint32 NumBones)
+{
+	const uint32 NumTracks = CompressedClipData->get_num_tracks();
+	if (!ValidateTrackToAtomsPairs(RotationPairs, NumTracks, NumBones)
+		|| !ValidateTrackToAtomsPairs(TranslationPairs, NumTracks, NumBones)
+		|| (&ScalePairs != &RotationPairs && !ValidateTrackToAtomsPairs(ScalePairs, NumTracks, NumBones)))
+	{
+		return nullptr;
+	}
+
+	return BuildTrackToAtomsMap(CompressedClipData, RotationPairs, TranslationPairs, ScalePairs);
 }
 
 template<class ACLContextType>

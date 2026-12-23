@@ -95,4 +95,5 @@ UAnimBoneCompressionCodec_ACLSafe::FDecompressionFun UAnimBoneCompressionCodec_A
 {
 	&UAnimBoneCompressionCodec_ACLBase::DecompressPose_AnimBP<UAnimBoneCompressionCodec_ACLSafe>,
 	nullptr,
+	&UAnimBoneCompressionCodec_ACLBase::DecompressPose_AnimBP3f<UAnimBoneCompressionCodec_ACLSafe>,
 };

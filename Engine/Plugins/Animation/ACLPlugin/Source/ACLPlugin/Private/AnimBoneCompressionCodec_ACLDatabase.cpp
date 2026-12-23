@@ -356,4 +356,5 @@ UAnimBoneCompressionCodec_ACLDatabase::FDecompressionFun UAnimBoneCompressionCod
 {
 	&UAnimBoneCompressionCodec_ACLBase::DecompressPose_AnimBP<UAnimBoneCompressionCodec_ACLDatabase>,
 	nullptr,
+	&UAnimBoneCompressionCodec_ACLBase::DecompressPose_AnimBP3f<UAnimBoneCompressionCodec_ACLDatabase>,
 };
