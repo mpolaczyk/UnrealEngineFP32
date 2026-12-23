@@ -1,0 +1,48 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#ifndef RAW_FLOAT_TRANSFORM_ISPH
+#define RAW_FLOAT_TRANSFORM_ISPH
+
+#include "Math/Transform.isph"
+
+// Keep the engine pose ABI at the boundary, not in the blend arithmetic.
+inline uniform FTransform3f NarrowTransformToFloat(const uniform FTransform& Transform)
+{
+	uniform FTransform3f Result;
+	Result.Rotation = ConvertVector4NativeTo4f(Transform.Rotation);
+	Result.Translation = ConvertVector4NativeTo4f(Transform.Translation);
+	Result.Scale3D = ConvertVector4NativeTo4f(Transform.Scale3D);
+	return Result;
+}
+
+inline uniform FTransform WidenTransformToDouble(const uniform FTransform3f& Transform)
+{
+	uniform FTransform Result;
+	Result.Rotation = ConvertVector4fTo4Native(Transform.Rotation);
+	Result.Translation = ConvertVector4fTo4Native(Transform.Translation);
+	Result.Scale3D = ConvertVector4fTo4Native(Transform.Scale3D);
+	return Result;
+}
+
+inline uniform float DotQuaternionFloat(const uniform FVector4f& A, const uniform FVector4f& B)
+{
+	const uniform FVector4f P = A * B;
+	return (P.V[0] + P.V[2]) + (P.V[1] + P.V[3]);
+}
+
+inline uniform FVector4f AccumulateQuaternionShortestPathFloat(const uniform FVector4f& A, const uniform FVector4f& B)
+{
+	return A + B * select(DotQuaternionFloat(A, B) >= 0.0f, 1.0f, -1.0f);
+}
+
+inline uniform FVector4f NormalizeQuaternionFloat(const uniform FVector4f& Value)
+{
+	const uniform float SquareSum = DotQuaternionFloat(Value, Value);
+	if (SquareSum >= FLOAT_SMALL_NUMBER)
+	{
+		return Value * rsqrt(SquareSum);
+	}
+	return Float0001;
+}
+
+#endif

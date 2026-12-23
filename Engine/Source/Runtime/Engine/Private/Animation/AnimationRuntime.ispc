@@ -7,7 +7,7 @@
 #include "Math/Matrix.isph"
 #include "Math/Quat.isph"
 #include "Math/Transform.isph"
-#include "Math/WideVector.isph"
+#include "RawFloatTransform.isph"
 
 #define INDEX_NONE -1
 
@@ -28,7 +28,12 @@ export void BlendTransformOverwrite(const uniform FTransform SourcePose[],
 {
 	for(uniform int BoneIndex = 0; BoneIndex < NumBones; BoneIndex++)
 	{
-		ResultPose[BoneIndex] = SourcePose[BoneIndex] * BlendWeight;
+		const uniform FTransform3f Source = NarrowTransformToFloat(SourcePose[BoneIndex]);
+		uniform FTransform3f Result;
+		Result.Rotation = Source.Rotation * BlendWeight;
+		Result.Translation = Source.Translation * BlendWeight;
+		Result.Scale3D = Source.Scale3D * BlendWeight;
+		ResultPose[BoneIndex] = WidenTransformToDouble(Result);
 	}
 }
 
@@ -39,16 +44,16 @@ export void BlendTransformAccumulate(const uniform FTransform SourcePose[],
 {
 	for(uniform int BoneIndex = 0; BoneIndex < NumBones; BoneIndex++)
 	{
-		const uniform FTransform Source = SourcePose[BoneIndex];
-		uniform FTransform Dest = ResultPose[BoneIndex];
+		const uniform FTransform3f Source = NarrowTransformToFloat(SourcePose[BoneIndex]);
+		uniform FTransform3f Dest = NarrowTransformToFloat(ResultPose[BoneIndex]);
 
-		const uniform FVector4 BlendedRotation = Source.Rotation * BlendWeight;
-		Dest.Rotation = VectorAccumulateQuaternionShortestPath(Dest.Rotation, BlendedRotation);
+		const uniform FVector4f BlendedRotation = Source.Rotation * BlendWeight;
+		Dest.Rotation = AccumulateQuaternionShortestPathFloat(Dest.Rotation, BlendedRotation);
 
-		Dest.Translation = VectorMultiplyAdd(Source.Translation, BlendWeight, Dest.Translation);
-		Dest.Scale3D = VectorMultiplyAdd(Source.Scale3D, BlendWeight, Dest.Scale3D);
+		Dest.Translation = Source.Translation * BlendWeight + Dest.Translation;
+		Dest.Scale3D = Source.Scale3D * BlendWeight + Dest.Scale3D;
 
-		ResultPose[BoneIndex] = Dest;
+		ResultPose[BoneIndex] = WidenTransformToDouble(Dest);
 	}
 }
 
@@ -515,75 +520,16 @@ export void LerpBoneTransforms(uniform FTransform ATransformData[],
 
 	const uniform float OneMinusAlpha = 1 - Alpha;
 
-	uniform int NumOfBonesBase = NumOfBones & ~(programCount-1);
-
-	for (uniform int Index = 0; Index < NumOfBonesBase; Index+=programCount/4)
+	for (uniform int Index = 0; Index < NumOfBones; Index++)
 	{
-		uniform int BoneIndex[programCount / 4];
-
-		for (uniform int i = 0; i < programCount / 4; i++)
-		{
-			BoneIndex[i] = RequiredBonesArray[Index + i] * 3;
-		}
-		uniform int *uniform pBoneIndex = (uniform int* uniform)&BoneIndex;
-
-		// Do rotation work
-		uniform WideFVector4 ARotation, BRotation;
-		LoadIndexedWideFVector4((uniform FVector4 *uniform)&ARotation, (uniform FVector4 *uniform)&ATransformData[0].Rotation, pBoneIndex);
-		LoadIndexedWideFVector4((uniform FVector4 *uniform)&BRotation, (uniform FVector4 *uniform)&BTransformData[0].Rotation, pBoneIndex);
-
-		// AccumulateWithShortestRotation
-		ARotation = ARotation * OneMinusAlpha;
-		BRotation = BRotation * Alpha;
-
-		ARotation = VectorAccumulateQuaternionShortestPath(ARotation, BRotation);
-		ARotation = VectorNormalizeQuaternion(ARotation);
-
-		StoreIndexedWideFVector4((uniform FVector4 *uniform)&ATransformData[0].Rotation, (uniform FVector4 *uniform)&ARotation, pBoneIndex);
-
-		// Do translation work
-		uniform WideFVector4 ATranslation, BTranslation;
-		LoadIndexedWideFVector4((uniform FVector4 *uniform)&ATranslation, (uniform FVector4 *uniform)&ATransformData[0].Translation, pBoneIndex);
-		LoadIndexedWideFVector4((uniform FVector4 *uniform)&BTranslation, (uniform FVector4 *uniform)&BTransformData[0].Translation, pBoneIndex);
-
-		ATranslation = ATranslation * OneMinusAlpha + BTranslation * Alpha;
-
-		StoreIndexedWideFVector4((uniform FVector4 *uniform)&ATransformData[0].Translation, (uniform FVector4 *uniform)&ATranslation, pBoneIndex);
-
-		// Do scale work
-		uniform WideFVector4 AScale3D, BScale3D;
-		LoadIndexedWideFVector4((uniform FVector4 *uniform)&AScale3D, (uniform FVector4 *uniform)&ATransformData[0].Scale3D, pBoneIndex);
-		LoadIndexedWideFVector4((uniform FVector4 *uniform)&BScale3D, (uniform FVector4 *uniform)&BTransformData[0].Scale3D, pBoneIndex);
-
-		AScale3D = AScale3D * OneMinusAlpha + BScale3D * Alpha;
-
-		StoreIndexedWideFVector4((uniform FVector4 *uniform)&ATransformData[0].Scale3D, (uniform FVector4 *uniform)&AScale3D, pBoneIndex);
-	}
-
-	for (uniform int Index = NumOfBonesBase; Index < NumOfBones; Index++)
-	{
-		// Do rotation work
 		const uniform int32 BoneIndex = RequiredBonesArray[Index];
-		uniform FVector4 ARotation = ATransformData[BoneIndex].Rotation;
-		uniform FVector4 BRotation = BTransformData[BoneIndex].Rotation;
-
-		// AccumulateWithShortestRotation
-		ARotation = ARotation * OneMinusAlpha;
-		BRotation = BRotation * Alpha;
-
-		ARotation = VectorAccumulateQuaternionShortestPath(ARotation, BRotation);
-		ATransformData[BoneIndex].Rotation = VectorNormalizeQuaternion(ARotation);
-
-		// Do translation work
-		const uniform FVector4 ATranslation = ATransformData[BoneIndex].Translation;
-		const uniform FVector4 BTranslation = BTransformData[BoneIndex].Translation;
-
-		ATransformData[BoneIndex].Translation = ATranslation * OneMinusAlpha + BTranslation * Alpha;
-
-		// Do scale work
-		const uniform FVector4 AScale3D = ATransformData[BoneIndex].Scale3D;
-		const uniform FVector4 BScale3D = BTransformData[BoneIndex].Scale3D;
-
-		ATransformData[BoneIndex].Scale3D = AScale3D * OneMinusAlpha + BScale3D * Alpha;
+		const uniform FTransform3f A = NarrowTransformToFloat(ATransformData[BoneIndex]);
+		const uniform FTransform3f B = NarrowTransformToFloat(BTransformData[BoneIndex]);
+		uniform FTransform3f Result;
+		Result.Rotation = NormalizeQuaternionFloat(AccumulateQuaternionShortestPathFloat(
+			A.Rotation * OneMinusAlpha, B.Rotation * Alpha));
+		Result.Translation = A.Translation * OneMinusAlpha + B.Translation * Alpha;
+		Result.Scale3D = A.Scale3D * OneMinusAlpha + B.Scale3D * Alpha;
+		ATransformData[BoneIndex] = WidenTransformToDouble(Result);
 	}
 }
