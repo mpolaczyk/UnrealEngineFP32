@@ -176,6 +176,18 @@ ErrorStats Compare(const std::vector<Case>& cases, Path path)
 			ispc::FVector3f outMin{}, outMax{};
 			ispc::TransformedAABBFloat(
 				input.transformFloat, input.minFloat, input.maxFloat, outMin, outMax);
+			ispc::FVector3f mixedMin{}, mixedMax{};
+			ispc::TransformedAABBMixed(
+				input.transform, input.minFloat, input.maxFloat, mixedMin, mixedMax);
+			for (int axis = 0; axis < 3; ++axis)
+			{
+				if (mixedMin.V[axis] != outMin.V[axis] || mixedMax.V[axis] != outMax.V[axis])
+				{
+					std::fprintf(stderr, "Mixed and raw FP32 bounds differ at case %zu, axis %d\n", i, axis);
+					++stats.invalidCount;
+					return stats;
+				}
+			}
 			actualMin = Load(outMin);
 			actualMax = Load(outMax);
 		}

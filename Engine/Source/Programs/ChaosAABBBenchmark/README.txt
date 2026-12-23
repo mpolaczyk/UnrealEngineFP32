@@ -22,11 +22,13 @@ Run:
 The build script generates AABB_ispc.h and the ISPC object from the installed
 Chaos AABB.ispc, then links only the benchmark source and generated object.
 Generated products are kept under Engine\Intermediate\ChaosAABBBenchmark.
+Outside the timed loop, the mixed engine entry point must match raw FP32
+on all axes for the same float-representable transform inputs.
 
 Exit codes:
   * 0: all outputs finite and ordered, double inward error is at most 1e-8,
     and the conservative path has zero inward components.
-  * 2: invalid/unordered output, double threshold violation, or any
+  * 2: mixed/raw mismatch, invalid/unordered output, double threshold violation, or any
     conservative inward component. Raw FP32 inward/outward errors are
     diagnostic and are always reported. The targeted cases are identity,
     cancellation, large translation, and degenerate bounds.

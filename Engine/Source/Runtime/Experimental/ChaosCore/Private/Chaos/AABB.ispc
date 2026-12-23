@@ -102,8 +102,7 @@ inline static uniform FVector4f ConservativeTransformMargin(const uniform FTrans
 	return Margin;
 }
 
-// The engine uses double transforms with double or float bounds. The standalone
-// benchmark also exercises a float transform with float bounds.
+// Double bounds retain the full precision of the incoming transform.
 export void TransformedAABB(const uniform FTransform &SpaceTransform, const uniform FVector &MMin, const uniform FVector &MMax, uniform FVector &NewMin, uniform FVector &NewMax)
 {
 	const uniform FVector4 Min = SetVector4(MMin.V[0], MMin.V[1], MMin.V[2], ZERO);
@@ -167,28 +166,14 @@ export void TransformedAABBFloatConservative(const uniform FTransform3f &SpaceTr
 
 export void TransformedAABBMixed(const uniform FTransform &SpaceTransform, const uniform FVector3f &MMin, const uniform FVector3f &MMax, uniform FVector3f &NewMin, uniform FVector3f &NewMax)
 {
-	const uniform FVector Min3 = ConvertVector3fTo3Native(MMin);
-	const uniform FVector Max3 = ConvertVector3fTo3Native(MMax);
-	const uniform FVector4 Min = SetVector4(Min3.V[0], Min3.V[1], Min3.V[2], ZERO);
-	const uniform FVector4 Max = SetVector4(Max3.V[0], Max3.V[1], Max3.V[2], ZERO);
-	const uniform FVector4 CurrentExtents = Max - Min;
-
-	uniform FVector4 MinToNewSpace = TransformPosition(SpaceTransform, Min);
-	uniform FVector4 MaxToNewSpace = MinToNewSpace;
-	GrowToInclude(MinToNewSpace, MaxToNewSpace, TransformPosition(SpaceTransform, Max));
-
-	GrowToInclude(MinToNewSpace, MaxToNewSpace, TransformPosition(SpaceTransform, Min + ForwardVector4 * CurrentExtents));
-	GrowToInclude(MinToNewSpace, MaxToNewSpace, TransformPosition(SpaceTransform, Max - ForwardVector4 * CurrentExtents));
-	GrowToInclude(MinToNewSpace, MaxToNewSpace, TransformPosition(SpaceTransform, Min + RightVector4 * CurrentExtents));
-	GrowToInclude(MinToNewSpace, MaxToNewSpace, TransformPosition(SpaceTransform, Max - RightVector4 * CurrentExtents));
-	GrowToInclude(MinToNewSpace, MaxToNewSpace, TransformPosition(SpaceTransform, Min + UpVector4 * CurrentExtents));
-	GrowToInclude(MinToNewSpace, MaxToNewSpace, TransformPosition(SpaceTransform, Max - UpVector4 * CurrentExtents));
-
-	const uniform FVector4f MinToNewSpace4f = ConvertVector4NativeTo4f(MinToNewSpace);
-	const uniform FVector4f MaxToNewSpace4f = ConvertVector4NativeTo4f(MaxToNewSpace);
-
-	NewMin = SetVector(MinToNewSpace4f);
-	NewMax = SetVector(MaxToNewSpace4f);
+	uniform FTransform3f Transform;
+	Transform.Rotation = ConvertVector4NativeTo4f(SpaceTransform.Rotation);
+	Transform.Translation = ConvertVector4NativeTo4f(SpaceTransform.Translation);
+	Transform.Scale3D = ConvertVector4NativeTo4f(SpaceTransform.Scale3D);
+	uniform FVector4f MinToNewSpace, MaxToNewSpace;
+	TransformFloatCorners(Transform, MMin, MMax, MinToNewSpace, MaxToNewSpace);
+	NewMin = SetVector(MinToNewSpace);
+	NewMax = SetVector(MaxToNewSpace);
 }
 
 export void TransformedAABB2(const uniform FTransform &SpaceTransform, const uniform FVector &MMin, const uniform FVector &MMax, uniform FVector &NewMin, uniform FVector &NewMax)
