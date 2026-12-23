@@ -21,8 +21,8 @@ struct FPerBoneBlendWeight
 	float BlendWeight;
 };
 
-export void BlendTransformOverwrite(const uniform FTransform SourcePose[],
-									uniform FTransform ResultPose[],
+export void BlendTransformOverwrite(const uniform FAnimationPoseTransform SourcePose[],
+									uniform FAnimationPoseTransform ResultPose[],
 									const uniform float BlendWeight,
 									const uniform int NumBones)
 {
@@ -33,12 +33,12 @@ export void BlendTransformOverwrite(const uniform FTransform SourcePose[],
 		Result.Rotation = Source.Rotation * BlendWeight;
 		Result.Translation = Source.Translation * BlendWeight;
 		Result.Scale3D = Source.Scale3D * BlendWeight;
-		ResultPose[BoneIndex] = WidenTransformToDouble(Result);
+		ResultPose[BoneIndex] = WidenTransformToPose(Result);
 	}
 }
 
-export void BlendTransformAccumulate(const uniform FTransform SourcePose[],
-									 uniform FTransform ResultPose[],
+export void BlendTransformAccumulate(const uniform FAnimationPoseTransform SourcePose[],
+									 uniform FAnimationPoseTransform ResultPose[],
 									 const uniform float BlendWeight,
 									 const uniform int NumBones)
 {
@@ -53,7 +53,7 @@ export void BlendTransformAccumulate(const uniform FTransform SourcePose[],
 		Dest.Translation = Source.Translation * BlendWeight + Dest.Translation;
 		Dest.Scale3D = Source.Scale3D * BlendWeight + Dest.Scale3D;
 
-		ResultPose[BoneIndex] = WidenTransformToDouble(Dest);
+		ResultPose[BoneIndex] = WidenTransformToPose(Dest);
 	}
 }
 
@@ -510,8 +510,8 @@ export void BlendCurves(const uniform float SourceCurveWeights[],
 	}
 }
 
-export void LerpBoneTransforms(uniform FTransform ATransformData[],
-							   const uniform FTransform BTransformData[],
+export void LerpBoneTransforms(uniform FAnimationPoseTransform ATransformData[],
+							   const uniform FAnimationPoseTransform BTransformData[],
 							   const uniform float Alpha,
 							   const uniform unsigned int16 RequiredBonesArray[],
 							   const uniform int32 NumOfBones)
@@ -530,6 +530,6 @@ export void LerpBoneTransforms(uniform FTransform ATransformData[],
 			A.Rotation * OneMinusAlpha, B.Rotation * Alpha));
 		Result.Translation = A.Translation * OneMinusAlpha + B.Translation * Alpha;
 		Result.Scale3D = A.Scale3D * OneMinusAlpha + B.Scale3D * Alpha;
-		ATransformData[BoneIndex] = WidenTransformToDouble(Result);
+		ATransformData[BoneIndex] = WidenTransformToPose(Result);
 	}
 }
