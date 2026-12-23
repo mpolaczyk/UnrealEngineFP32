@@ -34,6 +34,74 @@ inline static void GrowToInclude(uniform FVector4f &Min, uniform FVector4f &Max,
 	Max.V[3] = max(Max.V[3], V.V[3]);
 }
 
+static const uniform float FloatUnitRoundoff = 1.0f / 16777216.0f;
+static const uniform float FloatGamma22 = (22.0f * FloatUnitRoundoff) / (1.0f - 22.0f * FloatUnitRoundoff);
+
+inline static uniform float NextFloatUp(const uniform float Value)
+{
+	if (Value == 0.0f)
+	{
+		return floatbits(1);
+	}
+
+	const uniform int Bits = intbits(Value);
+	return floatbits(Value > 0.0f ? Bits + 1 : Bits - 1);
+}
+
+inline static uniform float NextFloatDown(const uniform float Value)
+{
+	if (Value == 0.0f)
+	{
+		return floatbits(FLOAT_SIGN_BIT | 1);
+	}
+
+	const uniform int Bits = intbits(Value);
+	return floatbits(Value > 0.0f ? Bits - 1 : Bits + 1);
+}
+
+inline static uniform FVector4f ConservativeTransformMargin(const uniform FTransform3f &SpaceTransform, const uniform FVector3f &MMin, const uniform FVector3f &MMax)
+{
+	// Assumes finite inputs and no intermediate overflow. The benchmark uses normalized
+	// rotations, but the absolute-value envelope below also tracks the actual quaternion
+	// components. FloatGamma22 is gamma(22): twelve dependent roundings cover corner
+	// construction plus the transform, and ten cover construction/scaling of this envelope.
+	uniform FVector4f InputAbs;
+	InputAbs.V[0] = max(abs(MMin.V[0]), abs(MMax.V[0]));
+	InputAbs.V[1] = max(abs(MMin.V[1]), abs(MMax.V[1]));
+	InputAbs.V[2] = max(abs(MMin.V[2]), abs(MMax.V[2]));
+	InputAbs.V[3] = 0.0f;
+
+	uniform FVector4f ScaledAbs;
+	ScaledAbs.V[0] = abs(SpaceTransform.Scale3D.V[0]) * InputAbs.V[0];
+	ScaledAbs.V[1] = abs(SpaceTransform.Scale3D.V[1]) * InputAbs.V[1];
+	ScaledAbs.V[2] = abs(SpaceTransform.Scale3D.V[2]) * InputAbs.V[2];
+	ScaledAbs.V[3] = 0.0f;
+
+	const uniform float QX = abs(SpaceTransform.Rotation.V[0]);
+	const uniform float QY = abs(SpaceTransform.Rotation.V[1]);
+	const uniform float QZ = abs(SpaceTransform.Rotation.V[2]);
+	const uniform float QW = abs(SpaceTransform.Rotation.V[3]);
+
+	uniform FVector4f TwiceCrossAbs;
+	TwiceCrossAbs.V[0] = 2.0f * (QY * ScaledAbs.V[2] + QZ * ScaledAbs.V[1]);
+	TwiceCrossAbs.V[1] = 2.0f * (QZ * ScaledAbs.V[0] + QX * ScaledAbs.V[2]);
+	TwiceCrossAbs.V[2] = 2.0f * (QX * ScaledAbs.V[1] + QY * ScaledAbs.V[0]);
+	TwiceCrossAbs.V[3] = 0.0f;
+
+	uniform FVector4f RotateAbs;
+	RotateAbs.V[0] = ScaledAbs.V[0] + QW * TwiceCrossAbs.V[0] + QY * TwiceCrossAbs.V[2] + QZ * TwiceCrossAbs.V[1];
+	RotateAbs.V[1] = ScaledAbs.V[1] + QW * TwiceCrossAbs.V[1] + QZ * TwiceCrossAbs.V[0] + QX * TwiceCrossAbs.V[2];
+	RotateAbs.V[2] = ScaledAbs.V[2] + QW * TwiceCrossAbs.V[2] + QX * TwiceCrossAbs.V[1] + QY * TwiceCrossAbs.V[0];
+	RotateAbs.V[3] = 0.0f;
+
+	uniform FVector4f Margin;
+	Margin.V[0] = NextFloatUp(FloatGamma22 * (abs(SpaceTransform.Translation.V[0]) + RotateAbs.V[0]));
+	Margin.V[1] = NextFloatUp(FloatGamma22 * (abs(SpaceTransform.Translation.V[1]) + RotateAbs.V[1]));
+	Margin.V[2] = NextFloatUp(FloatGamma22 * (abs(SpaceTransform.Translation.V[2]) + RotateAbs.V[2]));
+	Margin.V[3] = 0.0f;
+	return Margin;
+}
+
 // The engine uses double transforms with double or float bounds. The standalone
 // benchmark also exercises a float transform with float bounds.
 export void TransformedAABB(const uniform FTransform &SpaceTransform, const uniform FVector &MMin, const uniform FVector &MMax, uniform FVector &NewMin, uniform FVector &NewMax)
@@ -57,14 +125,14 @@ export void TransformedAABB(const uniform FTransform &SpaceTransform, const unif
 	NewMax = SetVector(MaxToNewSpace);
 }
 
-export void TransformedAABBFloat(const uniform FTransform3f &SpaceTransform, const uniform FVector3f &MMin, const uniform FVector3f &MMax, uniform FVector3f &NewMin, uniform FVector3f &NewMax)
+inline static void TransformFloatCorners(const uniform FTransform3f &SpaceTransform, const uniform FVector3f &MMin, const uniform FVector3f &MMax, uniform FVector4f &MinToNewSpace, uniform FVector4f &MaxToNewSpace)
 {
 	const uniform FVector4f Min = SetVector4(MMin.V[0], MMin.V[1], MMin.V[2], 0.0f);
 	const uniform FVector4f Max = SetVector4(MMax.V[0], MMax.V[1], MMax.V[2], 0.0f);
 	const uniform FVector4f CurrentExtents = Max - Min;
 
-	uniform FVector4f MinToNewSpace = TransformPosition(SpaceTransform, Min);
-	uniform FVector4f MaxToNewSpace = MinToNewSpace;
+	MinToNewSpace = TransformPosition(SpaceTransform, Min);
+	MaxToNewSpace = MinToNewSpace;
 	GrowToInclude(MinToNewSpace, MaxToNewSpace, TransformPosition(SpaceTransform, Max));
 
 	GrowToInclude(MinToNewSpace, MaxToNewSpace, TransformPosition(SpaceTransform, Min + FloatForwardVector4 * CurrentExtents));
@@ -73,9 +141,28 @@ export void TransformedAABBFloat(const uniform FTransform3f &SpaceTransform, con
 	GrowToInclude(MinToNewSpace, MaxToNewSpace, TransformPosition(SpaceTransform, Max - FloatRightVector4 * CurrentExtents));
 	GrowToInclude(MinToNewSpace, MaxToNewSpace, TransformPosition(SpaceTransform, Min + FloatUpVector4 * CurrentExtents));
 	GrowToInclude(MinToNewSpace, MaxToNewSpace, TransformPosition(SpaceTransform, Max - FloatUpVector4 * CurrentExtents));
+}
 
+export void TransformedAABBFloat(const uniform FTransform3f &SpaceTransform, const uniform FVector3f &MMin, const uniform FVector3f &MMax, uniform FVector3f &NewMin, uniform FVector3f &NewMax)
+{
+	uniform FVector4f MinToNewSpace, MaxToNewSpace;
+	TransformFloatCorners(SpaceTransform, MMin, MMax, MinToNewSpace, MaxToNewSpace);
 	NewMin = SetVector(MinToNewSpace);
 	NewMax = SetVector(MaxToNewSpace);
+}
+
+export void TransformedAABBFloatConservative(const uniform FTransform3f &SpaceTransform, const uniform FVector3f &MMin, const uniform FVector3f &MMax, uniform FVector3f &NewMin, uniform FVector3f &NewMax)
+{
+	uniform FVector4f MinToNewSpace, MaxToNewSpace;
+	TransformFloatCorners(SpaceTransform, MMin, MMax, MinToNewSpace, MaxToNewSpace);
+
+	const uniform FVector4f Margin = ConservativeTransformMargin(SpaceTransform, MMin, MMax);
+	NewMin.V[0] = NextFloatDown(MinToNewSpace.V[0] - Margin.V[0]);
+	NewMin.V[1] = NextFloatDown(MinToNewSpace.V[1] - Margin.V[1]);
+	NewMin.V[2] = NextFloatDown(MinToNewSpace.V[2] - Margin.V[2]);
+	NewMax.V[0] = NextFloatUp(MaxToNewSpace.V[0] + Margin.V[0]);
+	NewMax.V[1] = NextFloatUp(MaxToNewSpace.V[1] + Margin.V[1]);
+	NewMax.V[2] = NextFloatUp(MaxToNewSpace.V[2] + Margin.V[2]);
 }
 
 export void TransformedAABBMixed(const uniform FTransform &SpaceTransform, const uniform FVector3f &MMin, const uniform FVector3f &MMax, uniform FVector3f &NewMin, uniform FVector3f &NewMax)
