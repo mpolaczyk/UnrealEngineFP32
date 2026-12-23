@@ -21,10 +21,11 @@ struct FPerBoneBlendWeight
 	float BlendWeight;
 };
 
-export void BlendTransformOverwrite(const uniform FAnimationPoseTransform SourcePose[],
-									uniform FAnimationPoseTransform ResultPose[],
-									const uniform float BlendWeight,
-									const uniform int NumBones)
+template<typename PoseTransform>
+inline void BlendTransformOverwriteKernel(const uniform PoseTransform SourcePose[],
+										  uniform PoseTransform ResultPose[],
+										  const uniform float BlendWeight,
+										  const uniform int NumBones)
 {
 	for(uniform int BoneIndex = 0; BoneIndex < NumBones; BoneIndex++)
 	{
@@ -33,14 +34,31 @@ export void BlendTransformOverwrite(const uniform FAnimationPoseTransform Source
 		Result.Rotation = Source.Rotation * BlendWeight;
 		Result.Translation = Source.Translation * BlendWeight;
 		Result.Scale3D = Source.Scale3D * BlendWeight;
-		ResultPose[BoneIndex] = WidenTransformToPose(Result);
+		StoreTransformFromFloat(ResultPose[BoneIndex], Result);
 	}
 }
 
-export void BlendTransformAccumulate(const uniform FAnimationPoseTransform SourcePose[],
-									 uniform FAnimationPoseTransform ResultPose[],
-									 const uniform float BlendWeight,
-									 const uniform int NumBones)
+export void BlendTransformOverwrite(const uniform FTransform SourcePose[],
+									uniform FTransform ResultPose[],
+									const uniform float BlendWeight,
+									const uniform int NumBones)
+{
+	BlendTransformOverwriteKernel(SourcePose, ResultPose, BlendWeight, NumBones);
+}
+
+export void BlendTransformOverwrite3f(const uniform FTransform3f SourcePose[],
+									  uniform FTransform3f ResultPose[],
+									  const uniform float BlendWeight,
+									  const uniform int NumBones)
+{
+	BlendTransformOverwriteKernel(SourcePose, ResultPose, BlendWeight, NumBones);
+}
+
+template<typename PoseTransform>
+inline void BlendTransformAccumulateKernel(const uniform PoseTransform SourcePose[],
+										   uniform PoseTransform ResultPose[],
+										   const uniform float BlendWeight,
+										   const uniform int NumBones)
 {
 	for(uniform int BoneIndex = 0; BoneIndex < NumBones; BoneIndex++)
 	{
@@ -53,8 +71,24 @@ export void BlendTransformAccumulate(const uniform FAnimationPoseTransform Sourc
 		Dest.Translation = Source.Translation * BlendWeight + Dest.Translation;
 		Dest.Scale3D = Source.Scale3D * BlendWeight + Dest.Scale3D;
 
-		ResultPose[BoneIndex] = WidenTransformToPose(Dest);
+		StoreTransformFromFloat(ResultPose[BoneIndex], Dest);
 	}
+}
+
+export void BlendTransformAccumulate(const uniform FTransform SourcePose[],
+									 uniform FTransform ResultPose[],
+									 const uniform float BlendWeight,
+									 const uniform int NumBones)
+{
+	BlendTransformAccumulateKernel(SourcePose, ResultPose, BlendWeight, NumBones);
+}
+
+export void BlendTransformAccumulate3f(const uniform FTransform3f SourcePose[],
+									   uniform FTransform3f ResultPose[],
+									   const uniform float BlendWeight,
+									   const uniform int NumBones)
+{
+	BlendTransformAccumulateKernel(SourcePose, ResultPose, BlendWeight, NumBones);
 }
 
 export void ConvertPoseToAdditive(uniform FTransform TargetPose[],
@@ -510,11 +544,12 @@ export void BlendCurves(const uniform float SourceCurveWeights[],
 	}
 }
 
-export void LerpBoneTransforms(uniform FAnimationPoseTransform ATransformData[],
-							   const uniform FAnimationPoseTransform BTransformData[],
-							   const uniform float Alpha,
-							   const uniform unsigned int16 RequiredBonesArray[],
-							   const uniform int32 NumOfBones)
+template<typename PoseTransform>
+inline void LerpBoneTransformsKernel(uniform PoseTransform ATransformData[],
+									const uniform PoseTransform BTransformData[],
+									const uniform float Alpha,
+									const uniform unsigned int16 RequiredBonesArray[],
+									const uniform int32 NumOfBones)
 {
 	// Note: Check FAnimWeight::IsFullWeight(Alpha) as well as !FAnimWeight::IsRelevant(Alpha) before this function runs
 
@@ -530,6 +565,24 @@ export void LerpBoneTransforms(uniform FAnimationPoseTransform ATransformData[],
 			A.Rotation * OneMinusAlpha, B.Rotation * Alpha));
 		Result.Translation = A.Translation * OneMinusAlpha + B.Translation * Alpha;
 		Result.Scale3D = A.Scale3D * OneMinusAlpha + B.Scale3D * Alpha;
-		ATransformData[BoneIndex] = WidenTransformToPose(Result);
+		StoreTransformFromFloat(ATransformData[BoneIndex], Result);
 	}
+}
+
+export void LerpBoneTransforms(uniform FTransform ATransformData[],
+							   const uniform FTransform BTransformData[],
+							   const uniform float Alpha,
+							   const uniform unsigned int16 RequiredBonesArray[],
+							   const uniform int32 NumOfBones)
+{
+	LerpBoneTransformsKernel(ATransformData, BTransformData, Alpha, RequiredBonesArray, NumOfBones);
+}
+
+export void LerpBoneTransforms3f(uniform FTransform3f ATransformData[],
+								 const uniform FTransform3f BTransformData[],
+								 const uniform float Alpha,
+								 const uniform unsigned int16 RequiredBonesArray[],
+								 const uniform int32 NumOfBones)
+{
+	LerpBoneTransformsKernel(ATransformData, BTransformData, Alpha, RequiredBonesArray, NumOfBones);
 }

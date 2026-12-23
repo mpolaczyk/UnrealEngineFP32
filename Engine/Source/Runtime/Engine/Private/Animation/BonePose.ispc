@@ -7,14 +7,27 @@
 #include "Math/Quat.isph"
 #include "RawFloatTransform.isph"
 
-export void NormalizeRotations(uniform FAnimationPoseTransform Bones[],
-								const uniform int NumBones)
+template<typename PoseTransform>
+inline void NormalizeRotationsKernel(uniform PoseTransform Bones[],
+									 const uniform int NumBones)
 {
 	for(uniform int BoneIdx = 0; BoneIdx < NumBones; BoneIdx++)
 	{
 		const uniform FVector4f Rotation = NarrowPoseVectorToFloat(Bones[BoneIdx].Rotation);
-		Bones[BoneIdx].Rotation = WidenVectorToPose(NormalizeQuaternionFloat(Rotation));
+		StoreRotationFromFloat(Bones[BoneIdx].Rotation, NormalizeQuaternionFloat(Rotation));
 	}
+}
+
+export void NormalizeRotations(uniform FTransform Bones[],
+								const uniform int NumBones)
+{
+	NormalizeRotationsKernel(Bones, NumBones);
+}
+
+export void NormalizeRotations3f(uniform FTransform3f Bones[],
+								 const uniform int NumBones)
+{
+	NormalizeRotationsKernel(Bones, NumBones);
 }
 
 export void ResetToAdditiveIdentity(uniform FTransform Bones[],
