@@ -22,8 +22,20 @@ inline static void GrowToInclude(uniform FVector4 &Min, uniform FVector4 &Max, c
 	Max = VectorMax(Max, V);
 }
 
-// Two permutations need supporting - FTransform<double>/AABB<double> and FTransform<double>/AABB<float>.
-// TransformAABB handles the first. Mixed handles the second.
+inline static void GrowToInclude(uniform FVector4f &Min, uniform FVector4f &Max, const uniform FVector4f& V)
+{
+	Min.V[0] = min(Min.V[0], V.V[0]);
+	Min.V[1] = min(Min.V[1], V.V[1]);
+	Min.V[2] = min(Min.V[2], V.V[2]);
+	Min.V[3] = min(Min.V[3], V.V[3]);
+	Max.V[0] = max(Max.V[0], V.V[0]);
+	Max.V[1] = max(Max.V[1], V.V[1]);
+	Max.V[2] = max(Max.V[2], V.V[2]);
+	Max.V[3] = max(Max.V[3], V.V[3]);
+}
+
+// The engine uses double transforms with double or float bounds. The standalone
+// benchmark also exercises a float transform with float bounds.
 export void TransformedAABB(const uniform FTransform &SpaceTransform, const uniform FVector &MMin, const uniform FVector &MMax, uniform FVector &NewMin, uniform FVector &NewMax)
 {
 	const uniform FVector4 Min = SetVector4(MMin.V[0], MMin.V[1], MMin.V[2], ZERO);
@@ -40,6 +52,27 @@ export void TransformedAABB(const uniform FTransform &SpaceTransform, const unif
 	GrowToInclude(MinToNewSpace, MaxToNewSpace, TransformPosition(SpaceTransform, Max - RightVector4 * CurrentExtents));
 	GrowToInclude(MinToNewSpace, MaxToNewSpace, TransformPosition(SpaceTransform, Min + UpVector4 * CurrentExtents));
 	GrowToInclude(MinToNewSpace, MaxToNewSpace, TransformPosition(SpaceTransform, Max - UpVector4 * CurrentExtents));
+
+	NewMin = SetVector(MinToNewSpace);
+	NewMax = SetVector(MaxToNewSpace);
+}
+
+export void TransformedAABBFloat(const uniform FTransform3f &SpaceTransform, const uniform FVector3f &MMin, const uniform FVector3f &MMax, uniform FVector3f &NewMin, uniform FVector3f &NewMax)
+{
+	const uniform FVector4f Min = SetVector4(MMin.V[0], MMin.V[1], MMin.V[2], 0.0f);
+	const uniform FVector4f Max = SetVector4(MMax.V[0], MMax.V[1], MMax.V[2], 0.0f);
+	const uniform FVector4f CurrentExtents = Max - Min;
+
+	uniform FVector4f MinToNewSpace = TransformPosition(SpaceTransform, Min);
+	uniform FVector4f MaxToNewSpace = MinToNewSpace;
+	GrowToInclude(MinToNewSpace, MaxToNewSpace, TransformPosition(SpaceTransform, Max));
+
+	GrowToInclude(MinToNewSpace, MaxToNewSpace, TransformPosition(SpaceTransform, Min + FloatForwardVector4 * CurrentExtents));
+	GrowToInclude(MinToNewSpace, MaxToNewSpace, TransformPosition(SpaceTransform, Max - FloatForwardVector4 * CurrentExtents));
+	GrowToInclude(MinToNewSpace, MaxToNewSpace, TransformPosition(SpaceTransform, Min + FloatRightVector4 * CurrentExtents));
+	GrowToInclude(MinToNewSpace, MaxToNewSpace, TransformPosition(SpaceTransform, Max - FloatRightVector4 * CurrentExtents));
+	GrowToInclude(MinToNewSpace, MaxToNewSpace, TransformPosition(SpaceTransform, Min + FloatUpVector4 * CurrentExtents));
+	GrowToInclude(MinToNewSpace, MaxToNewSpace, TransformPosition(SpaceTransform, Max - FloatUpVector4 * CurrentExtents));
 
 	NewMin = SetVector(MinToNewSpace);
 	NewMax = SetVector(MaxToNewSpace);
