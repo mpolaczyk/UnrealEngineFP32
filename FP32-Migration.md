@@ -83,7 +83,7 @@ Change `[ ]` to `[x]` only on success or `[!]` when blocked. For retries consult
 
 ### Chaos and engine interface — use UE_FP32_CHAOS
 
-- [ ] **S16 — Bounds kernels.** In `ChaosCore\Private\Chaos\AABB.ispc` compare the first experiment and later mixed transforms. Restore stock arithmetic for original exports when off; keep raw on-mode behavior and standalone benchmark exports. Compile both modes and compare transformed bounds for rotated/scaled inputs.
+- [x] **S16 — Bounds kernels.** In `ChaosCore\Private\Chaos\AABB.ispc` compare the first experiment and later mixed transforms. Restore stock arithmetic for original exports when off; keep raw on-mode behavior and standalone benchmark exports. Compile both modes and compare transformed bounds for rotated/scaled inputs.
 - [ ] **S17 — Physics types.** Audit `ChaosCore` headers `Real.h`, `Core.h`, `AABB.h` and Chaos headers `DynamicParticles.h`, `PBDParticles.h`, `RigidParticles.h`, `AABBTree.h`. Trace aliases and conversion consumers. Gate actual changed choices, not comments or inert aliases. Verify default `FReal` remains double and stock container layouts do not change.
 - [ ] **S18 — Solver layout.** Trace `PBDCollisionSolver.ispc` exported `FSolverBody` to its C++ producers and consumers. Select the correct rotation and position field types per reference. Verify size, alignment and field offsets across the boundary in both modes plus a representative collision. Stop on mismatch; compilation alone is insufficient.
 - [ ] **S19 — Integration bounds.** In `PBDRigidsEvolutionGBF.cpp` cover both the original migration and follow-up cast fix. Gate bounds and velocity inflation arithmetic as a unit. Check stationary and moving bodies against each reference, including the precision of intermediates.
