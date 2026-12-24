@@ -33,6 +33,14 @@
 #error "UE_FP32_CHAOS must be 0 or 1"
 #endif
 
+#ifndef UE_FP32_CHAOS_REAL
+#define UE_FP32_CHAOS_REAL 0
+#endif
+
+#if !UE_FP32_CONFIG_IS_VALID(UE_FP32_CHAOS_REAL)
+#error "UE_FP32_CHAOS_REAL must be 0 or 1"
+#endif
+
 #if UE_FORCE_FP32 == 0
 #if UE_FP32_ANIMATION != 0
 #error "UE_FP32_ANIMATION cannot be enabled when UE_FORCE_FP32 is 0"
@@ -40,6 +48,13 @@
 #if UE_FP32_CHAOS != 0
 #error "UE_FP32_CHAOS cannot be enabled when UE_FORCE_FP32 is 0"
 #endif
+#if UE_FP32_CHAOS_REAL != 0
+#error "UE_FP32_CHAOS_REAL cannot be enabled when UE_FORCE_FP32 is 0"
+#endif
+#endif
+
+#if UE_FP32_CHAOS_REAL == 1 && UE_FP32_CHAOS != 1
+#error "UE_FP32_CHAOS_REAL=1 requires UE_FP32_CHAOS=1"
 #endif
 
 #ifndef UE_FP32_CORE_MATH
