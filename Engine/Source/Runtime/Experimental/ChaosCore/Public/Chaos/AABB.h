@@ -814,4 +814,8 @@ namespace Chaos
 	};
 
 	using FAABB3 = TAABB<FReal, 3>;
+	FORCEINLINE TAABB<FRealSingle, 3> ConvertAABBToFloat(const FAABB3& Box)
+	{
+		return TAABB<FRealSingle, 3>(Box);
+	}
 }
