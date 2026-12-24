@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 // Use of this file is governed by the Unreal Engine End User License Agreement in LICENSE.txt (https://www.unrealengine.com/eula), unless a custom license from Epic governs your use.
 
+#include "Misc/FP32Config.h"
 #include "Math/Vector.isph"
 #include "Math/Quat.isph"
 #include "Math/Transform.isph"
@@ -33,6 +34,8 @@ export struct FSolverBody
 	// World-space inverse inertia
 	FMatrix33f InvI;
 
+	// Historical ISPC layouts do not match C++ FSolverBody alignment or, in FP32 mode, field widths.
+#if UE_FP32_CHAOS
 	// Actor-space center of mass rotation
 	FVector4f RoM;
 
@@ -50,7 +53,25 @@ export struct FSolverBody
 
 	// Predicted world-space center of mass position (post-integration, pre-constraint-solve)
 	FVector3f P;
+#else
+	// Actor-space center of mass rotation
+	FVector4d RoM;
 
+	// World-space rotation of mass at start of sub step
+	FVector4d R;
+
+	// Predicted world-space center of mass rotation (post-integration, pre-constraint-solve)
+	FVector4d Q;
+
+	// Actor-space center of mass location
+	FVector3d CoM;
+
+	// World-space center of mass state at start of sub step
+	FVector3d X;
+
+	// Predicted world-space center of mass position (post-integration, pre-constraint-solve)
+	FVector3d P;
+#endif
 
 	// Local-space inverse inertia (diagonal, so only 3 elements)
 	FVector3f InvILocal;
