@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Misc/FP32Config.h"
 
 struct FCompactPose;
 struct FBlendedCurve;
@@ -36,10 +37,12 @@ struct FAnimationPoseData
 	/** Getters for the wrapped structures */
 	ENGINE_API const FCompactPose& GetPose() const;
 	ENGINE_API FCompactPose& GetPose();
+#if UE_FP32_ANIMATION
 	ENGINE_API UE::Anim::Private::FNativeFP32Pose& GetNativePose();
 	ENGINE_API const UE::Anim::Private::FNativeFP32Pose& GetNativePose() const;
 	ENGINE_API UE::Anim::Private::FNativeFP32Pose* TryGetNativePose();
 	ENGINE_API const UE::Anim::Private::FNativeFP32Pose* TryGetNativePose() const;
+#endif
 	ENGINE_API const FBlendedCurve& GetCurve() const;
 	ENGINE_API FBlendedCurve& GetCurve();
 	ENGINE_API const UE::Anim::FStackAttributeContainer& GetAttributes() const;
@@ -49,5 +52,7 @@ protected:
 	FCompactPose& Pose;
 	FBlendedCurve& Curve;
 	UE::Anim::FStackAttributeContainer& Attributes;
+#if UE_FP32_ANIMATION
 	UE::Anim::Private::FNativeFP32Pose* NativePose;
+#endif
 };

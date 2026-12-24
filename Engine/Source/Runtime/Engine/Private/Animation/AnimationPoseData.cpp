@@ -7,17 +7,26 @@
 
 
 FAnimationPoseData::FAnimationPoseData(FPoseContext& InPoseContext)
-	: Pose(InPoseContext.Pose), Curve(InPoseContext.Curve), Attributes(InPoseContext.CustomAttributes), NativePose(&InPoseContext.NativePose)
+	: Pose(InPoseContext.Pose), Curve(InPoseContext.Curve), Attributes(InPoseContext.CustomAttributes)
+#if UE_FP32_ANIMATION
+	, NativePose(&InPoseContext.NativePose)
+#endif
 {
 }
 
 FAnimationPoseData::FAnimationPoseData(FSlotEvaluationPose& InSlotPoseContext)
-	: Pose(InSlotPoseContext.Pose), Curve(InSlotPoseContext.Curve), Attributes(InSlotPoseContext.Attributes), NativePose(nullptr)
+	: Pose(InSlotPoseContext.Pose), Curve(InSlotPoseContext.Curve), Attributes(InSlotPoseContext.Attributes)
+#if UE_FP32_ANIMATION
+	, NativePose(nullptr)
+#endif
 {
 }
 
 FAnimationPoseData::FAnimationPoseData(FCompactPose& InPose, FBlendedCurve& InCurve, UE::Anim::FStackAttributeContainer& InAttributes)
-	: Pose(InPose), Curve(InCurve), Attributes(InAttributes), NativePose(nullptr)
+	: Pose(InPose), Curve(InCurve), Attributes(InAttributes)
+#if UE_FP32_ANIMATION
+	, NativePose(nullptr)
+#endif
 {
 }
 
@@ -31,6 +40,7 @@ const FCompactPose& FAnimationPoseData::GetPose() const
 	return Pose;
 }
 
+#if UE_FP32_ANIMATION
 UE::Anim::Private::FNativeFP32Pose& FAnimationPoseData::GetNativePose()
 {
 	check(NativePose);
@@ -52,6 +62,7 @@ const UE::Anim::Private::FNativeFP32Pose* FAnimationPoseData::TryGetNativePose()
 {
 	return NativePose;
 }
+#endif
 
 FBlendedCurve& FAnimationPoseData::GetCurve()
 {

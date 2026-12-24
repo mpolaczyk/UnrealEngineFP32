@@ -110,7 +110,9 @@ void FPoseContext::InitializeImpl(FAnimInstanceProxy* InAnimInstanceProxy)
 	const FBoneContainer& RequiredBone = AnimInstanceProxy->GetRequiredBones();
 	Pose.SetBoneContainer(&RequiredBone);
 	Curve.InitFrom(RequiredBone);
+#if UE_FP32_ANIMATION
 	NativePose.SetNumUninitialized(Pose.GetNumBones());
+#endif
 }
 
 /////////////////////////////////////////////////////

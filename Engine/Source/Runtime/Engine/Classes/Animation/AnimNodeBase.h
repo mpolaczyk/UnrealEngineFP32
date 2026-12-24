@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Misc/FP32Config.h"
 #include "UObject/ObjectMacros.h"
 #include "UObject/Class.h"
 #include "Engine/EngineTypes.h"
@@ -351,7 +352,9 @@ public:
 	FCompactPose	Pose;
 	FBlendedCurve	Curve;
 	UE::Anim::FStackAttributeContainer CustomAttributes;
+#if UE_FP32_ANIMATION
 	UE::Anim::Private::FNativeFP32Pose NativePose;
+#endif
 
 public:
 	friend class FScopedExpectsAdditiveOverride;
@@ -383,7 +386,9 @@ public:
 		checkSlow(InRequiredBones.IsValid());
 		Pose.SetBoneContainer(&InRequiredBones);
 		Curve.InitFrom(InRequiredBones);
+#if UE_FP32_ANIMATION
 		NativePose.SetNumUninitialized(Pose.GetNumBones());
+#endif
 	}
 
 	// Log evaluation message
@@ -395,27 +400,33 @@ public:
 		if (bExpectsAdditivePose)
 		{
 			Pose.ResetToAdditiveIdentity();
+#if UE_FP32_ANIMATION
 			NativePose.ResetToAdditiveIdentity();
+#endif
 		}
 		else
 		{
 			Pose.ResetToRefPose();
+#if UE_FP32_ANIMATION
 			if (NativePose.Num() == 0)
 			{
 				NativePose.SetNumUninitialized(Pose.GetNumBones());
 			}
 			NativePose.ResetToRefPose(Pose.GetBoneContainer());
+#endif
 		}
 	}
 
 	void ResetToAdditiveIdentity()
 	{
 		Pose.ResetToAdditiveIdentity();
+#if UE_FP32_ANIMATION
 		if (NativePose.Num() == 0)
 		{
 			NativePose.SetNumUninitialized(Pose.GetNumBones());
 		}
 		NativePose.ResetToAdditiveIdentity();
+#endif
 	}
 
 	bool ContainsNaN() const
@@ -481,7 +492,9 @@ public:
 	FCSPose<FCompactPose>	Pose;
 	FBlendedCurve			Curve;
 	UE::Anim::FStackAttributeContainer CustomAttributes;
+#if UE_FP32_ANIMATION
 	UE::Anim::Private::FNativeFP32Pose NativePose;
+#endif
 
 public:
 	// This constructor allocates a new uninitialized pose for the specified anim instance
