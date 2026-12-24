@@ -1,8 +1,40 @@
 # Unreal Engine 5.9 — FP32 migration
 
-**Status as of 2026-12-23:** 13 implementation and benchmark commits since baseline. Native FP32 animation kernels work in isolation. The engine still defaults to double precision, and the modified engine has not been built end-to-end.
+**Status as of 2026-12-24:** 13 implementation and benchmark commits since baseline. Native FP32 animation kernels work in isolation. Selective rebuild validation succeeded for `NativeFP32Pose.cpp`; Phase A sequence-evaluation integration is in progress.
 
-**Objective:** Reduce memory bandwidth, increase SIMD utilization and eliminate unnecessary double-precision calculations across physics, animation and world transforms.
+**Objective:** Improve CPU performance, memory bandwidth and SIMD utilization by replacing double-precision calculations and storage with native FP32 throughout animation, Chaos physics and eventually core engine math.
+Large World Coordinates should use the FP32 flow when disabled.
+Decisions made:
+- Prioritize raw FP32 performance over precision. Game design will accommodate precision limitations.
+- Avoid intermediate FP32/FP64 conversions.
+- Use ISPC with AVX2.
+- Do not introduce precision compensation or additional world-origin-rebasing functionality.
+- Implement incrementally, benchmark and commit each completed step.
+- Work in the existing Git repository without creating branches, pull requests, worktrees etc.
+
+## Compilation hints
+Unreal Engine is huge. Colmpilation takes a lot of time. Don't compile the whole engine. Try compiling single files or modules.
+**Avoid `-Rebuild` and `-Clean` during development.** Let UBT retain existing compilation products and determine which dependencies need recompilation.
+
+$UE = "G:\EpicGames\UnrealEngineFP32\Engine"
+$Build = "$UE\Build\BatchFiles\Build.bat"
+$Project = "G:\EpicGames\TopDown\TopDown.uproject"
+$ISPC = "$UE\Source\ThirdParty\Intel\ISPC\bin\Windows\ispc.exe"
+$Runtime = "$UE\Source\Runtime"
+$Out = "$UE\Intermediate\FP32Tests"
+New-Item -ItemType Directory -Force $Out | Out-Null
+
+### Single c++ file example
+& $Build TopDownEditor Win64 Development "-Project=$Project" "-SingleFile=$Runtime\Engine\Private\Animation\NativeFP32Pose.cpp" -WaitMutex
+
+### Single ISPC file example
+& $ISPC "$Runtime\Experimental\ChaosCore\Private\Chaos\AABB.ispc" -I "$Runtime\Core\Public" --target=avx2-i32x8 -O2 --emit-obj -h "$Out\AABB_ispc.h" -o "$Out\AABB_ispc.obj"
+
+### Single module example
+& $Build TopDownEditor Win64 Development "-Project=$Project" -Module=ChaosCore -WaitMutex
+
+### Full incremental build
+& $Build TopDownEditor Win64 Development "-Project=$Project" -WaitMutex
 
 ## 1. Completed tasks
 
@@ -20,40 +52,11 @@
 | 10 | Introduce FP32 decompression interface | `AnimEnums.h`, `AnimBoneDecompressionData.h` |
 | 11 | Implement direct ACL decompression into FP32 storage | `ACLDecompressionImpl.h`, `AnimBoneCompressionCodec_ACLBase.h`, `AnimBoneCompressionCodec_ACL.cpp`, `AnimBoneCompressionCodec_ACLCustom.cpp`, `AnimBoneCompressionCodec_ACLDatabase.cpp`, `AnimBoneCompressionCodec_ACLSafe.cpp` |
 
-### Performance results
-
-Standalone animation benchmark, 256 bones, AVX2, median timings:
-
-| Implementation | Time | Relative performance |
-|---|---:|---:|
-| Original FP64 | 3,258 ns | 1.00× |
-| FP32 arithmetic, FP64 storage | 3,672 ns | 0.89× |
-| Native FP32 arithmetic and storage | 1,912 ns | **1.70×** |
-
-Changing arithmetic alone was insufficient. Converting between FP32 and FP64 cost about 3,248 ns in the standalone conversion benchmark. Keep data in FP32 throughout the pipeline. The kernel speedup is not a gameplay measurement.
-
-World-origin rebasing cost **32–37 ms** synchronously on the game thread in the existing benchmark, enough to cause visible stuttering.
-
 ## 2. Remaining tasks
 
 Files below are starting points for investigation, not a verified list of required edits.
 
-### Phase A — Establish engine compilation
-
-**Critical.** `Engine\Build\InstalledBuild.txt` is present. The successful TopDown build reused precompiled engine binaries rather than rebuilding the modified modules.
-
-| ID | Task | Files |
-|---|---|---|
-| A1 | Investigate selective engine module recompilation | `InstalledBuild.txt`, `UEBuildModuleCPP.cs`, `UEBuildTarget.cs` |
-| A2 | Verify completeness of engine sources and build dependencies | `Build.version`, `Build.bat`, `Setup.bat` |
-| A3 | Establish a source-engine build environment if required | `UnrealEditor.Target.cs`, `GenerateProjectFiles.bat` |
-| A4 | Compile modified ChaosCore module | `ChaosCore.Build.cs`, `AABB.ispc` |
-| A5 | Compile modified Engine animation code | `Engine.Build.cs`, `NativeFP32Pose.cpp`, `BonePose.ispc` |
-| A6 | Compile modified ACL plugin | `ACLPlugin.Build.cs`, `ACLDecompressionImpl.h` |
-| A7 | Verify AVX2 target selection for actual engine ISPC compilation | `UEBuildModuleCPP.cs`, `VCToolChain.cs` |
-| A8 | Build TopDown against modified engine binaries | `TopDown.uproject`, `TopDownEditor.Target.cs` |
-
-### Phase B — Complete native FP32 animation pipeline
+### Phase A — Complete native FP32 animation pipeline
 
 **High priority.** The native pose buffer and ACL writer exist, but normal sequence evaluation still uses `FCompactPose` with double-precision transforms. Standalone ACL runtime validation remains paused.
 
@@ -87,7 +90,7 @@ flowchart LR
     style F fill:#9a6818,color:#fff
 ```
 
-### Phase C — Complete Chaos FP32 physics
+### Phase B — Complete Chaos FP32 physics
 
 **High priority.** `Chaos::FReal` still defaults to double. Retain solver paths that already use FP32.
 
@@ -104,7 +107,7 @@ flowchart LR
 | C9 | Remove unnecessary engine-to-Chaos conversions | `ChaosEngineInterface.cpp`, `PhysicsInterfaceUtils.cpp` |
 | C10 | Run existing Chaos performance benchmark | `BenchmarkSuite` |
 
-### Phase D — Core math and LWC disabling
+### Phase C — Core math and LWC disabling
 The goal is to have FP32 pipeline working when large world coordinates are turned off.
 **Later.** Changing fundamental engine types carries the highest compatibility and recompilation risk. Measure isolated animation and physics improvements first.
 
@@ -121,7 +124,7 @@ The goal is to have FP32 pipeline working when large world coordinates are turne
 | D9 | Remove unnecessary LWC rendering conversions | `LargeWorldRenderPosition.h`, `DoubleFloat.ush`, `LargeWorldCoordinates.ush` |
 | D10 | Compile all affected engine modules and plugins | Engine source tree |
 
-### Phase E — SIMD optimization
+### Phase D — SIMD optimization
 
 **After native FP32 data flow is established.** AVX2 provides eight FP32 lanes versus four FP64 lanes per 256-bit register. Actual gains depend on occupancy, memory layout and workload.
 
@@ -156,4 +159,4 @@ The goal is to have FP32 pipeline working when large world coordinates are turne
 - Measure actual performance before expanding the migration.
 - Do not add world-origin-rebasing functionality for now.
 
-**Next task: A1 — establish whether the existing installation can selectively rebuild modified engine modules.**
+**Next task: B1 — complete native FP32 sequence-evaluation integration and selective rebuild validation.**
