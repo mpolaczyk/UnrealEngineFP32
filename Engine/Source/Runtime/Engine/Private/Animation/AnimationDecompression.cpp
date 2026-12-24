@@ -10,6 +10,7 @@
 #include "AnimEncoding.h"
 #include "Animation/SkeletonRemappingRegistry.h"
 #include "Animation/SkeletonRemapping.h"
+#include "NativeFP32Pose.h"
 
 CSV_DECLARE_CATEGORY_MODULE_EXTERN(ENGINE_API, Animation);
 DECLARE_CYCLE_STAT(TEXT("Build Anim Track Pairs"), STAT_BuildAnimTrackPairs, STATGROUP_Anim);
@@ -202,7 +203,34 @@ void DecompressPose(FCompactPose& OutPose,
 		{
 			// get the remaining bone atoms
 			TArrayView<FTransform> OutPoseBones = OutPose.GetMutableBones();
-			CompressedData.BoneCompressionCodec->DecompressPose(DecompressionContext, RotationScalePairs, TranslationPairs, RotationScalePairs, OutPoseBones);
+			if (CompressedData.BoneCompressionCodec->SupportsPoseFormat(EAnimationPoseFormatType::AnimBP3f))
+			{
+				TArray<FTransform3f> NativeBones;
+				NativeBones.SetNumUninitialized(OutPoseBones.Num());
+				for (int32 BoneIndex = 0; BoneIndex < OutPoseBones.Num(); ++BoneIndex)
+				{
+					NativeBones[BoneIndex] = FTransform3f(OutPoseBones[BoneIndex]);
+				}
+
+				UE::Anim::Private::FNativeFP32Pose NativePose(MoveTemp(NativeBones));
+				UE::Anim::Private::DecompressPose3f(
+					*CompressedData.BoneCompressionCodec,
+					DecompressionContext,
+					RotationScalePairs,
+					TranslationPairs,
+					RotationScalePairs,
+					NativePose);
+
+				TConstArrayView<FTransform3f> NativeTransforms = NativePose.GetTransforms();
+				for (int32 BoneIndex = 0; BoneIndex < OutPoseBones.Num(); ++BoneIndex)
+				{
+					OutPoseBones[BoneIndex] = FTransform(NativeTransforms[BoneIndex]);
+				}
+			}
+			else
+			{
+				CompressedData.BoneCompressionCodec->DecompressPose(DecompressionContext, RotationScalePairs, TranslationPairs, RotationScalePairs, OutPoseBones);
+			}
 		}
 	}
 
