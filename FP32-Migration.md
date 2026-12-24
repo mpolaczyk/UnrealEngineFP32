@@ -101,7 +101,7 @@ Change `[ ]` to `[x]` only on success or `[!]` when blocked. For retries consult
 ### Release checks for the switch
 
 - [x] **S22 — Coverage review.** Revisit S01's index against the current tree. Account for every hunk as gated, inert, benchmark-only or documentation. Search for unguarded allocations, narrowing in stock exports and mismatched declarations. Resolve omissions in their original task before advancing.
-- [ ] **S23 — Matrix validation.** Exercise all four rows with targeted UBT builds for affected Engine, ACLPlugin, ChaosCore, Chaos and PhysicsCore consumers and their ISPC dependencies. Verify actual dispatch and layouts, not just macro values. Repeat default after stock to catch stale generated output. Record commands and failures per row; request owner-run builds if a full target is required.
+- [x] **S23 — Matrix validation.** Exercise all four rows with targeted UBT builds for affected Engine, ACLPlugin, ChaosCore, Chaos and PhysicsCore consumers and their ISPC dependencies. Verify actual dispatch and layouts, not just macro values. Repeat default after stock to catch stale generated output. Record commands and failures per row; request owner-run builds if a full target is required.
 - [ ] **S24 — Runtime comparison and handoff.** With matching binaries compare stock and default on the same TopDown scene, settings and workload. Record hardware, sample counts, warm-up, repeated animation/physics timings and correctness observations. Distinguish unavailable data from measured results. Restore default settings, update status, list remaining risks and stop. Do not start global precision work.
 
 ### Future milestones — not authorized by S01–S24
