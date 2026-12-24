@@ -949,7 +949,11 @@ struct FChaosStateOps
 
 		if (bAccelChange)
 		{
+#if UE_FP32_CHAOS
 			const Chaos::FRealSingle Mass = BodyHandle.M();
+#else
+			const Chaos::FReal Mass = BodyHandle.M();
+#endif
 			const Chaos::FVec3 Acceleration = Force * Mass;
 			BodyHandle.AddForce(Acceleration);
 		}
