@@ -233,6 +233,7 @@ public:
 	 * This code also applies any per-bone rotators etc. as part of the composition process
 	 */
 	ENGINE_API void FillComponentSpaceTransforms(const TArray<FTransform>& InBoneSpaceTransforms, const TArray<FBoneIndexType>& InFillComponentSpaceTransformsRequiredBones, TArray<FTransform>& OutComponentSpaceTransforms) const;
+	ENGINE_API void FillComponentSpaceTransforms(const TArray<FTransform3f>& InBoneSpaceTransforms, const TArray<FBoneIndexType>& InFillComponentSpaceTransformsRequiredBones, TArray<FTransform3f>& OutComponentSpaceTransforms) const;
 
 	//~ Begin UObject Interface
 	/**

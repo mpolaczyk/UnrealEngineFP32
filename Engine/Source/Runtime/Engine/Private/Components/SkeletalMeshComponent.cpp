@@ -2589,6 +2589,20 @@ void USkeletalMeshComponent::PerformAnimationProcessing(const USkeletalMesh* InS
 
 		// Fill SpaceBases from LocalAtoms
 		InSkeletalMesh->FillComponentSpaceTransforms(OutBoneSpaceTransforms, FillComponentSpaceTransformsRequiredBones, OutSpaceBases);
+
+		TArray<FTransform3f> NativeBoneSpaceTransforms;
+		NativeBoneSpaceTransforms.SetNumUninitialized(OutBoneSpaceTransforms.Num());
+		for (int32 BoneIndex = 0; BoneIndex < OutBoneSpaceTransforms.Num(); ++BoneIndex)
+		{
+			NativeBoneSpaceTransforms[BoneIndex] = FTransform3f(OutBoneSpaceTransforms[BoneIndex]);
+		}
+		TArray<FTransform3f> NativeComponentSpaceTransforms;
+		NativeComponentSpaceTransforms.SetNumUninitialized(OutSpaceBases.Num());
+		InSkeletalMesh->FillComponentSpaceTransforms(NativeBoneSpaceTransforms, FillComponentSpaceTransformsRequiredBones, NativeComponentSpaceTransforms);
+		for (int32 BoneIndex = 0; BoneIndex < OutSpaceBases.Num(); ++BoneIndex)
+		{
+			OutSpaceBases[BoneIndex] = FTransform(NativeComponentSpaceTransforms[BoneIndex]);
+		}
 	}
 }
 

@@ -551,6 +551,29 @@ void USkinnedAsset::FillComponentSpaceTransforms(const TArray<FTransform>& InBon
 	}
 }
 
+void USkinnedAsset::FillComponentSpaceTransforms(const TArray<FTransform3f>& InBoneSpaceTransforms,
+												 const TArray<FBoneIndexType>& InFillComponentSpaceTransformsRequiredBones,
+												 TArray<FTransform3f>& OutComponentSpaceTransforms) const
+{
+	const int32 NumBones = InBoneSpaceTransforms.Num();
+	checkf(GetRefSkeleton().GetNum() == NumBones, TEXT("RefSkeleton bone count mismatches native FP32 input"));
+	checkf(GetRefSkeleton().GetNum() == OutComponentSpaceTransforms.Num(), TEXT("RefSkeleton bone count mismatches native FP32 output"));
+	if (NumBones == 0)
+	{
+		return;
+	}
+
+	OutComponentSpaceTransforms[0] = InBoneSpaceTransforms[0];
+	for (int32 i = 1; i < InFillComponentSpaceTransformsRequiredBones.Num(); ++i)
+	{
+		const int32 BoneIndex = InFillComponentSpaceTransformsRequiredBones[i];
+		const int32 ParentIndex = GetRefSkeleton().GetParentIndex(BoneIndex);
+		check(ParentIndex != INDEX_NONE);
+		OutComponentSpaceTransforms[BoneIndex] = InBoneSpaceTransforms[BoneIndex] * OutComponentSpaceTransforms[ParentIndex];
+		OutComponentSpaceTransforms[BoneIndex].NormalizeRotation();
+	}
+}
+
 TArray<FSkeletalMeshLODInfo>& USkinnedAsset::GetMeshLodInfoDummyArray()
 {
 	static TArray<FSkeletalMeshLODInfo> Dummy;
