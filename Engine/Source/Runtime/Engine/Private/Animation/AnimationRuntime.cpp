@@ -1254,13 +1254,56 @@ void FAnimationRuntime::AccumulateRootSpaceRotationAdditiveToLocalPose(FAnimatio
 
 void FAnimationRuntime::AccumulateAdditivePose(FAnimationPoseData& BaseAnimationPoseData, const FAnimationPoseData& AdditiveAnimationPoseData, float Weight, enum EAdditiveAnimationType AdditiveType)
 {
-	if (AdditiveType == AAT_RotationOffsetMeshSpace)
+	if (UE::Anim::Private::FNativeFP32Pose* BaseNativePose = BaseAnimationPoseData.TryGetNativePose())
 	{
-		AccumulateMeshSpaceRotationAdditiveToLocalPoseInternal(BaseAnimationPoseData.GetPose(), AdditiveAnimationPoseData.GetPose(), Weight);
+		if (AdditiveType == AAT_RotationOffsetMeshSpace)
+		{
+			AccumulateMeshSpaceRotationAdditiveToLocalPoseInternal(BaseAnimationPoseData.GetPose(), AdditiveAnimationPoseData.GetPose(), Weight);
+			BaseNativePose->CopyFromCompactPose(BaseAnimationPoseData.GetPose());
+		}
+		else
+		{
+			UE::Anim::Private::FNativeFP32Pose AdditiveNativePose;
+			AdditiveNativePose.CopyFromCompactPose(AdditiveAnimationPoseData.GetPose());
+			if (FAnimWeight::IsRelevant(Weight))
+			{
+#if INTEL_ISPC
+				TArray<FTransform3f>& BaseTransforms = BaseNativePose->GetMutableTransforms();
+				TArray<FTransform3f>& AdditiveTransforms = AdditiveNativePose.GetMutableTransforms();
+				UE_AUTORTFM_OPEN_NO_VALIDATION
+				{
+					AutoRTFM::RecordOpenWrite(BaseTransforms.GetData(), BaseTransforms.Num() * sizeof(FTransform3f));
+					ispc::AccumulateWithAdditiveScale3f(
+						reinterpret_cast<ispc::FTransform3f*>(BaseTransforms.GetData()),
+						reinterpret_cast<const ispc::FTransform3f*>(AdditiveTransforms.GetData()),
+						Weight,
+						BaseTransforms.Num());
+				};
+#else
+				for (int32 BoneIndex = 0; BoneIndex < BaseNativePose->Num(); ++BoneIndex)
+				{
+					FTransform3f& Base = BaseNativePose->GetMutableTransforms()[BoneIndex];
+					const FTransform3f& Additive = AdditiveNativePose.GetTransforms()[BoneIndex];
+					FTransform3f WeightedAdditive = Additive;
+					WeightedAdditive.ScaleTranslation(Weight);
+					WeightedAdditive.SetScale3D(Base.GetScale3D() * ((Additive.GetScale3D() * Weight) + FVector3f::OneVector));
+					Base.AccumulateWithAdditiveScale(WeightedAdditive);
+				}
+#endif
+				BaseNativePose->CopyToCompactPose(BaseAnimationPoseData.GetPose());
+			}
+		}
 	}
 	else
 	{
-		AccumulateLocalSpaceAdditivePoseInternal(BaseAnimationPoseData.GetPose(), AdditiveAnimationPoseData.GetPose(), Weight);
+		if (AdditiveType == AAT_RotationOffsetMeshSpace)
+		{
+			AccumulateMeshSpaceRotationAdditiveToLocalPoseInternal(BaseAnimationPoseData.GetPose(), AdditiveAnimationPoseData.GetPose(), Weight);
+		}
+		else
+		{
+			AccumulateLocalSpaceAdditivePoseInternal(BaseAnimationPoseData.GetPose(), AdditiveAnimationPoseData.GetPose(), Weight);
+		}
 	}
 
 	// if curve exists, accumulate with the weight, 

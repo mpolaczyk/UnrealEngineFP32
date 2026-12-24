@@ -14,6 +14,7 @@
 static const uniform float DELTA = 0.00001f;
 static const uniform float ZERO_ANIMWEIGHT_THRESH = DELTA;
 static const uniform struct FVector4 DefaultScale = { {1.f, 1.f, 1.f, 0.f} };
+static const uniform struct FVector4f DefaultScale3f = { {1.f, 1.f, 1.f, 0.f} };
 
 struct FPerBoneBlendWeight
 {
@@ -163,6 +164,27 @@ export void AccumulateWithAdditiveScale(uniform FTransform BasePose[],
 		// Rotation = SourceAtom.Rotation * Rotation;
 		BasePose[BoneIndex].Rotation = VectorQuaternionMultiply2(BlendedRotation, Base.Rotation);
 
+		BasePose[BoneIndex].Translation = TranslationResult;
+		BasePose[BoneIndex].Scale3D = Scale3DResult;
+	}
+}
+
+export void AccumulateWithAdditiveScale3f(uniform FTransform3f BasePose[],
+										 const uniform FTransform3f AdditivePose[],
+										 const uniform float BlendWeight,
+										 const uniform int NumBones)
+{
+	for(uniform int BoneIndex = 0; BoneIndex < NumBones; BoneIndex++)
+	{
+		const uniform FTransform3f Atom = AdditivePose[BoneIndex];
+		uniform FTransform3f Base = BasePose[BoneIndex];
+
+		const uniform FVector4f BlendedRotation = Atom.Rotation * BlendWeight;
+		const uniform FVector4f TranslationResult = Base.Translation + (Atom.Translation * BlendWeight);
+		const uniform FVector4f WeightedScale = Atom.Scale3D * BlendWeight;
+		const uniform FVector4f Scale3DResult = VectorMultiply(Base.Scale3D, VectorAdd(WeightedScale, DefaultScale3f));
+
+		BasePose[BoneIndex].Rotation = AccumulateQuaternionShortestPathFloat(BlendedRotation, Base.Rotation);
 		BasePose[BoneIndex].Translation = TranslationResult;
 		BasePose[BoneIndex].Scale3D = Scale3DResult;
 	}
