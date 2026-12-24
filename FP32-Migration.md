@@ -1,6 +1,6 @@
 # Unreal Engine 5.9 — FP32 migration
 
-**Status as of 2026-12-24:** The owner reports the current engine builds. Phase A (animation) and B (selected Chaos paths) are implemented at `ab2ee53f2f568427276cded7246904e6f3ea3f7e`. They are not yet switchable. Core math aliases and `Chaos::FReal` still default to double. A successful build does not establish runtime correctness or speedup.
+**Status as of 2026-12-24:** S01–S02 complete; `FP32Config.h` passes C++ and ISPC preprocessing probes. The owner reports the current engine builds. Phase A (animation) and B (selected Chaos paths) are implemented at `ab2ee53f2f568427276cded7246904e6f3ea3f7e`. They are not yet switchable. Core math aliases and `Chaos::FReal` still default to double. A successful build does not establish runtime correctness or speedup.
 
 **Start here:** Use only the numbered `S` tasks below for assignments. The historical IDs at the end describe past work, not new tasks. The immediate milestone is **S01–S24**. Do not revert A/B or change default math aliases in this milestone.
 
@@ -63,7 +63,7 @@ Change `[ ]` to `[x]` only on success or `[!]` when blocked. For retries consult
 ### Preparation
 
 - [x] **S01 — Inventory only.** Compare `$Stock..$AB` and current edits. Produce a compact file-to-task index grouping all 44 historical paths (including benchmarks and this file). Identify replaced algorithms, added helpers, changed layouts, and any unassigned hunks. Confirm the first AABB change is included. No source edits.
-- [ ] **S02 — Define policy.** Add only the shared config header per contract, retaining Epic's source notice convention. Exercise a minimal C++ and ISPC preprocessing probe for each matrix row, default with no defines, invalid values and conflicting overrides. Record effective values and diagnostics. Do not wire runtime paths yet.
+- [x] **S02 — Define policy.** Add only the shared config header per contract, retaining Epic's source notice convention. Exercise a minimal C++ and ISPC preprocessing probe for each matrix row, default with no defines, invalid values and conflicting overrides. Record effective values and diagnostics. Do not wire runtime paths yet.
 - [ ] **S03 — Prove mode selection.** Inspect UBT's C++ and ISPC actions and both standalone benchmark scripts. Establish one reproducible way to select each row consistently (prefer shared header defaults if defines are not forwarded). Report exact PowerShell steps, including restoration and how to verify regenerated ISPC output after toggling. Demonstrate default → stock → default with small consumers; do not change global build tooling unnecessarily.
 
 ### Animation — use UE_FP32_ANIMATION
