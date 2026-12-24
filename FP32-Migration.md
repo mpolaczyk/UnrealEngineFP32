@@ -106,6 +106,7 @@ C5 exposes a native-FP32 AABB-tree template alias for broad-phase consumers.
 C6 ports collision-solver quaternion and rotation-of-mass storage to native FP32.
 C7 removes remaining double position storage from the collision-solver ISPC body.
 C8 ports rigid-evolution bounding and velocity inflation values to FP32.
+C9 removes selected double intermediates in radial impulse and force conversion paths.
 
 | ID | Task | Files |
 |---|---|---|
