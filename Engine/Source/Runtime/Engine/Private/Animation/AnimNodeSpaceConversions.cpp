@@ -3,6 +3,7 @@
 
 #include "Animation/AnimNodeSpaceConversions.h"
 #include "Animation/AnimStats.h"
+#include "Misc/FP32Config.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(AnimNodeSpaceConversions)
 
@@ -44,9 +45,11 @@ void FAnimNode_ConvertComponentToLocalSpace::Evaluate_AnyThread(FPoseContext & O
 	FCSPose<FCompactPose>::ConvertComponentPosesToLocalPoses(MoveTemp(InputCSPose.Pose), Output.Pose);
 	Output.Curve = MoveTemp(InputCSPose.Curve);
 	Output.CustomAttributes = MoveTemp(InputCSPose.CustomAttributes);
+#if UE_FP32_ANIMATION
 	Output.NativePose = MoveTemp(InputCSPose.NativePose);
 	Output.NativePose.ConvertToLocalSpace(Output.Pose.GetBoneContainer());
 	Output.NativePose.CopyToCompactPose(Output.Pose);
+#endif
 }
 
 void FAnimNode_ConvertComponentToLocalSpace::GatherDebugData(FNodeDebugData& DebugData)
@@ -100,8 +103,10 @@ void FAnimNode_ConvertLocalToComponentSpace::EvaluateComponentSpace_AnyThread(FC
 	OutputCSPose.Pose.InitPose(MoveTemp(InputPose.Pose));
 	OutputCSPose.Curve = MoveTemp(InputPose.Curve);
 	OutputCSPose.CustomAttributes = MoveTemp(InputPose.CustomAttributes);
+#if UE_FP32_ANIMATION
 	OutputCSPose.NativePose = MoveTemp(InputPose.NativePose);
 	OutputCSPose.NativePose.ConvertToComponentSpace(OutputCSPose.Pose.GetPose().GetBoneContainer());
 	OutputCSPose.NativePose.CopyToCompactPose(const_cast<FCompactPose&>(OutputCSPose.Pose.GetPose()));
+#endif
 }
 
