@@ -384,11 +384,11 @@ namespace Chaos
 
 #if !COMPILE_WITHOUT_UNREAL_SUPPORT
 	template<>
-	class TVector<FReal, 4> : public UE::Math::TVector4<FReal>
+	class TVector<FRealDouble, 4> : public UE::Math::TVector4<FRealDouble>
 	{
 	public:
-		using FElement = FReal;
-		using BaseType = UE::Math::TVector4<FReal>;
+		using FElement = FRealDouble;
+		using BaseType = UE::Math::TVector4<FRealDouble>;
 		using BaseType::X;
 		using BaseType::Y;
 		using BaseType::Z;
@@ -396,9 +396,9 @@ namespace Chaos
 
 		TVector() = default;
 
-		explicit TVector(const FReal x)
+		explicit TVector(const FRealDouble x)
 		    : BaseType(x, x, x, x) {}
-		TVector(const FReal x, const FReal y, const FReal z, const FReal w)
+		TVector(const FRealDouble x, const FRealDouble y, const FRealDouble z, const FRealDouble w)
 		    : BaseType(x, y, z, w) {}
 		TVector(const BaseType& vec)
 		    : BaseType(vec) {}
