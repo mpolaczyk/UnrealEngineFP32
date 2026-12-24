@@ -95,5 +95,7 @@ UAnimBoneCompressionCodec_ACLSafe::FDecompressionFun UAnimBoneCompressionCodec_A
 {
 	&UAnimBoneCompressionCodec_ACLBase::DecompressPose_AnimBP<UAnimBoneCompressionCodec_ACLSafe>,
 	nullptr,
+#if UE_FP32_ANIMATION
 	&UAnimBoneCompressionCodec_ACLBase::DecompressPose_AnimBP3f<UAnimBoneCompressionCodec_ACLSafe>,
+#endif
 };

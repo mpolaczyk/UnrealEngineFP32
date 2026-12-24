@@ -118,5 +118,7 @@ UAnimBoneCompressionCodec_ACLCustom::FDecompressionFun UAnimBoneCompressionCodec
 {
 	&UAnimBoneCompressionCodec_ACLBase::DecompressPose_AnimBP<UAnimBoneCompressionCodec_ACLCustom>,
 	nullptr,
+#if UE_FP32_ANIMATION
 	&UAnimBoneCompressionCodec_ACLBase::DecompressPose_AnimBP3f<UAnimBoneCompressionCodec_ACLCustom>,
+#endif
 };

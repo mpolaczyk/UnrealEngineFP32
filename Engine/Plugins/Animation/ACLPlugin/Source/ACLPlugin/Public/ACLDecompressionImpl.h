@@ -9,6 +9,7 @@
 #include "Animation/AnimTypes.h"
 #include "AnimEncoding.h"
 #include "CoreMinimal.h"
+#include "Misc/FP32Config.h"
 
 #include "ACLImpl.h"
 
@@ -162,6 +163,7 @@ struct FUEOutputWriter final : public acl::track_writer
 	}
 };
 
+#if UE_FP32_ANIMATION
 /*
  * FP32 output pose writer that can selectively skip certain tracks.
  */
@@ -226,6 +228,7 @@ struct FUEOutputWriter3f final : public acl::track_writer
 		Atoms[TrackToAtomsMap[BoneIndex].Scale].SetScale3D(ACLVector3ToUE(Scale));
 	}
 };
+#endif
 
 /*
  * Output pose writer that can selectively skip certain tracks.
@@ -494,6 +497,7 @@ inline const FAtomIndices* BuildTrackToAtomsMap(
 	return TrackToAtomsMap;
 }
 
+#if UE_FP32_ANIMATION
 inline bool ValidateTrackToAtomsPairs(const BoneTrackArray& Pairs, uint32 NumTracks, uint32 NumBones)
 {
 	for (const BoneTrackPair& Pair : Pairs)
@@ -532,6 +536,7 @@ inline const FAtomIndices* BuildTrackToAtomsMapChecked(
 
 	return BuildTrackToAtomsMap(CompressedClipData, RotationPairs, TranslationPairs, ScalePairs);
 }
+#endif
 
 template<class ACLContextType>
 FORCEINLINE_DEBUGGABLE void DecompressPose(FAnimSequenceDecompressionContext& DecompContext, ACLContextType& ACLContext,

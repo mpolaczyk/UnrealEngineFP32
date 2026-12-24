@@ -104,8 +104,10 @@ class UAnimBoneCompressionCodec_ACLBase : public UAnimBoneCompressionCodec
 	template<class CodecObjectType>
 	static void DecompressPose_AnimBP(const UAnimBoneCompressionCodec_ACLBase* Codec, FAnimSequenceDecompressionContext& DecompContext, const UE::Anim::FAnimPoseDecompressionData& DecompressionData);
 
+#if UE_FP32_ANIMATION
 	template<class CodecObjectType>
 	static void DecompressPose_AnimBP3f(const UAnimBoneCompressionCodec_ACLBase* Codec, FAnimSequenceDecompressionContext& DecompContext, const UE::Anim::FAnimPoseDecompressionData& DecompressionData);
+#endif
 };
 
 template<class CodecObjectType, typename TransformType, template<bool> class OutputWriterType, bool bValidateMappings>
@@ -130,6 +132,7 @@ inline void DecompressPose_AnimBPImpl(const UAnimBoneCompressionCodec_ACLBase* C
 	ACLContext.seek(DecompContext.GetEvaluationTime(), get_rounding_policy(DecompContext.Interpolation));
 
 	const FAtomIndices* TrackToAtomsMap;
+#if UE_FP32_ANIMATION
 	if constexpr (bValidateMappings)
 	{
 		TrackToAtomsMap = BuildTrackToAtomsMapChecked(CompressedClipData, DecompressionData.GetRotationPairs(), DecompressionData.GetTranslationPairs(), DecompressionData.GetScalePairs(), DecompressionData.GetNumBones());
@@ -139,6 +142,7 @@ inline void DecompressPose_AnimBPImpl(const UAnimBoneCompressionCodec_ACLBase* C
 		}
 	}
 	else
+#endif
 	{
 		TrackToAtomsMap = BuildTrackToAtomsMap(CompressedClipData, DecompressionData.GetRotationPairs(), DecompressionData.GetTranslationPairs(), DecompressionData.GetScalePairs());
 	}
@@ -177,8 +181,10 @@ inline void UAnimBoneCompressionCodec_ACLBase::DecompressPose_AnimBP(const UAnim
 	DecompressPose_AnimBPImpl<CodecObjectType, FTransform, FUEOutputWriter, false>(Codec, DecompContext, DecompressionData);
 }
 
+#if UE_FP32_ANIMATION
 template<class CodecObjectType>
 inline void UAnimBoneCompressionCodec_ACLBase::DecompressPose_AnimBP3f(const UAnimBoneCompressionCodec_ACLBase* Codec, FAnimSequenceDecompressionContext& DecompContext, const UE::Anim::FAnimPoseDecompressionData& DecompressionData)
 {
 	DecompressPose_AnimBPImpl<CodecObjectType, FTransform3f, FUEOutputWriter3f, true>(Codec, DecompContext, DecompressionData);
 }
+#endif
