@@ -88,7 +88,7 @@ Change `[ ]` to `[x]` only on success or `[!]` when blocked. For retries consult
 - [x] **S18 — Solver layout.** Trace `PBDCollisionSolver.ispc` exported `FSolverBody` to its C++ producers and consumers. Select the correct rotation and position field types per reference. Verify size, alignment and field offsets across the boundary in both modes plus a representative collision. Stop on mismatch; compilation alone is insufficient.
 - [x] **S19 — Integration bounds.** In `PBDRigidsEvolutionGBF.cpp` cover both the original migration and follow-up cast fix. Gate bounds and velocity inflation arithmetic as a unit. Check stationary and moving bodies against each reference, including the precision of intermediates.
 - [x] **S20 — Physics interface.** In `PhysicsCore\Private\ChaosEngineInterface.cpp` restore stock radial force and impulse intermediates when off. Preserve migrated arithmetic when on. Check both operations, including zero distance and falloff behavior.
-- [ ] **S21 — Chaos checkpoint.** Run `Engine\Source\Programs\ChaosAABBBenchmark\build.ps1` and the executable per README. Identify which exports actually exercise the switch. Check numerical deltas and containment against the reference, and run a matching Chaos simulation smoke test. Record raw FP32 deviations; do not add compensation.
+- [x] **S21 — Chaos checkpoint.** Run `Engine\Source\Programs\ChaosAABBBenchmark\build.ps1` and the executable per README. Identify which exports actually exercise the switch. Check numerical deltas and containment against the reference, and run a matching Chaos simulation smoke test. Record raw FP32 deviations; do not add compensation.
 
 ### Release checks for the switch
 
