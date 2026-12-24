@@ -64,7 +64,7 @@ Change `[ ]` to `[x]` only on success or `[!]` when blocked. For retries consult
 
 - [x] **S01 — Inventory only.** Compare `$Stock..$AB` and current edits. Produce a compact file-to-task index grouping all 44 historical paths (including benchmarks and this file). Identify replaced algorithms, added helpers, changed layouts, and any unassigned hunks. Confirm the first AABB change is included. No source edits.
 - [x] **S02 — Define policy.** Add only the shared config header per contract, retaining Epic's source notice convention. Exercise a minimal C++ and ISPC preprocessing probe for each matrix row, default with no defines, invalid values and conflicting overrides. Record effective values and diagnostics. Do not wire runtime paths yet.
-- [ ] **S03 — Prove mode selection.** Inspect UBT's C++ and ISPC actions and both standalone benchmark scripts. Establish one reproducible way to select each row consistently (prefer shared header defaults if defines are not forwarded). Report exact PowerShell steps, including restoration and how to verify regenerated ISPC output after toggling. Demonstrate default → stock → default with small consumers; do not change global build tooling unnecessarily.
+- [x] **S03 — Prove mode selection.** Inspect UBT's C++ and ISPC actions and both standalone benchmark scripts. Establish one reproducible way to select each row consistently (prefer shared header defaults if defines are not forwarded). Report exact PowerShell steps, including restoration and how to verify regenerated ISPC output after toggling. Demonstrate default → stock → default with small consumers; do not change global build tooling unnecessarily.
 
 ### Animation — use UE_FP32_ANIMATION
 
