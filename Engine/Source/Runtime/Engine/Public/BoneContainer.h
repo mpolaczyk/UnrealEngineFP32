@@ -383,6 +383,20 @@ public:
 			OutTransforms[CompactBoneIndex] = RefPoseTransforms[BoneIndicesArray[CompactBoneIndex]];
 		}
 	}
+
+	/** Fill a native FP32 buffer with the compact pose reference pose. */
+	void FillWithCompactRefPose(TArray<FTransform3f>& OutTransforms) const
+	{
+		const int32 CompactPoseBoneCount = GetCompactPoseNumBones();
+		OutTransforms.Reset(CompactPoseBoneCount);
+		OutTransforms.SetNumUninitialized(CompactPoseBoneCount);
+
+		const TArray<FTransform>& RefPoseTransforms = RefPoseOverride.IsValid() ? RefPoseOverride->RefBonePoses : RefSkeleton->GetRefBonePose();
+		for (int32 CompactBoneIndex = 0; CompactBoneIndex < CompactPoseBoneCount; ++CompactBoneIndex)
+		{
+			OutTransforms[CompactBoneIndex] = FTransform3f(RefPoseTransforms[BoneIndicesArray[CompactBoneIndex]]);
+		}
+	}
 	
 	const FTransform& GetRefPoseTransform(const FCompactPoseBoneIndex& BoneIndex) const
 	{

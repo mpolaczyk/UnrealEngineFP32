@@ -10,6 +10,8 @@
 
 class UAnimBoneCompressionCodec;
 struct FAnimSequenceDecompressionContext;
+struct FBoneContainer;
+struct FCompactPoseBoneIndex;
 
 namespace UE::Anim::Private
 {
@@ -54,6 +56,9 @@ public:
 	{
 		return Transforms;
 	}
+
+	void ResetToRefPose(const FBoneContainer& RequiredBones);
+	void ResetToAdditiveIdentity();
 
 private:
 	TArray<FTransform3f> Transforms;

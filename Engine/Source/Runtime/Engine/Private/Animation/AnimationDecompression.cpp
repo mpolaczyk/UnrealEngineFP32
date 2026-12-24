@@ -205,14 +205,11 @@ void DecompressPose(FCompactPose& OutPose,
 			TArrayView<FTransform> OutPoseBones = OutPose.GetMutableBones();
 			if (CompressedData.BoneCompressionCodec->SupportsPoseFormat(EAnimationPoseFormatType::AnimBP3f))
 			{
-				TArray<FTransform3f> NativeBones;
-				NativeBones.SetNumUninitialized(OutPoseBones.Num());
+				UE::Anim::Private::FNativeFP32Pose NativePose(OutPoseBones.Num());
 				for (int32 BoneIndex = 0; BoneIndex < OutPoseBones.Num(); ++BoneIndex)
 				{
-					NativeBones[BoneIndex] = FTransform3f(OutPoseBones[BoneIndex]);
+					NativePose.GetMutableTransforms()[BoneIndex] = FTransform3f(OutPoseBones[BoneIndex]);
 				}
-
-				UE::Anim::Private::FNativeFP32Pose NativePose(MoveTemp(NativeBones));
 				UE::Anim::Private::DecompressPose3f(
 					*CompressedData.BoneCompressionCodec,
 					DecompressionContext,

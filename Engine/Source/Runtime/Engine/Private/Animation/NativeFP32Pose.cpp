@@ -4,7 +4,9 @@
 
 #include "Animation/AnimBoneCompressionCodec.h"
 #include "Animation/AnimBoneDecompressionData.h"
+#include "Animation/Skeleton.h"
 #include "AutoRTFM.h"
+#include "BoneContainer.h"
 #include "Math/ScalarRegister.h"
 
 #if INTEL_ISPC
@@ -31,6 +33,35 @@ bool ValidateMatchingPoseSizes(const FNativeFP32Pose& SourcePose, const FNativeF
 }
 
 } // namespace
+
+void FNativeFP32Pose::ResetToRefPose(const FBoneContainer& RequiredBones)
+{
+	RequiredBones.FillWithCompactRefPose(Transforms);
+
+	// Retargeting-disabled debug/editor poses may use the skeleton ref-pose array directly.
+	if (RequiredBones.GetDisableRetargeting() && RequiredBones.GetSkeletalMeshAsset())
+	{
+		checkSlow(RequiredBones.IsValid());
+		const TArray<FTransform>& SkeletonRefPose = RequiredBones.GetSkeletonAsset()->GetRefLocalPoses();
+
+		for (int32 CompactBoneIndex = 0; CompactBoneIndex < Transforms.Num(); ++CompactBoneIndex)
+		{
+			const int32 SkeletonBoneIndex = RequiredBones.GetSkeletonIndex(FCompactPoseBoneIndex(CompactBoneIndex));
+			if (ensure(SkeletonBoneIndex != INDEX_NONE))
+			{
+				Transforms[CompactBoneIndex] = FTransform3f(SkeletonRefPose[SkeletonBoneIndex]);
+			}
+		}
+	}
+}
+
+void FNativeFP32Pose::ResetToAdditiveIdentity()
+{
+	for (FTransform3f& Transform : Transforms)
+	{
+		Transform.SetIdentityZeroScale();
+	}
+}
 
 void DecompressPose3f(const UAnimBoneCompressionCodec& Codec, FAnimSequenceDecompressionContext& Context,
 	const BoneTrackArray& RotationPairs, const BoneTrackArray& TranslationPairs, const BoneTrackArray& ScalePairs,
