@@ -18,6 +18,7 @@
 #include "Animation/AnimationPoseData.h"
 #include "Animation/NativeFP32Pose.h"
 #include "Animation/BlendProfile.h"
+#include "Misc/FP32Config.h"
 #include "Animation/MirrorDataTable.h"
 #include "Animation/SkeletonRemappingRegistry.h"
 #include "Animation/SkeletonRemapping.h"
@@ -358,6 +359,7 @@ void FAnimationRuntime::BlendPosesTogether(TConstArrayView<FCompactPose> SourceP
 	FBlendedCurve& OutCurve = OutAnimationPoseData.GetCurve();
 	UE::Anim::FStackAttributeContainer& OutAttributes = OutAnimationPoseData.GetAttributes();
 
+#if UE_FP32_ANIMATION
 	if (UE::Anim::Private::FNativeFP32Pose* OutNativePose = OutAnimationPoseData.TryGetNativePose())
 	{
 		TArray<UE::Anim::Private::FNativeFP32Pose> NativeSources;
@@ -379,20 +381,20 @@ void FAnimationRuntime::BlendPosesTogether(TConstArrayView<FCompactPose> SourceP
 		OutNativePose->CopyToCompactPose(OutPose);
 	}
 	else
+#endif
 	{
+		BlendPose<ETransformBlendMode::Overwrite>(SourcePoses[0], OutPose, SourceWeights[0]);
 
-	BlendPose<ETransformBlendMode::Overwrite>(SourcePoses[0], OutPose, SourceWeights[0]);
+		for (int32 PoseIndex = 1; PoseIndex < SourcePoses.Num(); ++PoseIndex)
+		{
+			BlendPose<ETransformBlendMode::Accumulate>(SourcePoses[PoseIndex], OutPose, SourceWeights[PoseIndex]);
+		}
 
-	for (int32 PoseIndex = 1; PoseIndex < SourcePoses.Num(); ++PoseIndex)
-	{
-		BlendPose<ETransformBlendMode::Accumulate>(SourcePoses[PoseIndex], OutPose, SourceWeights[PoseIndex]);
-	}
-
-	// Ensure that all of the resulting rotations are normalized
-	if (SourcePoses.Num() > 1)
-	{
-		OutPose.NormalizeRotations();
-	}
+		// Ensure that all of the resulting rotations are normalized
+		if (SourcePoses.Num() > 1)
+		{
+			OutPose.NormalizeRotations();
+		}
 	}
 
 	// curve blending if exists
@@ -415,6 +417,7 @@ void FAnimationRuntime::BlendPosesTogether(TConstArrayView<FCompactPose> SourceP
 	FBlendedCurve& OutCurve = OutAnimationPoseData.GetCurve();
 	UE::Anim::FStackAttributeContainer& OutAttributes = OutAnimationPoseData.GetAttributes();
 
+#if UE_FP32_ANIMATION
 	if (UE::Anim::Private::FNativeFP32Pose* OutNativePose = OutAnimationPoseData.TryGetNativePose())
 	{
 		TArray<UE::Anim::Private::FNativeFP32Pose> NativeSources;
@@ -436,20 +439,20 @@ void FAnimationRuntime::BlendPosesTogether(TConstArrayView<FCompactPose> SourceP
 		OutNativePose->CopyToCompactPose(OutPose);
 	}
 	else
+#endif
 	{
+		BlendPose<ETransformBlendMode::Overwrite>(SourcePoses[0], OutPose, SourceWeights[SourceWeightsIndices[0]]);
 
-	BlendPose<ETransformBlendMode::Overwrite>(SourcePoses[0], OutPose, SourceWeights[SourceWeightsIndices[0]]);
+		for (int32 PoseIndex = 1; PoseIndex < SourcePoses.Num(); ++PoseIndex)
+		{
+			BlendPose<ETransformBlendMode::Accumulate>(SourcePoses[PoseIndex], OutPose, SourceWeights[SourceWeightsIndices[PoseIndex]]);
+		}
 
-	for (int32 PoseIndex = 1; PoseIndex < SourcePoses.Num(); ++PoseIndex)
-	{
-		BlendPose<ETransformBlendMode::Accumulate>(SourcePoses[PoseIndex], OutPose, SourceWeights[SourceWeightsIndices[PoseIndex]]);
-	}
-
-	// Ensure that all of the resulting rotations are normalized
-	if (SourcePoses.Num() > 1)
-	{
-		OutPose.NormalizeRotations();
-	}
+		// Ensure that all of the resulting rotations are normalized
+		if (SourcePoses.Num() > 1)
+		{
+			OutPose.NormalizeRotations();
+		}
 	}
 
 	// curve blending if exists
@@ -549,6 +552,7 @@ void FAnimationRuntime::BlendTwoPosesTogetherInPlace(FAnimationPoseData& InOutPo
 
 	const float WeightOfPoseTwo = 1.f - WeightOfPoseOne;
 
+#if UE_FP32_ANIMATION
 	UE::Anim::Private::FNativeFP32Pose* InOutNativePose = InOutPoseOneData.TryGetNativePose();
 	if (InOutNativePose)
 	{
@@ -560,6 +564,7 @@ void FAnimationRuntime::BlendTwoPosesTogetherInPlace(FAnimationPoseData& InOutPo
 		InOutNativePose->CopyToCompactPose(InOutPose);
 	}
 	else
+#endif
 	{
 		// Scale first pose in-place, then accumulate second pose
 		BlendPose<ETransformBlendMode::Overwrite>(InOutPose, InOutPose, WeightOfPoseOne);
