@@ -38,6 +38,8 @@ struct FAnimationPoseData
 	ENGINE_API FCompactPose& GetPose();
 	ENGINE_API UE::Anim::Private::FNativeFP32Pose& GetNativePose();
 	ENGINE_API const UE::Anim::Private::FNativeFP32Pose& GetNativePose() const;
+	ENGINE_API UE::Anim::Private::FNativeFP32Pose* TryGetNativePose();
+	ENGINE_API const UE::Anim::Private::FNativeFP32Pose* TryGetNativePose() const;
 	ENGINE_API const FBlendedCurve& GetCurve() const;
 	ENGINE_API FBlendedCurve& GetCurve();
 	ENGINE_API const UE::Anim::FStackAttributeContainer& GetAttributes() const;

@@ -43,6 +43,16 @@ const UE::Anim::Private::FNativeFP32Pose& FAnimationPoseData::GetNativePose() co
 	return *NativePose;
 }
 
+UE::Anim::Private::FNativeFP32Pose* FAnimationPoseData::TryGetNativePose()
+{
+	return NativePose;
+}
+
+const UE::Anim::Private::FNativeFP32Pose* FAnimationPoseData::TryGetNativePose() const
+{
+	return NativePose;
+}
+
 FBlendedCurve& FAnimationPoseData::GetCurve()
 {
 	return Curve;

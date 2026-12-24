@@ -136,6 +136,10 @@ void FAnimNode_SequencePlayerBase::Evaluate_AnyThread(FPoseContext& Output)
 
 		FAnimationPoseData AnimationPoseData(Output);
 		CurrentSequence->GetAnimationPose(AnimationPoseData, FAnimExtractContext(static_cast<double>(InternalTimeAccumulator), Output.AnimInstanceProxy->ShouldExtractRootMotion(), DeltaTimeRecord, IsLooping()));
+		if (UE::Anim::Private::FNativeFP32Pose* NativePose = AnimationPoseData.TryGetNativePose())
+		{
+			NativePose->CopyFromCompactPose(Output.Pose);
+		}
 	}
 	else
 	{
