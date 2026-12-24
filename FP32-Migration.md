@@ -103,6 +103,7 @@ the engine-wide default.
 C3 adds an explicit native-FP32 rigid-transform conversion helper.
 C4 adds an explicit native-FP32 AABB conversion helper beside the existing float AABB alias and ISPC path.
 C5 exposes a native-FP32 AABB-tree template alias for broad-phase consumers.
+C6 ports collision-solver quaternion and rotation-of-mass storage to native FP32.
 
 | ID | Task | Files |
 |---|---|---|

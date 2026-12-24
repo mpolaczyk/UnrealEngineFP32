@@ -34,13 +34,13 @@ export struct FSolverBody
 	FMatrix33f InvI;
 
 	// Actor-space center of mass rotation
-	FVector4d RoM;
+	FVector4f RoM;
 
 	// World-space rotation of mass at start of sub step
-	FVector4d R;
+	FVector4f R;
 
 	// Predicted world-space center of mass rotation (post-integration, pre-constraint-solve)
-	FVector4d Q;
+	FVector4f Q;
 
 	// Actor-space center of mass location
 	FVector3d CoM;
