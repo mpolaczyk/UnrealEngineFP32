@@ -206,12 +206,31 @@ export void AccumulateWithAdditiveScale3f(uniform FTransform3f BasePose[],
 		const uniform FTransform3f Atom = AdditivePose[BoneIndex];
 		uniform FTransform3f Base = BasePose[BoneIndex];
 
-		const uniform FVector4f BlendedRotation = Atom.Rotation * BlendWeight;
+		uniform FVector4f BlendedRotation;
+		if (BlendWeight >= (1.f - ZERO_ANIMWEIGHT_THRESH))
+		{
+			BlendedRotation = Atom.Rotation * BlendWeight;
+		}
+		else
+		{
+			const uniform float IdentityBias = Atom.Rotation.V[3] >= 0.f ? 1.f : -1.f;
+			uniform FVector4f UnnormalizedRotation;
+			UnnormalizedRotation.V[0] = Atom.Rotation.V[0] * BlendWeight;
+			UnnormalizedRotation.V[1] = Atom.Rotation.V[1] * BlendWeight;
+			UnnormalizedRotation.V[2] = Atom.Rotation.V[2] * BlendWeight;
+			UnnormalizedRotation.V[3] = IdentityBias * (1.f - BlendWeight) + Atom.Rotation.V[3] * BlendWeight;
+			BlendedRotation = NormalizeQuaternionFloat(UnnormalizedRotation);
+		}
 		const uniform FVector4f TranslationResult = Base.Translation + (Atom.Translation * BlendWeight);
 		const uniform FVector4f WeightedScale = Atom.Scale3D * BlendWeight;
 		const uniform FVector4f Scale3DResult = VectorMultiply(Base.Scale3D, VectorAdd(WeightedScale, DefaultScale3f));
 
-		BasePose[BoneIndex].Rotation = AccumulateQuaternionShortestPathFloat(BlendedRotation, Base.Rotation);
+		uniform FVector4f AccumulatedRotation;
+		AccumulatedRotation.V[0] = BlendedRotation.V[3] * Base.Rotation.V[0] + BlendedRotation.V[0] * Base.Rotation.V[3] + BlendedRotation.V[1] * Base.Rotation.V[2] - BlendedRotation.V[2] * Base.Rotation.V[1];
+		AccumulatedRotation.V[1] = BlendedRotation.V[3] * Base.Rotation.V[1] - BlendedRotation.V[0] * Base.Rotation.V[2] + BlendedRotation.V[1] * Base.Rotation.V[3] + BlendedRotation.V[2] * Base.Rotation.V[0];
+		AccumulatedRotation.V[2] = BlendedRotation.V[3] * Base.Rotation.V[2] + BlendedRotation.V[0] * Base.Rotation.V[1] - BlendedRotation.V[1] * Base.Rotation.V[0] + BlendedRotation.V[2] * Base.Rotation.V[3];
+		AccumulatedRotation.V[3] = BlendedRotation.V[3] * Base.Rotation.V[3] - BlendedRotation.V[0] * Base.Rotation.V[0] - BlendedRotation.V[1] * Base.Rotation.V[1] - BlendedRotation.V[2] * Base.Rotation.V[2];
+		BasePose[BoneIndex].Rotation = AccumulatedRotation;
 		BasePose[BoneIndex].Translation = TranslationResult;
 		BasePose[BoneIndex].Scale3D = Scale3DResult;
 	}

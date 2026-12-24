@@ -1259,6 +1259,7 @@ void FAnimationRuntime::AccumulateRootSpaceRotationAdditiveToLocalPose(FAnimatio
 
 void FAnimationRuntime::AccumulateAdditivePose(FAnimationPoseData& BaseAnimationPoseData, const FAnimationPoseData& AdditiveAnimationPoseData, float Weight, enum EAdditiveAnimationType AdditiveType)
 {
+#if UE_FP32_ANIMATION
 	if (UE::Anim::Private::FNativeFP32Pose* BaseNativePose = BaseAnimationPoseData.TryGetNativePose())
 	{
 		if (AdditiveType == AAT_RotationOffsetMeshSpace)
@@ -1285,14 +1286,19 @@ void FAnimationRuntime::AccumulateAdditivePose(FAnimationPoseData& BaseAnimation
 						BaseTransforms.Num());
 				};
 #else
+				const ScalarRegister BlendWeightRegister(Weight);
 				for (int32 BoneIndex = 0; BoneIndex < BaseNativePose->Num(); ++BoneIndex)
 				{
 					FTransform3f& Base = BaseNativePose->GetMutableTransforms()[BoneIndex];
 					const FTransform3f& Additive = AdditiveNativePose.GetTransforms()[BoneIndex];
-					FTransform3f WeightedAdditive = Additive;
-					WeightedAdditive.ScaleTranslation(Weight);
-					WeightedAdditive.SetScale3D(Base.GetScale3D() * ((Additive.GetScale3D() * Weight) + FVector3f::OneVector));
-					Base.AccumulateWithAdditiveScale(WeightedAdditive);
+					if (FAnimWeight::IsFullWeight(Weight))
+					{
+						Base.AccumulateWithAdditiveScale(Additive, BlendWeightRegister);
+					}
+					else
+					{
+						FTransform3f::BlendFromIdentityAndAccumulate(Base, Additive, BlendWeightRegister);
+					}
 				}
 #endif
 				BaseNativePose->CopyToCompactPose(BaseAnimationPoseData.GetPose());
@@ -1300,6 +1306,7 @@ void FAnimationRuntime::AccumulateAdditivePose(FAnimationPoseData& BaseAnimation
 		}
 	}
 	else
+#endif
 	{
 		if (AdditiveType == AAT_RotationOffsetMeshSpace)
 		{
