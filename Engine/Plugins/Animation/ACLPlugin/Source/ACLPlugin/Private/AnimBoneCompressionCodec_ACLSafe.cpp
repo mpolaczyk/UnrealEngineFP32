@@ -46,7 +46,12 @@ void UAnimBoneCompressionCodec_ACLSafe::PopulateDDCKey(const UE::Anim::Compressi
 
 bool UAnimBoneCompressionCodec_ACLSafe::SupportsPoseFormat(EAnimationPoseFormatType FormatType) const
 {
+#if UE_FP32_ANIMATION
 	return DecompressionFunMap[(uint32)FormatType] != nullptr;
+#else
+	const uint32 FormatIndex = static_cast<uint32>(FormatType);
+	return FormatIndex < NUM_ANIMATION_POSE_FORMAT_TYPES && DecompressionFunMap[FormatIndex] != nullptr;
+#endif
 }
 
 void UAnimBoneCompressionCodec_ACLSafe::DecompressPose(FAnimSequenceDecompressionContext& DecompContext, const BoneTrackArray& RotationPairs, const BoneTrackArray& TranslationPairs, const BoneTrackArray& ScalePairs, TArrayView<FTransform>& OutAtoms) const
@@ -63,10 +68,21 @@ void UAnimBoneCompressionCodec_ACLSafe::DecompressPose(FAnimSequenceDecompressio
 
 void UAnimBoneCompressionCodec_ACLSafe::DecompressPose(FAnimSequenceDecompressionContext& DecompContext, const UE::Anim::FAnimPoseDecompressionData& DecompressionData) const
 {
+#if UE_FP32_ANIMATION
 	if (FDecompressionFun DecompressionFun = DecompressionFunMap[(uint32)DecompressionData.GetPoseFormat()]) [[likely]]
 	{
 		(*DecompressionFun)(this, DecompContext, DecompressionData);
 	}
+#else
+	const uint32 FormatIndex = static_cast<uint32>(DecompressionData.GetPoseFormat());
+	if (FormatIndex < NUM_ANIMATION_POSE_FORMAT_TYPES)
+	{
+		if (FDecompressionFun DecompressionFun = DecompressionFunMap[FormatIndex])
+		{
+			(*DecompressionFun)(this, DecompContext, DecompressionData);
+		}
+	}
+#endif
 }
 
 void UAnimBoneCompressionCodec_ACLSafe::DecompressBone(FAnimSequenceDecompressionContext& DecompContext, int32 TrackIndex, FTransform& OutAtom) const

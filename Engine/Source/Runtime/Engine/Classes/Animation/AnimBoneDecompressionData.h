@@ -38,7 +38,7 @@ struct FAnimPoseDecompressionData
 			const BoneTrackArray& InScalePairs,
 			TArrayView<FTransform3f> InOutAtoms)
 		: FAnimPoseDecompressionData(InRotationPairs, InTranslationPairs, InScalePairs,
-			reinterpret_cast<uint8*>(InOutAtoms.GetData()), InOutAtoms.Num(), EAnimationPoseFormatType::AnimBP3f)
+			reinterpret_cast<uint8*>(InOutAtoms.GetData()), static_cast<uint32>(InOutAtoms.Num()), EAnimationPoseFormatType::AnimBP3f)
 	{}
 
 	FAnimPoseDecompressionData(

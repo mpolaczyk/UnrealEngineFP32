@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Misc/FP32Config.h"
 #include "UObject/ObjectMacros.h"
 #include "AnimEnums.generated.h"
 
@@ -93,4 +94,8 @@ enum class EAnimationPoseFormatType : uint8
 };
 
 // How many animation pose formats are supported, @see EAnimationPoseFormatType
+#if UE_FP32_ANIMATION
 static constexpr uint32 NUM_ANIMATION_POSE_FORMAT_TYPES = 3;
+#else
+static constexpr uint32 NUM_ANIMATION_POSE_FORMAT_TYPES = 2;
+#endif
