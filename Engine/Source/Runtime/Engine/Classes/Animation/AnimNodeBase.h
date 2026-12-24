@@ -481,6 +481,7 @@ public:
 	FCSPose<FCompactPose>	Pose;
 	FBlendedCurve			Curve;
 	UE::Anim::FStackAttributeContainer CustomAttributes;
+	UE::Anim::Private::FNativeFP32Pose NativePose;
 
 public:
 	// This constructor allocates a new uninitialized pose for the specified anim instance

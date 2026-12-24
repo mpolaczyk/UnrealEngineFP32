@@ -73,7 +73,7 @@ Files below are starting points for investigation, not a verified list of requir
 | B9 | Eliminate remaining intermediate precision conversions | `NativeFP32Pose.cpp`, `AnimationDecompression.cpp` |
 | B10 | Benchmark complete animation evaluation in-game | `BenchmarkSuite`, `TopDown.uproject` |
 
-**Progress:** B1 sequence decompression now selects native `AnimBP3f` decoding when available. B2 adds direct FP32 reference-pose and additive-identity initialization helpers. B3 preserves native FP32 pose storage alongside `FCompactPose` in animation evaluation contexts and exposes it through `FAnimationPoseData`. B4 connects sequence-player evaluation to the native graph-context pose. B5 routes n-way and two-pose graph blending through native FP32 overwrite, accumulate, and normalization kernels. B6 adds native FP32 local-space additive accumulation with an AVX2 ISPC kernel and compact-pose synchronization.
+**Progress:** B1 sequence decompression now selects native `AnimBP3f` decoding when available. B2 adds direct FP32 reference-pose and additive-identity initialization helpers. B3 preserves native FP32 pose storage alongside `FCompactPose` in animation evaluation contexts and exposes it through `FAnimationPoseData`. B4 connects sequence-player evaluation to the native graph-context pose. B5 routes n-way and two-pose graph blending through native FP32 overwrite, accumulate, and normalization kernels. B6 adds native FP32 local-space additive accumulation with an AVX2 ISPC kernel and compact-pose synchronization. B7 carries native FP32 storage through component-space conversion and converts it directly between component and local space.
 
 Target architecture (green indicates implemented building blocks, not completed runtime integration):
 

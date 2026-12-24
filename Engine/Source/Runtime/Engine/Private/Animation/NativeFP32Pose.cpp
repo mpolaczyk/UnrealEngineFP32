@@ -92,6 +92,32 @@ void FNativeFP32Pose::CopyToCompactPose(FCompactPose& Pose) const
 	}
 }
 
+void FNativeFP32Pose::ConvertToComponentSpace(const FBoneContainer& RequiredBones)
+{
+	for (int32 BoneIndex = 1; BoneIndex < Transforms.Num(); ++BoneIndex)
+	{
+		const int32 ParentIndex = RequiredBones.GetParentBoneIndex(FCompactPoseBoneIndex(BoneIndex)).GetInt();
+		if (ParentIndex != INDEX_NONE)
+		{
+			Transforms[BoneIndex] = Transforms[BoneIndex] * Transforms[ParentIndex];
+			Transforms[BoneIndex].NormalizeRotation();
+		}
+	}
+}
+
+void FNativeFP32Pose::ConvertToLocalSpace(const FBoneContainer& RequiredBones)
+{
+	for (int32 BoneIndex = Transforms.Num() - 1; BoneIndex > 0; --BoneIndex)
+	{
+		const int32 ParentIndex = RequiredBones.GetParentBoneIndex(FCompactPoseBoneIndex(BoneIndex)).GetInt();
+		if (ParentIndex != INDEX_NONE)
+		{
+			Transforms[BoneIndex].SetToRelativeTransform(Transforms[ParentIndex]);
+			Transforms[BoneIndex].NormalizeRotation();
+		}
+	}
+}
+
 void DecompressPose3f(const UAnimBoneCompressionCodec& Codec, FAnimSequenceDecompressionContext& Context,
 	const BoneTrackArray& RotationPairs, const BoneTrackArray& TranslationPairs, const BoneTrackArray& ScalePairs,
 	FNativeFP32Pose& OutPose)

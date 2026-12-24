@@ -62,6 +62,8 @@ public:
 	void ResetToAdditiveIdentity();
 	void CopyFromCompactPose(const FCompactPose& Pose);
 	void CopyToCompactPose(FCompactPose& Pose) const;
+	void ConvertToComponentSpace(const FBoneContainer& RequiredBones);
+	void ConvertToLocalSpace(const FBoneContainer& RequiredBones);
 
 private:
 	TArray<FTransform3f> Transforms;
