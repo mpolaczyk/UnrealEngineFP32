@@ -102,6 +102,7 @@ C2 exposes explicit native-FP32 dynamic, PBD, and rigid particle container alias
 the engine-wide default.
 C3 adds an explicit native-FP32 rigid-transform conversion helper.
 C4 adds an explicit native-FP32 AABB conversion helper beside the existing float AABB alias and ISPC path.
+C5 exposes a native-FP32 AABB-tree template alias for broad-phase consumers.
 
 | ID | Task | Files |
 |---|---|---|

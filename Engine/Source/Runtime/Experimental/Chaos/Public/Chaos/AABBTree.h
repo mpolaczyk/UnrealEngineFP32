@@ -4019,4 +4019,7 @@ FArchive& operator<<(FChaosArchive& Ar, TAABBTree<TPayloadType, TLeafType, bMuta
 	return Ar;
 }
 
+template<typename TPayloadType, typename TLeafType, bool bMutable = true, typename StorageTraits = TDefaultAABBTreeStorageTraits<TPayloadType>>
+using TAABBTreef = TAABBTree<TPayloadType, TLeafType, bMutable, FRealSingle, StorageTraits>;
+
 }
