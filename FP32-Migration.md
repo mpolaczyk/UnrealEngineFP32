@@ -68,7 +68,7 @@ Change `[ ]` to `[x]` only on success or `[!]` when blocked. For retries consult
 
 ### Animation — use UE_FP32_ANIMATION
 
-- [ ] **S04 — Weighted kernels.** Compare `AnimationRuntime.ispc` and `RawFloatTransform.isph` with both references. Restore stock arithmetic for existing overwrite/accumulate exports when off, not just their signatures. Keep native exports available to existing callers. Compile ISPC twice and compare exported signatures and weighted results.
+- [x] **S04 — Weighted kernels.** Compare `AnimationRuntime.ispc` and `RawFloatTransform.isph` with both references. Restore stock arithmetic for existing overwrite/accumulate exports when off, not just their signatures. Keep native exports available to existing callers. Compile ISPC twice and compare exported signatures and weighted results.
 - [ ] **S05 — Bone kernels.** In `BonePose.ispc` and shared helpers restore stock normalization and indexed interpolation when off. Preserve native kernels when on. Check zero-length rotations, untouched translation/scale, indices and SIMD tails with the pose benchmark or a focused harness.
 - [ ] **S06 — Graph blending.** In `AnimationRuntime.cpp` gate native two-pose and n-way blending, normalization and synchronization. Leave additive work for S07. Verify stock fallback for missing native data and unchanged on-path dispatch for valid inputs.
 - [ ] **S07 — Additive poses.** Trace additive accumulation in `AnimationRuntime.cpp`, `AnimationRuntime.ispc` and `NativeFP32Pose.cpp`. Gate native dispatch and writeback together. Check identity, zero weight and nonzero weight against the corresponding reference; preserve unsupported-mode fallbacks.

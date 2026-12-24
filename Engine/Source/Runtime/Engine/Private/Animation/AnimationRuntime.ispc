@@ -3,10 +3,14 @@
 
 #define EXPLICIT_VECTOR4 1
 
+#include "Misc/FP32Config.h"
 #include "Math/Vector.isph"
 #include "Math/Matrix.isph"
 #include "Math/Quat.isph"
 #include "Math/Transform.isph"
+#if !UE_FP32_ANIMATION
+#include "Math/WideVector.isph"
+#endif
 #include "RawFloatTransform.isph"
 
 #define INDEX_NONE -1
@@ -44,7 +48,14 @@ export void BlendTransformOverwrite(const uniform FTransform SourcePose[],
 									const uniform float BlendWeight,
 									const uniform int NumBones)
 {
+#if UE_FP32_ANIMATION
 	BlendTransformOverwriteKernel(SourcePose, ResultPose, BlendWeight, NumBones);
+#else
+	for(uniform int BoneIndex = 0; BoneIndex < NumBones; BoneIndex++)
+	{
+		ResultPose[BoneIndex] = SourcePose[BoneIndex] * BlendWeight;
+	}
+#endif
 }
 
 export void BlendTransformOverwrite3f(const uniform FTransform3f SourcePose[],
@@ -81,7 +92,23 @@ export void BlendTransformAccumulate(const uniform FTransform SourcePose[],
 									 const uniform float BlendWeight,
 									 const uniform int NumBones)
 {
+#if UE_FP32_ANIMATION
 	BlendTransformAccumulateKernel(SourcePose, ResultPose, BlendWeight, NumBones);
+#else
+	for(uniform int BoneIndex = 0; BoneIndex < NumBones; BoneIndex++)
+	{
+		const uniform FTransform Source = SourcePose[BoneIndex];
+		uniform FTransform Dest = ResultPose[BoneIndex];
+
+		const uniform FVector4 BlendedRotation = Source.Rotation * BlendWeight;
+		Dest.Rotation = VectorAccumulateQuaternionShortestPath(Dest.Rotation, BlendedRotation);
+
+		Dest.Translation = VectorMultiplyAdd(Source.Translation, BlendWeight, Dest.Translation);
+		Dest.Scale3D = VectorMultiplyAdd(Source.Scale3D, BlendWeight, Dest.Scale3D);
+
+		ResultPose[BoneIndex] = Dest;
+	}
+#endif
 }
 
 export void BlendTransformAccumulate3f(const uniform FTransform3f SourcePose[],
