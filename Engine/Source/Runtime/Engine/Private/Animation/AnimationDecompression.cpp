@@ -206,9 +206,13 @@ void DecompressPose(FCompactPose& OutPose,
 			if (CompressedData.BoneCompressionCodec->SupportsPoseFormat(EAnimationPoseFormatType::AnimBP3f))
 			{
 				UE::Anim::Private::FNativeFP32Pose NativePose(OutPoseBones.Num());
-				for (int32 BoneIndex = 0; BoneIndex < OutPoseBones.Num(); ++BoneIndex)
+				if (DecompressionContext.IsAdditiveAnimation())
 				{
-					NativePose.GetMutableTransforms()[BoneIndex] = FTransform3f(OutPoseBones[BoneIndex]);
+					NativePose.ResetToAdditiveIdentity();
+				}
+				else
+				{
+					NativePose.ResetToRefPose(RequiredBones);
 				}
 				UE::Anim::Private::DecompressPose3f(
 					*CompressedData.BoneCompressionCodec,
@@ -217,12 +221,7 @@ void DecompressPose(FCompactPose& OutPose,
 					TranslationPairs,
 					RotationScalePairs,
 					NativePose);
-
-				TConstArrayView<FTransform3f> NativeTransforms = NativePose.GetTransforms();
-				for (int32 BoneIndex = 0; BoneIndex < OutPoseBones.Num(); ++BoneIndex)
-				{
-					OutPoseBones[BoneIndex] = FTransform(NativeTransforms[BoneIndex]);
-				}
+				NativePose.CopyToCompactPose(OutPose);
 			}
 			else
 			{
