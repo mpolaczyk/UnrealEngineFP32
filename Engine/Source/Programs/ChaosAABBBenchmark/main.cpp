@@ -1,4 +1,5 @@
 #include "AABB_ispc.h"
+#include "Misc/FP32Config.h"
 
 #include <algorithm>
 #include <array>
@@ -16,7 +17,8 @@ enum class Path
 {
 	Double,
 	RawFloat,
-	Conservative
+	Conservative,
+	Mixed
 };
 
 struct Vec3d
@@ -176,18 +178,14 @@ ErrorStats Compare(const std::vector<Case>& cases, Path path)
 			ispc::FVector3f outMin{}, outMax{};
 			ispc::TransformedAABBFloat(
 				input.transformFloat, input.minFloat, input.maxFloat, outMin, outMax);
-			ispc::FVector3f mixedMin{}, mixedMax{};
+			actualMin = Load(outMin);
+			actualMax = Load(outMax);
+		}
+		else if (path == Path::Mixed)
+		{
+			ispc::FVector3f outMin{}, outMax{};
 			ispc::TransformedAABBMixed(
-				input.transform, input.minFloat, input.maxFloat, mixedMin, mixedMax);
-			for (int axis = 0; axis < 3; ++axis)
-			{
-				if (mixedMin.V[axis] != outMin.V[axis] || mixedMax.V[axis] != outMax.V[axis])
-				{
-					std::fprintf(stderr, "Mixed and raw FP32 bounds differ at case %zu, axis %d\n", i, axis);
-					++stats.invalidCount;
-					return stats;
-				}
-			}
+				input.transform, input.minFloat, input.maxFloat, outMin, outMax);
 			actualMin = Load(outMin);
 			actualMax = Load(outMax);
 		}
@@ -257,6 +255,40 @@ ErrorStats Compare(const std::vector<Case>& cases, Path path)
 		}
 	}
 	return stats;
+}
+
+std::size_t CountMixedMismatches(const std::vector<Case>& cases)
+{
+	std::size_t mismatches = 0;
+	for (const Case& input : cases)
+	{
+		ispc::FVector3f mixedMin{}, mixedMax{}, expectedMin{}, expectedMax{};
+		ispc::TransformedAABBMixed(
+			input.transform, input.minFloat, input.maxFloat, mixedMin, mixedMax);
+#if UE_FP32_CHAOS
+		ispc::TransformedAABBFloat(
+			input.transformFloat, input.minFloat, input.maxFloat, expectedMin, expectedMax);
+#else
+		ispc::FVector min{}, max{}, doubleMin{}, doubleMax{};
+		for (int axis = 0; axis < 3; ++axis)
+		{
+			min.V[axis] = static_cast<double>(input.minFloat.V[axis]);
+			max.V[axis] = static_cast<double>(input.maxFloat.V[axis]);
+		}
+		ispc::TransformedAABB(input.transform, min, max, doubleMin, doubleMax);
+		for (int axis = 0; axis < 3; ++axis)
+		{
+			expectedMin.V[axis] = static_cast<float>(doubleMin.V[axis]);
+			expectedMax.V[axis] = static_cast<float>(doubleMax.V[axis]);
+		}
+#endif
+		for (int axis = 0; axis < 3; ++axis)
+		{
+			mismatches += mixedMin.V[axis] != expectedMin.V[axis];
+			mismatches += mixedMax.V[axis] != expectedMax.V[axis];
+		}
+	}
+	return mismatches;
 }
 
 volatile double gSink = 0.0;
@@ -523,6 +555,8 @@ int main()
 	const ErrorStats doubleStats = Compare(cases, Path::Double);
 	const ErrorStats rawStats = Compare(cases, Path::RawFloat);
 	const ErrorStats conservativeStats = Compare(cases, Path::Conservative);
+	const ErrorStats mixedStats = Compare(cases, Path::Mixed);
+	const std::size_t mixedMismatches = CountMixedMismatches(cases);
 	TimingBuffers buffers = MakeTimingBuffers(cases.size());
 	std::vector<double> floatSamples;
 	std::vector<double> doubleSamples;
@@ -553,6 +587,7 @@ int main()
 			case Path::Double: doubleSamples.push_back(sample[i]); break;
 			case Path::RawFloat: floatSamples.push_back(sample[i]); break;
 			case Path::Conservative: conservativeSamples.push_back(sample[i]); break;
+			case Path::Mixed: break;
 			}
 		}
 	}
@@ -576,11 +611,20 @@ int main()
 		conservativeStats.maxInward, conservativeStats.outwardCount, conservativeStats.maxOutward,
 		conservativeStats.maxErrorCase, conservativeStats.maxInwardCase,
 		conservativeStats.invalidCount);
+	std::printf(
+		"mixed mode=%s cases=%zu expected=%s mismatch_components=%zu max_abs=%.17g max_relative=%.17g inward_count=%zu max_inward=%.17g outward_count=%zu max_outward=%.17g error_case=%zu inward_case=%zu invalid_count=%zu\n",
+		UE_FP32_CHAOS ? "Default" : "Stock", cases.size(),
+		UE_FP32_CHAOS ? "raw_float" : "stock_double_then_float", mixedMismatches,
+		mixedStats.maxAbs, mixedStats.maxRelative, mixedStats.inwardCount, mixedStats.maxInward,
+		mixedStats.outwardCount, mixedStats.maxOutward, mixedStats.maxErrorCase,
+		mixedStats.maxInwardCase, mixedStats.invalidCount);
 	const bool materialError =
 		doubleStats.maxInward > 1.0e-8 ||
 		doubleStats.invalidCount != 0 ||
 		rawStats.invalidCount != 0 ||
 		conservativeStats.invalidCount != 0 ||
-		conservativeStats.inwardCount != 0;
+		conservativeStats.inwardCount != 0 ||
+		mixedStats.invalidCount != 0 ||
+		mixedMismatches != 0;
 	return materialError ? 2 : 0;
 }
