@@ -873,11 +873,11 @@ void FPBDRigidsEvolutionGBF::Integrate(FReal Dt)
 {
 	CHAOS_SCOPED_TIMER(Integrate);
 
-	const FRealSingle BoundsThickness = GetCollisionConstraints().GetDetectorSettings().BoundsExpansion;
-	const FRealSingle VelocityBoundsMultiplier = GetCollisionConstraints().GetDetectorSettings().BoundsVelocityInflation;
-	const FRealSingle MaxVelocityBoundsExpansion = GetCollisionConstraints().GetDetectorSettings().MaxVelocityBoundsExpansion;
-	const FRealSingle VelocityBoundsMultiplierMACD = GetCollisionConstraints().GetDetectorSettings().BoundsVelocityInflationMACD;
-	const FRealSingle MaxVelocityBoundsExpansionMACD = GetCollisionConstraints().GetDetectorSettings().MaxVelocityBoundsExpansionMACD;
+	const FRealSingle BoundsThickness = static_cast<FRealSingle>(GetCollisionConstraints().GetDetectorSettings().BoundsExpansion);
+	const FRealSingle VelocityBoundsMultiplier = static_cast<FRealSingle>(GetCollisionConstraints().GetDetectorSettings().BoundsVelocityInflation);
+	const FRealSingle MaxVelocityBoundsExpansion = static_cast<FRealSingle>(GetCollisionConstraints().GetDetectorSettings().MaxVelocityBoundsExpansion);
+	const FRealSingle VelocityBoundsMultiplierMACD = static_cast<FRealSingle>(GetCollisionConstraints().GetDetectorSettings().BoundsVelocityInflationMACD);
+	const FRealSingle MaxVelocityBoundsExpansionMACD = static_cast<FRealSingle>(GetCollisionConstraints().GetDetectorSettings().MaxVelocityBoundsExpansionMACD);
 	const FReal HackMaxAngularSpeedSq = CVars::HackMaxAngularVelocity * CVars::HackMaxAngularVelocity;
 	const FReal HackMaxLinearSpeedSq = CVars::HackMaxVelocity * CVars::HackMaxVelocity;
 	const bool bAllowMACD = CVars::bChaosUseMACD;
