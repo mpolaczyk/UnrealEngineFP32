@@ -47,6 +47,7 @@
 #include "Animation/AnimTrace.h"
 #include "Animation/BuiltInAttributeTypes.h"
 #include "Animation/AnimSubsystem_SharedLinkedAnimLayers.h"
+#include "Misc/FP32Config.h"
 #include "TransformStateStream.h"
 #include "UObject/Stack.h"
 #if WITH_EDITOR
@@ -2590,6 +2591,7 @@ void USkeletalMeshComponent::PerformAnimationProcessing(const USkeletalMesh* InS
 		// Fill SpaceBases from LocalAtoms
 		InSkeletalMesh->FillComponentSpaceTransforms(OutBoneSpaceTransforms, FillComponentSpaceTransformsRequiredBones, OutSpaceBases);
 
+#if UE_FP32_ANIMATION
 		TArray<FTransform3f> NativeBoneSpaceTransforms;
 		NativeBoneSpaceTransforms.SetNumUninitialized(OutBoneSpaceTransforms.Num());
 		for (int32 BoneIndex = 0; BoneIndex < OutBoneSpaceTransforms.Num(); ++BoneIndex)
@@ -2603,6 +2605,7 @@ void USkeletalMeshComponent::PerformAnimationProcessing(const USkeletalMesh* InS
 		{
 			OutSpaceBases[BoneIndex] = FTransform(NativeComponentSpaceTransforms[BoneIndex]);
 		}
+#endif
 	}
 }
 
