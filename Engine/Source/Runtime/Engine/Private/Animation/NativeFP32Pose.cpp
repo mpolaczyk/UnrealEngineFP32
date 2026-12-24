@@ -1,12 +1,13 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
-#include "NativeFP32Pose.h"
+#include "Animation/NativeFP32Pose.h"
 
 #include "Animation/AnimBoneCompressionCodec.h"
 #include "Animation/AnimBoneDecompressionData.h"
 #include "Animation/Skeleton.h"
 #include "AutoRTFM.h"
 #include "BoneContainer.h"
+#include "BonePose.h"
 #include "Math/ScalarRegister.h"
 
 #if INTEL_ISPC
@@ -60,6 +61,34 @@ void FNativeFP32Pose::ResetToAdditiveIdentity()
 	for (FTransform3f& Transform : Transforms)
 	{
 		Transform.SetIdentityZeroScale();
+	}
+}
+
+void FNativeFP32Pose::CopyFromCompactPose(const FCompactPose& Pose)
+{
+	const int32 NumBones = Pose.GetNumBones();
+	if (Transforms.Num() != NumBones)
+	{
+		Transforms.SetNumUninitialized(NumBones);
+	}
+
+	for (FCompactPoseBoneIndex BoneIndex : Pose.ForEachBoneIndex())
+	{
+		Transforms[BoneIndex.GetInt()] = FTransform3f(Pose[BoneIndex]);
+	}
+}
+
+void FNativeFP32Pose::CopyToCompactPose(FCompactPose& Pose) const
+{
+	if (!ensure(Pose.GetNumBones() == Transforms.Num()))
+	{
+		return;
+	}
+
+	TArrayView<FTransform> CompactTransforms = Pose.GetMutableBones();
+	for (int32 BoneIndex = 0; BoneIndex < Transforms.Num(); ++BoneIndex)
+	{
+		CompactTransforms[BoneIndex] = FTransform(Transforms[BoneIndex]);
 	}
 }
 

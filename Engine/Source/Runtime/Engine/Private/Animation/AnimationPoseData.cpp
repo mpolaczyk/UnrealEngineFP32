@@ -7,16 +7,17 @@
 
 
 FAnimationPoseData::FAnimationPoseData(FPoseContext& InPoseContext)
-	: Pose(InPoseContext.Pose), Curve(InPoseContext.Curve), Attributes(InPoseContext.CustomAttributes)
+	: Pose(InPoseContext.Pose), Curve(InPoseContext.Curve), Attributes(InPoseContext.CustomAttributes), NativePose(&InPoseContext.NativePose)
 {
 }
 
 FAnimationPoseData::FAnimationPoseData(FSlotEvaluationPose& InSlotPoseContext)
-	: Pose(InSlotPoseContext.Pose), Curve(InSlotPoseContext.Curve), Attributes(InSlotPoseContext.Attributes)
+	: Pose(InSlotPoseContext.Pose), Curve(InSlotPoseContext.Curve), Attributes(InSlotPoseContext.Attributes), NativePose(nullptr)
 {
 }
 
-FAnimationPoseData::FAnimationPoseData(FCompactPose& InPose, FBlendedCurve& InCurve, UE::Anim::FStackAttributeContainer& InAttributes) : Pose(InPose), Curve(InCurve), Attributes(InAttributes)
+FAnimationPoseData::FAnimationPoseData(FCompactPose& InPose, FBlendedCurve& InCurve, UE::Anim::FStackAttributeContainer& InAttributes)
+	: Pose(InPose), Curve(InCurve), Attributes(InAttributes), NativePose(nullptr)
 {
 }
 
@@ -28,6 +29,18 @@ FCompactPose& FAnimationPoseData::GetPose()
 const FCompactPose& FAnimationPoseData::GetPose() const
 {
 	return Pose;
+}
+
+UE::Anim::Private::FNativeFP32Pose& FAnimationPoseData::GetNativePose()
+{
+	check(NativePose);
+	return *NativePose;
+}
+
+const UE::Anim::Private::FNativeFP32Pose& FAnimationPoseData::GetNativePose() const
+{
+	check(NativePose);
+	return *NativePose;
 }
 
 FBlendedCurve& FAnimationPoseData::GetCurve()

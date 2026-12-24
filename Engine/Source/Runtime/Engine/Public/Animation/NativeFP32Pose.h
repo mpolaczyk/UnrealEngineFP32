@@ -12,6 +12,7 @@ class UAnimBoneCompressionCodec;
 struct FAnimSequenceDecompressionContext;
 struct FBoneContainer;
 struct FCompactPoseBoneIndex;
+struct FCompactPose;
 
 namespace UE::Anim::Private
 {
@@ -59,6 +60,8 @@ public:
 
 	void ResetToRefPose(const FBoneContainer& RequiredBones);
 	void ResetToAdditiveIdentity();
+	void CopyFromCompactPose(const FCompactPose& Pose);
+	void CopyToCompactPose(FCompactPose& Pose) const;
 
 private:
 	TArray<FTransform3f> Transforms;

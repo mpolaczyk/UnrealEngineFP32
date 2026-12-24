@@ -15,6 +15,7 @@
 #include "Animation/AttributesRuntime.h"
 #include "Animation/AnimNodeMessages.h"
 #include "Animation/AnimNodeData.h"
+#include "Animation/NativeFP32Pose.h"
 #include "Animation/ExposedValueHandler.h"
 #include "AnimNodeFunctionRef.h"
 
@@ -350,6 +351,7 @@ public:
 	FCompactPose	Pose;
 	FBlendedCurve	Curve;
 	UE::Anim::FStackAttributeContainer CustomAttributes;
+	UE::Anim::Private::FNativeFP32Pose NativePose;
 
 public:
 	friend class FScopedExpectsAdditiveOverride;
@@ -381,6 +383,7 @@ public:
 		checkSlow(InRequiredBones.IsValid());
 		Pose.SetBoneContainer(&InRequiredBones);
 		Curve.InitFrom(InRequiredBones);
+		NativePose.SetNumUninitialized(Pose.GetNumBones());
 	}
 
 	// Log evaluation message
@@ -392,16 +395,27 @@ public:
 		if (bExpectsAdditivePose)
 		{
 			Pose.ResetToAdditiveIdentity();
+			NativePose.ResetToAdditiveIdentity();
 		}
 		else
 		{
 			Pose.ResetToRefPose();
+			if (NativePose.Num() == 0)
+			{
+				NativePose.SetNumUninitialized(Pose.GetNumBones());
+			}
+			NativePose.ResetToRefPose(Pose.GetBoneContainer());
 		}
 	}
 
 	void ResetToAdditiveIdentity()
 	{
 		Pose.ResetToAdditiveIdentity();
+		if (NativePose.Num() == 0)
+		{
+			NativePose.SetNumUninitialized(Pose.GetNumBones());
+		}
+		NativePose.ResetToAdditiveIdentity();
 	}
 
 	bool ContainsNaN() const

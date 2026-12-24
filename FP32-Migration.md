@@ -73,7 +73,7 @@ Files below are starting points for investigation, not a verified list of requir
 | B9 | Eliminate remaining intermediate precision conversions | `NativeFP32Pose.cpp`, `AnimationDecompression.cpp` |
 | B10 | Benchmark complete animation evaluation in-game | `BenchmarkSuite`, `TopDown.uproject` |
 
-**Progress:** B1 sequence decompression now selects native `AnimBP3f` decoding when available. B2 adds direct FP32 reference-pose and additive-identity initialization helpers for native pose buffers.
+**Progress:** B1 sequence decompression now selects native `AnimBP3f` decoding when available. B2 adds direct FP32 reference-pose and additive-identity initialization helpers. B3 preserves native FP32 pose storage alongside `FCompactPose` in animation evaluation contexts and exposes it through `FAnimationPoseData`.
 
 Target architecture (green indicates implemented building blocks, not completed runtime integration):
 

@@ -10,7 +10,17 @@ struct FBlendedCurve;
 struct FPoseContext;
 struct FSlotEvaluationPose;
 
-namespace UE { namespace Anim { struct FStackAttributeContainer; } }
+namespace UE
+{
+namespace Anim
+{
+struct FStackAttributeContainer;
+namespace Private
+{
+class FNativeFP32Pose;
+}
+}
+}
 
 /** Structure used for passing around animation pose related data throughout the Animation Runtime */
 struct FAnimationPoseData
@@ -26,6 +36,8 @@ struct FAnimationPoseData
 	/** Getters for the wrapped structures */
 	ENGINE_API const FCompactPose& GetPose() const;
 	ENGINE_API FCompactPose& GetPose();
+	ENGINE_API UE::Anim::Private::FNativeFP32Pose& GetNativePose();
+	ENGINE_API const UE::Anim::Private::FNativeFP32Pose& GetNativePose() const;
 	ENGINE_API const FBlendedCurve& GetCurve() const;
 	ENGINE_API FBlendedCurve& GetCurve();
 	ENGINE_API const UE::Anim::FStackAttributeContainer& GetAttributes() const;
@@ -35,4 +47,5 @@ protected:
 	FCompactPose& Pose;
 	FBlendedCurve& Curve;
 	UE::Anim::FStackAttributeContainer& Attributes;
+	UE::Anim::Private::FNativeFP32Pose* NativePose;
 };
