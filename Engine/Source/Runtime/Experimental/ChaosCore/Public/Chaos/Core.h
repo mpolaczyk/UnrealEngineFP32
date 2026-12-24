@@ -35,6 +35,11 @@ namespace Chaos
 	// @todo(chaos): deprecate this and use FRigidTransform3f
 	using FRigidTransformRealSingle3 = TRigidTransform<FRealSingle, 3>;
 
+	FORCEINLINE FRigidTransform3f ConvertRigidTransformToFloat(const FRigidTransform3& Transform)
+	{
+		return FRigidTransform3f(Transform);
+	}
+
 	template <typename T>
 	using TVec2 = TVector<T, 2>;
 
