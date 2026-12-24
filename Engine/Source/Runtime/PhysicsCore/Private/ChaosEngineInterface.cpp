@@ -38,6 +38,7 @@ FPhysicsDelegatesCore::FOnUpdatePhysXMaterial FPhysicsDelegatesCore::OnUpdatePhy
 #include "PhysicsProxy/SingleParticlePhysicsProxy.h"
 #include "Chaos/CastingUtilities.h"
 #include "Math/UnitConversion.h"
+#include "Misc/FP32Config.h"
 
 namespace Chaos
 {
@@ -887,7 +888,11 @@ struct FChaosStateOps
 	{
 		const Chaos::FVec3 WorldCOM = Chaos::FParticleUtilitiesGT::GetCoMWorldPosition(&BodyHandle);
 		const Chaos::FVec3 OriginToActor = WorldCOM - InOrigin;
+#if UE_FP32_CHAOS
 		const Chaos::FRealSingle OriginToActorDistance = OriginToActor.Size();
+#else
+		const Chaos::FReal OriginToActorDistance = OriginToActor.Size();
+#endif
 		if (OriginToActorDistance < InRadius)
 		{
 			Chaos::FVec3 FinalImpulse = FVector::ZeroVector;
@@ -901,7 +906,11 @@ struct FChaosStateOps
 				}
 				else if (InFalloff == ERadialImpulseFalloff::RIF_Linear)
 				{
+#if UE_FP32_CHAOS
 					const Chaos::FRealSingle DistanceOverlapping = InRadius - OriginToActorDistance;
+#else
+					const Chaos::FReal DistanceOverlapping = InRadius - OriginToActorDistance;
+#endif
 					if (DistanceOverlapping > 0)
 					{
 						FinalImpulse = OriginToActorNorm * FMath::Lerp(0.0f, InStrength, DistanceOverlapping / InRadius);
