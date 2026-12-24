@@ -11,7 +11,28 @@
 #include "AABB.ispc.generated.h"
 
 static_assert(sizeof(ispc::FTransform) == sizeof(FTransform), "sizeof(ispc::FTransform) != sizeof(FTransform)");
+static_assert(alignof(ispc::FTransform) == 8, "Unexpected ISPC FTransform alignment");
+static_assert(alignof(FTransform) == 16, "Unexpected C++ FTransform alignment");
+static_assert(offsetof(ispc::FTransform, Rotation) == 0, "ISPC FTransform rotation offset != 0");
+static_assert(offsetof(ispc::FTransform, Translation) == 32, "ISPC FTransform translation offset != 32");
+static_assert(offsetof(ispc::FTransform, Scale3D) == 64, "ISPC FTransform scale offset != 64");
+
+static_assert(sizeof(ispc::FTransform3f) == sizeof(FTransform3f), "sizeof(ispc::FTransform3f) != sizeof(FTransform3f)");
+static_assert(alignof(ispc::FTransform3f) == 16, "Unexpected ISPC FTransform3f alignment");
+static_assert(alignof(FTransform3f) == 16, "Unexpected C++ FTransform3f alignment");
+static_assert(offsetof(ispc::FTransform3f, Rotation) == 0, "ISPC FTransform3f rotation offset != 0");
+static_assert(offsetof(ispc::FTransform3f, Translation) == 16, "ISPC FTransform3f translation offset != 16");
+static_assert(offsetof(ispc::FTransform3f, Scale3D) == 32, "ISPC FTransform3f scale offset != 32");
+
 static_assert(sizeof(ispc::FVector) == sizeof(Chaos::TVector<Chaos::FReal, 3>), "sizeof(ispc::FVector) != sizeof(Chaos::TVector<Chaos::FReal, 3>)");
+static_assert(alignof(ispc::FVector) == alignof(Chaos::TVector<Chaos::FReal, 3>), "alignof(ispc::FVector) != alignof(Chaos::TVector<Chaos::FReal, 3>)");
+static_assert(sizeof(ispc::FVector3f) == sizeof(Chaos::TVector<Chaos::FRealSingle, 3>), "sizeof(ispc::FVector3f) != sizeof(Chaos::TVector<Chaos::FRealSingle, 3>)");
+static_assert(alignof(ispc::FVector3f) == alignof(Chaos::TVector<Chaos::FRealSingle, 3>), "alignof(ispc::FVector3f) != alignof(Chaos::TVector<Chaos::FRealSingle, 3>)");
+
+static_assert(sizeof(Chaos::TAABB<Chaos::FReal, 3>) == 2 * sizeof(Chaos::TVector<Chaos::FReal, 3>), "Unexpected double TAABB size");
+static_assert(alignof(Chaos::TAABB<Chaos::FReal, 3>) == alignof(Chaos::TVector<Chaos::FReal, 3>), "Unexpected double TAABB alignment");
+static_assert(sizeof(Chaos::TAABB<Chaos::FRealSingle, 3>) == 2 * sizeof(Chaos::TVector<Chaos::FRealSingle, 3>), "Unexpected float TAABB size");
+static_assert(alignof(Chaos::TAABB<Chaos::FRealSingle, 3>) == alignof(Chaos::TVector<Chaos::FRealSingle, 3>), "Unexpected float TAABB alignment");
 #endif
 
 #if !defined(CHAOS_AABB_TRANSFORM_ISPC_ENABLED_DEFAULT)
@@ -35,6 +56,63 @@ static FAutoConsoleVariableRef CVarChaosAABBTransformOptimized(TEXT("p.Chaos.AAB
 
 namespace Chaos
 {
+
+#if INTEL_ISPC
+inline ispc::FVector ToISPC(const TVector<FReal, 3>& Vector)
+{
+	ispc::FVector Result{};
+	Result.V[0] = static_cast<double>(Vector.X);
+	Result.V[1] = static_cast<double>(Vector.Y);
+	Result.V[2] = static_cast<double>(Vector.Z);
+	return Result;
+}
+
+inline ispc::FVector3f ToISPC(const TVector<FRealSingle, 3>& Vector)
+{
+	ispc::FVector3f Result{};
+	Result.V[0] = static_cast<float>(Vector.X);
+	Result.V[1] = static_cast<float>(Vector.Y);
+	Result.V[2] = static_cast<float>(Vector.Z);
+	return Result;
+}
+
+inline ispc::FTransform ToISPC(const FTransform& Transform)
+{
+	ispc::FTransform Result{};
+	const UE::Math::TQuat<double> Rotation = Transform.GetRotation();
+	const FVector3d Translation = Transform.GetTranslation();
+	const FVector3d Scale3D = Transform.GetScale3D();
+	Result.Rotation.V[0] = Rotation.X;
+	Result.Rotation.V[1] = Rotation.Y;
+	Result.Rotation.V[2] = Rotation.Z;
+	Result.Rotation.V[3] = Rotation.W;
+	Result.Translation.V[0] = Translation.X;
+	Result.Translation.V[1] = Translation.Y;
+	Result.Translation.V[2] = Translation.Z;
+	Result.Translation.V[3] = 0.0;
+	Result.Scale3D.V[0] = Scale3D.X;
+	Result.Scale3D.V[1] = Scale3D.Y;
+	Result.Scale3D.V[2] = Scale3D.Z;
+	Result.Scale3D.V[3] = 0.0;
+	return Result;
+}
+
+inline TVector<FReal, 3> FromISPC(const ispc::FVector& Vector)
+{
+	return TVector<FReal, 3>(
+		static_cast<FReal>(Vector.V[0]),
+		static_cast<FReal>(Vector.V[1]),
+		static_cast<FReal>(Vector.V[2]));
+}
+
+inline TVector<FRealSingle, 3> FromISPC(const ispc::FVector3f& Vector)
+{
+	return TVector<FRealSingle, 3>(
+		static_cast<FRealSingle>(Vector.V[0]),
+		static_cast<FRealSingle>(Vector.V[1]),
+		static_cast<FRealSingle>(Vector.V[2]));
+}
+#endif
 
 template <typename T, int d>
 TVector<T, d> TAABB<T, d>::FindClosestPoint(const TVector<T, d>& StartPoint, const T Thickness) const
@@ -255,7 +333,14 @@ inline TAABB<FReal, 3> TransformedAABBHelperISPC(const TAABB<FReal, 3>& AABB, co
 	TVector<Chaos::FReal, 3> NewMin, NewMax;
 	UE_AUTORTFM_OPEN
 	{
-		ispc::TransformedAABB((const ispc::FTransform&)SpaceTransform, (const ispc::FVector&)AABB.Min(), (const ispc::FVector&)AABB.Max(), (ispc::FVector&)NewMin, (ispc::FVector&)NewMax);
+		const ispc::FTransform IspcTransform = ToISPC(SpaceTransform);
+		const ispc::FVector IspcMin = ToISPC(AABB.Min());
+		const ispc::FVector IspcMax = ToISPC(AABB.Max());
+		ispc::FVector IspcNewMin{};
+		ispc::FVector IspcNewMax{};
+		ispc::TransformedAABB(IspcTransform, IspcMin, IspcMax, IspcNewMin, IspcNewMax);
+		NewMin = FromISPC(IspcNewMin);
+		NewMax = FromISPC(IspcNewMax);
 	};
 
 	TAABB<FReal, 3> NewAABB(NewMin, NewMax);
@@ -281,7 +366,14 @@ inline TAABB<Chaos::FRealSingle, 3> TransformedAABBHelperISPC(const TAABB<Chaos:
 	TVector<Chaos::FRealSingle, 3> NewMin, NewMax;
 	UE_AUTORTFM_OPEN
 	{
-		ispc::TransformedAABBMixed((const ispc::FTransform&)SpaceTransform, (const ispc::FVector3f&)AABB.Min(), (const ispc::FVector3f&)AABB.Max(), (ispc::FVector3f&)NewMin, (ispc::FVector3f&)NewMax);
+		const ispc::FTransform IspcTransform = ToISPC(SpaceTransform);
+		const ispc::FVector3f IspcMin = ToISPC(AABB.Min());
+		const ispc::FVector3f IspcMax = ToISPC(AABB.Max());
+		ispc::FVector3f IspcNewMin{};
+		ispc::FVector3f IspcNewMax{};
+		ispc::TransformedAABBMixed(IspcTransform, IspcMin, IspcMax, IspcNewMin, IspcNewMax);
+		NewMin = FromISPC(IspcNewMin);
+		NewMax = FromISPC(IspcNewMax);
 	};
 
 	TAABB<Chaos::FRealSingle, 3> NewAABB(NewMin, NewMax);
@@ -305,7 +397,14 @@ inline TAABB<FReal, 3> TransformedAABBHelperISPC2(const TAABB<FReal, 3>& AABB, c
 	TVector<Chaos::FReal, 3> NewMin, NewMax;
 	UE_AUTORTFM_OPEN
 	{
-		ispc::TransformedAABB2((const ispc::FTransform&)SpaceTransform, (const ispc::FVector&)AABB.Min(), (const ispc::FVector&)AABB.Max(), (ispc::FVector&)NewMin, (ispc::FVector&)NewMax);
+		const ispc::FTransform IspcTransform = ToISPC(SpaceTransform);
+		const ispc::FVector IspcMin = ToISPC(AABB.Min());
+		const ispc::FVector IspcMax = ToISPC(AABB.Max());
+		ispc::FVector IspcNewMin{};
+		ispc::FVector IspcNewMax{};
+		ispc::TransformedAABB2(IspcTransform, IspcMin, IspcMax, IspcNewMin, IspcNewMax);
+		NewMin = FromISPC(IspcNewMin);
+		NewMax = FromISPC(IspcNewMax);
 	};
 
 	TAABB<FReal, 3> NewAABB(NewMin, NewMax);
@@ -331,7 +430,14 @@ inline TAABB<Chaos::FRealSingle, 3> TransformedAABBHelperISPC2(const TAABB<Chaos
 	TVector<Chaos::FRealSingle, 3> NewMin, NewMax;
 	UE_AUTORTFM_OPEN
 	{
-		ispc::TransformedAABBMixed((const ispc::FTransform&)SpaceTransform, (const ispc::FVector3f&)AABB.Min(), (const ispc::FVector3f&)AABB.Max(), (ispc::FVector3f&)NewMin, (ispc::FVector3f&)NewMax);
+		const ispc::FTransform IspcTransform = ToISPC(SpaceTransform);
+		const ispc::FVector3f IspcMin = ToISPC(AABB.Min());
+		const ispc::FVector3f IspcMax = ToISPC(AABB.Max());
+		ispc::FVector3f IspcNewMin{};
+		ispc::FVector3f IspcNewMax{};
+		ispc::TransformedAABBMixed(IspcTransform, IspcMin, IspcMax, IspcNewMin, IspcNewMax);
+		NewMin = FromISPC(IspcNewMin);
+		NewMax = FromISPC(IspcNewMax);
 	};
 
 	TAABB<Chaos::FRealSingle, 3> NewAABB(NewMin, NewMax);

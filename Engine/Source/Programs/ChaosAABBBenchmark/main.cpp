@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstddef>
 #include <cstdio>
 #include <limits>
 #include <random>
@@ -13,6 +14,23 @@
 
 namespace
 {
+static_assert(sizeof(ispc::FTransform) == 96, "Unexpected ISPC double transform size");
+static_assert(alignof(ispc::FTransform) == 8, "Unexpected ISPC double transform alignment");
+static_assert(offsetof(ispc::FTransform, Rotation) == 0, "Unexpected ISPC double transform rotation offset");
+static_assert(offsetof(ispc::FTransform, Translation) == 32, "Unexpected ISPC double transform translation offset");
+static_assert(offsetof(ispc::FTransform, Scale3D) == 64, "Unexpected ISPC double transform scale offset");
+
+static_assert(sizeof(ispc::FTransform3f) == 48, "Unexpected ISPC float transform size");
+static_assert(alignof(ispc::FTransform3f) == 16, "Unexpected ISPC float transform alignment");
+static_assert(offsetof(ispc::FTransform3f, Rotation) == 0, "Unexpected ISPC float transform rotation offset");
+static_assert(offsetof(ispc::FTransform3f, Translation) == 16, "Unexpected ISPC float transform translation offset");
+static_assert(offsetof(ispc::FTransform3f, Scale3D) == 32, "Unexpected ISPC float transform scale offset");
+
+static_assert(sizeof(ispc::FVector) == 24, "Unexpected ISPC double vector size");
+static_assert(alignof(ispc::FVector) == 8, "Unexpected ISPC double vector alignment");
+static_assert(sizeof(ispc::FVector3f) == 12, "Unexpected ISPC float vector size");
+static_assert(alignof(ispc::FVector3f) == 4, "Unexpected ISPC float vector alignment");
+
 enum class Path
 {
 	Double,
