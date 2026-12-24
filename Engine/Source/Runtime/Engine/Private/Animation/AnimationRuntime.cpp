@@ -16,6 +16,7 @@
 #include "SkeletalRenderPublic.h"
 #include "Animation/AttributesRuntime.h"
 #include "Animation/AnimationPoseData.h"
+#include "Animation/NativeFP32Pose.h"
 #include "Animation/BlendProfile.h"
 #include "Animation/MirrorDataTable.h"
 #include "Animation/SkeletonRemappingRegistry.h"
@@ -357,6 +358,29 @@ void FAnimationRuntime::BlendPosesTogether(TConstArrayView<FCompactPose> SourceP
 	FBlendedCurve& OutCurve = OutAnimationPoseData.GetCurve();
 	UE::Anim::FStackAttributeContainer& OutAttributes = OutAnimationPoseData.GetAttributes();
 
+	if (UE::Anim::Private::FNativeFP32Pose* OutNativePose = OutAnimationPoseData.TryGetNativePose())
+	{
+		TArray<UE::Anim::Private::FNativeFP32Pose> NativeSources;
+		NativeSources.SetNum(SourcePoses.Num());
+		for (int32 PoseIndex = 0; PoseIndex < SourcePoses.Num(); ++PoseIndex)
+		{
+			NativeSources[PoseIndex].CopyFromCompactPose(SourcePoses[PoseIndex]);
+		}
+
+		UE::Anim::Private::BlendOverwrite(NativeSources[0], *OutNativePose, SourceWeights[0]);
+		for (int32 PoseIndex = 1; PoseIndex < SourcePoses.Num(); ++PoseIndex)
+		{
+			UE::Anim::Private::BlendAccumulate(NativeSources[PoseIndex], *OutNativePose, SourceWeights[PoseIndex]);
+		}
+		if (SourcePoses.Num() > 1)
+		{
+			UE::Anim::Private::NormalizeRotations(*OutNativePose);
+		}
+		OutNativePose->CopyToCompactPose(OutPose);
+	}
+	else
+	{
+
 	BlendPose<ETransformBlendMode::Overwrite>(SourcePoses[0], OutPose, SourceWeights[0]);
 
 	for (int32 PoseIndex = 1; PoseIndex < SourcePoses.Num(); ++PoseIndex)
@@ -368,6 +392,7 @@ void FAnimationRuntime::BlendPosesTogether(TConstArrayView<FCompactPose> SourceP
 	if (SourcePoses.Num() > 1)
 	{
 		OutPose.NormalizeRotations();
+	}
 	}
 
 	// curve blending if exists
@@ -390,6 +415,29 @@ void FAnimationRuntime::BlendPosesTogether(TConstArrayView<FCompactPose> SourceP
 	FBlendedCurve& OutCurve = OutAnimationPoseData.GetCurve();
 	UE::Anim::FStackAttributeContainer& OutAttributes = OutAnimationPoseData.GetAttributes();
 
+	if (UE::Anim::Private::FNativeFP32Pose* OutNativePose = OutAnimationPoseData.TryGetNativePose())
+	{
+		TArray<UE::Anim::Private::FNativeFP32Pose> NativeSources;
+		NativeSources.SetNum(SourcePoses.Num());
+		for (int32 PoseIndex = 0; PoseIndex < SourcePoses.Num(); ++PoseIndex)
+		{
+			NativeSources[PoseIndex].CopyFromCompactPose(SourcePoses[PoseIndex]);
+		}
+
+		UE::Anim::Private::BlendOverwrite(NativeSources[0], *OutNativePose, SourceWeights[SourceWeightsIndices[0]]);
+		for (int32 PoseIndex = 1; PoseIndex < SourcePoses.Num(); ++PoseIndex)
+		{
+			UE::Anim::Private::BlendAccumulate(NativeSources[PoseIndex], *OutNativePose, SourceWeights[SourceWeightsIndices[PoseIndex]]);
+		}
+		if (SourcePoses.Num() > 1)
+		{
+			UE::Anim::Private::NormalizeRotations(*OutNativePose);
+		}
+		OutNativePose->CopyToCompactPose(OutPose);
+	}
+	else
+	{
+
 	BlendPose<ETransformBlendMode::Overwrite>(SourcePoses[0], OutPose, SourceWeights[SourceWeightsIndices[0]]);
 
 	for (int32 PoseIndex = 1; PoseIndex < SourcePoses.Num(); ++PoseIndex)
@@ -401,6 +449,7 @@ void FAnimationRuntime::BlendPosesTogether(TConstArrayView<FCompactPose> SourceP
 	if (SourcePoses.Num() > 1)
 	{
 		OutPose.NormalizeRotations();
+	}
 	}
 
 	// curve blending if exists
@@ -500,12 +549,25 @@ void FAnimationRuntime::BlendTwoPosesTogetherInPlace(FAnimationPoseData& InOutPo
 
 	const float WeightOfPoseTwo = 1.f - WeightOfPoseOne;
 
-	// Scale first pose in-place, then accumulate second pose
-	BlendPose<ETransformBlendMode::Overwrite>(InOutPose, InOutPose, WeightOfPoseOne);
-	BlendPose<ETransformBlendMode::Accumulate>(SourcePoseTwoData.GetPose(), InOutPose, WeightOfPoseTwo);
+	UE::Anim::Private::FNativeFP32Pose* InOutNativePose = InOutPoseOneData.TryGetNativePose();
+	if (InOutNativePose)
+	{
+		UE::Anim::Private::FNativeFP32Pose SourceNativeCopy;
+		SourceNativeCopy.CopyFromCompactPose(SourcePoseTwoData.GetPose());
+		UE::Anim::Private::BlendOverwrite(*InOutNativePose, *InOutNativePose, WeightOfPoseOne);
+		UE::Anim::Private::BlendAccumulate(SourceNativeCopy, *InOutNativePose, WeightOfPoseTwo);
+		UE::Anim::Private::NormalizeRotations(*InOutNativePose);
+		InOutNativePose->CopyToCompactPose(InOutPose);
+	}
+	else
+	{
+		// Scale first pose in-place, then accumulate second pose
+		BlendPose<ETransformBlendMode::Overwrite>(InOutPose, InOutPose, WeightOfPoseOne);
+		BlendPose<ETransformBlendMode::Accumulate>(SourcePoseTwoData.GetPose(), InOutPose, WeightOfPoseTwo);
 
-	// Ensure that all of the resulting rotations are normalized
-	InOutPose.NormalizeRotations();
+		// Ensure that all of the resulting rotations are normalized
+		InOutPose.NormalizeRotations();
+	}
 
 	// Use 3 args Lerp over 2 args in-place LerpTo as this is more performant and the memory overhead is negligible
 	FBlendedCurve TempCurve;
