@@ -18,6 +18,11 @@ namespace Chaos
 	* Common data types for the Chaos physics engine. Unless a specific
 	* precision of type is required most code should use these existing types
 	* (e.g. FVec3) to adapt to global changes in precision.
+	*
+	* FP32 migration: keep FRealDouble and FRealSingle explicit until every
+	* template specialization and ISPC layout that depends on FReal has been
+	* migrated. Switching FReal directly to FRealSingle currently causes
+	* duplicate explicit-specialization and layout failures in ChaosCore.
 	*/
 
 	using FReal = FRealDouble;

@@ -96,6 +96,9 @@ flowchart LR
 
 **High priority.** `Chaos::FReal` still defaults to double. Retain solver paths that already use FP32.
 
+**Progress:** C1 established that a direct `Chaos::FReal` switch to float is blocked by existing
+`FRealSingle` duplicate specializations and ISPC layout assertions.
+
 | ID | Task | Files |
 |---|---|---|
 | C1 | Investigate switching Chaos default `FReal` to float | `ChaosCore\Public\Chaos\Real.h` |
