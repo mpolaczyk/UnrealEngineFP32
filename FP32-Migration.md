@@ -1,6 +1,123 @@
 # Unreal Engine 5.9 — FP32 migration
 
-**Status as of 2026-12-24:** 13 implementation and benchmark commits since baseline. Native FP32 animation kernels work in isolation. Selective rebuild validation succeeded for `NativeFP32Pose.cpp`; Phase A sequence-evaluation integration is in progress.
+**Status as of 2026-12-24:** The owner reports the current engine builds. Phase A (animation) and B (selected Chaos paths) are implemented at `ab2ee53f2f568427276cded7246904e6f3ea3f7e`. They are not yet switchable. Core math aliases and `Chaos::FReal` still default to double. A successful build does not establish runtime correctness or speedup.
+
+**Start here:** Use only the numbered `S` tasks below for assignments. The historical IDs at the end describe past work, not new tasks. The immediate milestone is **S01–S24**. Do not revert A/B or change default math aliases in this milestone.
+
+## Starter prompt (copy into a new session, replace SXX)
+
+```text
+Work in G:\EpicGames\UnrealEngineFP32, in the existing checkout. Read root AGENTS.md
+first and follow its license notice requirements before using engine code. Then read
+FP32-Migration.md, especially the switch contract, task rules and handoff log.
+Your only assignment is SXX. Do not proceed to another task.
+Check prerequisites, git status and the relevant historical and working-tree diffs.
+If a prerequisite is incomplete, the task is already done, or edits conflict with
+someone else's work, stop and report that instead of overwriting anything.
+Perform the assigned work, not just a plan. Preserve unrelated changes. Do not
+switch branches, revert, stash, commit, push, clean or rebuild the engine.
+Run the smallest checks specified for this task. Do not claim untested modes pass.
+Update only your task's status and append a handoff entry in FP32-Migration.md.
+Report changed files, exact commands, modes, results and blockers. Stop.
+```
+
+## Switch contract
+
+- One build-time policy, not a console variable or runtime toggle. Add `Engine\Source\Runtime\Core\Public\Misc\FP32Config.h`. Keep it preprocessor-only, usable by C++ and ISPC. Default `UE_FORCE_FP32` to `1` if not defined. Support `0` and `1` only; reject invalid values. Use `#if`, not `#ifdef`, for decisions.
+- `UE_FP32_ANIMATION` and `UE_FP32_CHAOS` default to the master value. Allow independent build-wide overrides for isolation with master on. Master off must disable both; reject conflicting overrides. `UE_FP32_CORE_MATH` stays `0` throughout S01–S24. No new LWC setting, global alias change or `Chaos::FReal` switch here.
+- All translation units, plugins, generated ISPC headers and objects in a build must agree. Never use per-file defines for a linked build. Verify dependency tracking when switching. Never mix binaries from different modes. Do not assume UBT forwards C++ defines to ISPC or that UHT accepts arbitrary conditionals around reflected declarations.
+- **Off** means pre-migration algorithms, type layouts, allocations and fallbacks, including stock code that already used float. **On** means preserve the compiled A/B behavior, not “make every double a float”. Prefer guarding dispatch or storage once over duplicating functions. Additive helpers may remain compiled if inert, layout-neutral and safe. Preserve explicit float/double aliases and benchmark-only exports.
+
+| Mode | FORCE | ANIMATION | CHAOS | CORE_MATH | Expected result at S24 |
+|---|---:|---:|---:|---:|---|
+| Stock | 0 | 0 | 0 | 0 | Pre-migration behavior |
+| Animation only | 1 | 1 | 0 | 0 | Native poses, stock physics |
+| Chaos only | 1 | 0 | 1 | 0 | Stock poses, migrated physics |
+| Default | 1 | 1 | 1 | 0 | Current A/B behavior |
+
+## Task rules and references
+
+Run **one agent at a time, in order** in this shared checkout. Each task requires the previous task to be done unless explicitly marked as a future milestone. If blocked, finish that task before advancing. Do not edit the frozen references below. Use Git for comparison only, never to restore whole files.
+
+```powershell
+$Stock = '57158df66100894d30bfab1ef1050c8ca62b4707'
+$First = '01e821067388f02779c9a767951535883185e4d8'
+$AB = 'ab2ee53f2f568427276cded7246904e6f3ea3f7e'
+git --no-pager status --short
+git --no-pager log --oneline "$Stock..$AB"
+git --no-pager diff --name-only $Stock $AB
+# Replace the example path with each assigned file. The second diff includes uncommitted edits.
+$File = 'Engine\Source\Runtime\Experimental\ChaosCore\Private\Chaos\AABB.ispc'
+git --no-pager diff $Stock $AB -- $File
+git --no-pager diff $AB -- $File
+```
+
+`$First` already added an FP32 AABB export, so use its **parent** `$Stock` for the affected paths. This is a local reference, not a claim that the entire checkout matches upstream. `$AB` freezes the on-state even after later edits. Inspect new untracked files separately. Resolve filenames below using the diff list; animation code is under `Engine\Source\Runtime\Engine`, ACL under `Engine\Plugins\Animation\ACLPlugin`, physics under `Runtime\Experimental\Chaos`, `ChaosCore` and `Runtime\PhysicsCore`.
+
+For each implementation task compare both branches with their references, compile affected units in both applicable modes using S03's procedure, and run `git diff --check` on touched paths. Check new files too. Until S20, only the completed paths are expected to switch. Keep intermediate builds viable: gate consumers before removing storage or declarations. Never edit generated files or hide layout failures with casts. If a check cannot run, record why and mark **blocked**, not done. Leave defaults enabled and record the last mode actually built.
+
+## Numbered assignments
+
+Change `[ ]` to `[x]` only on success or `[!]` when blocked. For retries read the latest handoff first. Each row specifies the scope and the result to demonstrate.
+
+### Preparation
+
+- [ ] **S01 — Inventory only.** Compare `$Stock..$AB` and current edits. Append a compact file-to-task index to this document grouping all 44 historical paths (including benchmarks and this file). Identify replaced algorithms, added helpers, changed layouts, and any unassigned hunks. Confirm the first AABB change is included. No source edits.
+- [ ] **S02 — Define policy.** Add only the shared config header per contract, retaining Epic's source notice convention. Exercise a minimal C++ and ISPC preprocessing probe for each matrix row, default with no defines, invalid values and conflicting overrides. Record effective values and diagnostics. Do not wire runtime paths yet.
+- [ ] **S03 — Prove mode selection.** Inspect UBT's C++ and ISPC actions and both standalone benchmark scripts. Establish one reproducible way to select each row consistently (prefer shared header defaults if defines are not forwarded). Document exact PowerShell steps below, including restoration and how to verify regenerated ISPC output after toggling. Demonstrate default → stock → default with small consumers; do not change global build tooling unnecessarily.
+
+### Animation — use UE_FP32_ANIMATION
+
+- [ ] **S04 — Weighted kernels.** Compare `AnimationRuntime.ispc` and `RawFloatTransform.isph` with both references. Restore stock arithmetic for existing overwrite/accumulate exports when off, not just their signatures. Keep native exports available to existing callers. Compile ISPC twice and compare exported signatures and weighted results.
+- [ ] **S05 — Bone kernels.** In `BonePose.ispc` and shared helpers restore stock normalization and indexed interpolation when off. Preserve native kernels when on. Check zero-length rotations, untouched translation/scale, indices and SIMD tails with the pose benchmark or a focused harness.
+- [ ] **S06 — Graph blending.** In `AnimationRuntime.cpp` gate native two-pose and n-way blending, normalization and synchronization. Leave additive work for S07. Verify stock fallback for missing native data and unchanged on-path dispatch for valid inputs.
+- [ ] **S07 — Additive poses.** Trace additive accumulation in `AnimationRuntime.cpp`, `AnimationRuntime.ispc` and `NativeFP32Pose.cpp`. Gate native dispatch and writeback together. Check identity, zero weight and nonzero weight against the corresponding reference; preserve unsupported-mode fallbacks.
+- [ ] **S08 — Space conversions.** Gate native local/component conversions in `AnimNodeSpaceConversions.cpp` and related context methods. Verify both directions use the correct source pose and stock mode does not synchronize a second buffer.
+- [ ] **S09 — Skinned evaluation.** Compare `SkeletalMeshComponent.cpp`, `SkinnedAsset.h` and `SkinnedAsset.cpp`. Restore stock evaluation when off; avoid temporary native arrays there. Verify matching declarations/definitions, required-bone handling and final output type in both modes.
+- [ ] **S10 — Sequence evaluation.** Trace `AnimNode_SequencePlayer.cpp` through `AnimationDecompression.cpp`. Gate native pose binding, initialization, `AnimBP3f` selection and writeback. Verify off never requests native decoding; on retains supported and unsupported codec paths, reference and additive poses.
+- [ ] **S11 — ACL codecs.** Audit `ACLDecompressionImpl.h`, `AnimBoneCompressionCodec_ACLBase.h` and all four changed codec `.cpp` files (ACL, Custom, Database, Safe). Gate format support and native writer selection consistently. Compile each variant and verify stock requests still use the original writer.
+- [ ] **S12 — Decompression contract.** Reconcile `AnimEnums.h` and `AnimBoneDecompressionData.h` with all format-count consumers. Preserve stock enum values, counts, constructors and data layout when off. Check native buffer type/count when on. Verify generated/reflected declarations if affected; do not conditionally renumber serialized values.
+- [ ] **S13 — Pose storage.** Audit `AnimNodeBase.h/.cpp`, `AnimationPoseData.h/.cpp` and `BoneContainer.h`. Remove migrated members, allocations, resets and copies from off mode, guarding remaining references together. Compare context size/alignment with stock and verify on-mode pose lifetime, copy and reset behavior.
+- [ ] **S14 — Native helper audit.** Review `NativeFP32Pose.h/.cpp`, `NativeFP32PoseNormalization.cpp` and `RawFloatTransform.isph`. Check all callers after S04–S13. Resolve orphan references, missing includes or disabled-mode work without removing needed benchmark exports. Compile helper units and check for unresolved symbols in affected modules.
+- [ ] **S15 — Animation checkpoint.** Run `Engine\Source\Programs\AnimationPoseBenchmark\build.ps1` per its README. Verify which Git revision it actually compares, distinguish live vs explicit native exports, and check stock/default results. Exercise sequence → graph → skeletal output with ACL and a fallback case in a matching build. Record correctness separately from timings; a kernel benchmark alone does not test graph integration.
+
+### Chaos and engine interface — use UE_FP32_CHAOS
+
+- [ ] **S16 — Bounds kernels.** In `ChaosCore\Private\Chaos\AABB.ispc` compare the first experiment and later mixed transforms. Restore stock arithmetic for original exports when off; keep raw on-mode behavior and standalone benchmark exports. Compile both modes and compare transformed bounds for rotated/scaled inputs.
+- [ ] **S17 — Physics types.** Audit `ChaosCore` headers `Real.h`, `Core.h`, `AABB.h` and Chaos headers `DynamicParticles.h`, `PBDParticles.h`, `RigidParticles.h`, `AABBTree.h`. Trace aliases and conversion consumers. Gate actual changed choices, not comments or inert aliases. Verify default `FReal` remains double and stock container layouts do not change.
+- [ ] **S18 — Solver layout.** Trace `PBDCollisionSolver.ispc` exported `FSolverBody` to its C++ producers and consumers. Select the correct rotation and position field types per reference. Verify size, alignment and field offsets across the boundary in both modes plus a representative collision. Stop on mismatch; compilation alone is insufficient.
+- [ ] **S19 — Integration bounds.** In `PBDRigidsEvolutionGBF.cpp` cover both the original migration and follow-up cast fix. Gate bounds and velocity inflation arithmetic as a unit. Check stationary and moving bodies against each reference, including the precision of intermediates.
+- [ ] **S20 — Physics interface.** In `PhysicsCore\Private\ChaosEngineInterface.cpp` restore stock radial force and impulse intermediates when off. Preserve migrated arithmetic when on. Check both operations, including zero distance and falloff behavior.
+- [ ] **S21 — Chaos checkpoint.** Run `Engine\Source\Programs\ChaosAABBBenchmark\build.ps1` and the executable per README. Identify which exports actually exercise the switch. Check numerical deltas and containment against the reference, and run a matching Chaos simulation smoke test. Record raw FP32 deviations; do not add compensation.
+
+### Release checks for the switch
+
+- [ ] **S22 — Coverage review.** Revisit S01's index against the current tree. Account for every hunk as gated, inert, benchmark-only or documentation. Search for unguarded allocations, narrowing in stock exports and mismatched declarations. Resolve omissions in their original task before advancing.
+- [ ] **S23 — Matrix validation.** Exercise all four rows with targeted UBT builds for affected Engine, ACLPlugin, ChaosCore, Chaos and PhysicsCore consumers and their ISPC dependencies. Verify actual dispatch and layouts, not just macro values. Repeat default after stock to catch stale generated output. Record commands and failures per row; request owner-run builds if a full target is required.
+- [ ] **S24 — Runtime comparison and handoff.** With matching binaries compare stock and default on the same TopDown scene, settings and workload. Record hardware, sample counts, warm-up, repeated animation/physics timings and correctness observations. Distinguish unavailable data from measured results. Restore default settings, update status, list remaining risks and stop. Do not start global precision work.
+
+### Future milestones — not authorized by S01–S24
+
+Require explicit owner approval and a new scoped assignment before starting these. Keep the stock build available throughout. Split large compatibility fixes by failing module in the handoff before assigning them.
+
+- [ ] **S25 — Core dependency audit only.** Map `MathFwd.h`, `LargeWorldCoordinates.h`, scalar defaults, overload collisions, ISPC layouts, reflection and archive assumptions. Define compatibility checks and a rollback-by-switch strategy before editing types.
+- [ ] **S26 — Core alias family.** Introduce one conditional default scalar for vectors, rotation, planes, transforms, matrices and bounds together. Preserve explicit float/double aliases. Check type identity, size and alignment in both modes.
+- [ ] **S27 — Math compatibility.** Resolve duplicate specializations, overloaded APIs and SIMD assumptions, including migrated `FTransform3f` overloads. Check vectorized and non-vectorized math and ISPC contracts.
+- [ ] **S28 — Reflection.** Reconcile UHT, `NoExportTypes.h`, properties and Blueprint pins. Verify generated code and representative Blueprint loading in both builds.
+- [ ] **S29 — Persistence.** Audit serialization, versioning and network boundaries. Verify existing assets load and round-trip without modifying original assets. Document incompatible formats before changing them.
+- [ ] **S30 — Rendering and LWC.** Audit CPU/shader precision boundaries and large-world conversions. Validate representative scenes and shader permutations before removing conversions.
+- [ ] **S31 — Chaos defaults.** Independently address `FRealSingle` collisions and ISPC layouts before switching `Chaos::FReal`. Verify particle, broad-phase and solver paths with physics tests.
+- [ ] **S32 — Simplify animation.** Remove redundant dual storage and conversions only where default transforms now match native storage. Recheck graph, ACL and skeletal output and allocations in both modes.
+- [ ] **S33 — SIMD optimization.** Profile before changing AVX2 batching, lane utilization or storage. Compare kernels and end-to-end performance against S24; keep only measured improvements.
+- [ ] **S34 — Final integration.** After compatibility checks, make Core follow the master switch. Obtain approval for broad editor/plugin and packaged-game builds. Validate both modes, assets and performance; publish results in this file.
+
+## Handoff log
+
+Append one entry per attempt. Keep earlier evidence. S01 adds its index here; S03 adds its reusable mode-selection commands here.
+
+`SXX | date | done/blocked | paths and decisions | mode + exact command + result | outstanding work or next ID`
+
+## Project goals
 
 **Objective:** Improve CPU performance, memory bandwidth and SIMD utilization by replacing double-precision calculations and storage with native FP32 throughout animation, Chaos physics and eventually core engine math.
 Large World Coordinates should use the FP32 flow when disabled.
@@ -9,11 +126,11 @@ Decisions made:
 - Avoid intermediate FP32/FP64 conversions.
 - Use ISPC with AVX2.
 - Do not introduce precision compensation or additional world-origin-rebasing functionality.
-- Implement incrementally, benchmark and commit each completed step.
+- Implement incrementally and benchmark. Commit only when explicitly requested by the owner.
 - Work in the existing Git repository without creating branches, pull requests, worktrees etc.
 
 ## Compilation hints
-Unreal Engine is huge. Colmpilation takes a lot of time. Don't compile the whole engine. Try compiling single files or modules.
+Use PowerShell from the repository root. Do not compile the whole engine without explicit permission. Prefer single files or modules.
 **Avoid `-Rebuild` and `-Clean` during development.** Let UBT retain existing compilation products and determine which dependencies need recompilation.
 
 $UE = "G:\EpicGames\UnrealEngineFP32\Engine"
@@ -33,10 +150,14 @@ New-Item -ItemType Directory -Force $Out | Out-Null
 ### Single module example
 & $Build TopDownEditor Win64 Development "-Project=$Project" -Module=ChaosCore -WaitMutex
 
-### Full incremental build
+### Full incremental build (owner approval only)
 & $Build TopDownEditor Win64 Development "-Project=$Project" -WaitMutex
 
-## 1. Completed tasks
+## Historical reference only — not the assignment list
+
+The following tables preserve earlier investigation notes. Their IDs overlap and some file suggestions differ from the actual implementation. Use the S01 index and Git diff for current paths.
+
+### Initial implementation
 
 | ID | Task | Files |
 |---|---|---|
@@ -52,13 +173,9 @@ New-Item -ItemType Directory -Force $Out | Out-Null
 | 10 | Introduce FP32 decompression interface | `AnimEnums.h`, `AnimBoneDecompressionData.h` |
 | 11 | Implement direct ACL decompression into FP32 storage | `ACLDecompressionImpl.h`, `AnimBoneCompressionCodec_ACLBase.h`, `AnimBoneCompressionCodec_ACL.cpp`, `AnimBoneCompressionCodec_ACLCustom.cpp`, `AnimBoneCompressionCodec_ACLDatabase.cpp`, `AnimBoneCompressionCodec_ACLSafe.cpp` |
 
-## 2. Remaining tasks
+### Phase A — Native FP32 animation pipeline
 
-Files below are starting points for investigation, not a verified list of required edits.
-
-### Phase A — Complete native FP32 animation pipeline
-
-**High priority.** The native pose buffer and ACL writer exist, but normal sequence evaluation still uses `FCompactPose` with double-precision transforms. Standalone ACL runtime validation remains paused.
+Native storage coexists with double-precision `FCompactPose`. Runtime validation and benchmarks are tracked in S15 and S24.
 
 | ID | Task | Files |
 |---|---|---|
@@ -92,9 +209,9 @@ flowchart LR
     style F fill:#9a6818,color:#fff
 ```
 
-### Phase B — Complete Chaos FP32 physics
+### Phase B — Selected Chaos FP32 paths
 
-**High priority.** `Chaos::FReal` still defaults to double. Retain solver paths that already use FP32.
+`Chaos::FReal` still defaults to double. Retain solver paths that already use FP32.
 
 **Progress:** B1 established that a direct `Chaos::FReal` switch to float is blocked by existing
 `FRealSingle` duplicate specializations and ISPC layout assertions.
@@ -150,25 +267,12 @@ The goal is to have FP32 pipeline working when large world coordinates are turne
 | D4 | Investigate structure-of-arrays layouts | `NativeFP32Pose.h`, Chaos particle storage |
 | D5 | Remove redundant loads, stores and conversions | `RawFloatTransform.isph`, affected `.ispc` files |
 
-## 3. Recommended execution order
-
-| Order | Phase | Expected effort | Risk |
-|---|---|---|---|
-| 1 | Engine compilation | Medium–High | Medium |
-| 2 | A — Animation integration | High | Medium |
-| 3 | Animation runtime benchmark | Low–Medium | Low |
-| 4 | B — Chaos FP32 migration | Very high | High |
-| 5 | Physics runtime benchmark | Low | Low |
-| 6 | D — SIMD optimization | Medium–High | Medium |
-| 7 | E — Global FP32 defaults and LWC removal | Very high | Very high |
-| 8 | Full packaged-game benchmark | Medium | Medium |
-
-## 4. Working principles
+## Working principles
 
 - Use raw FP32 calculations without conservative precision compensation.
 - Avoid FP32 ↔ FP64 conversions inside processing pipelines.
 - Preserve existing interfaces until their consumers are migrated.
 - Compile individual modules whenever possible.
-- Commit each completed implementation step separately.
+- Leave changes uncommitted unless explicitly instructed otherwise.
 - Measure actual performance before expanding the migration.
 - Do not add world-origin-rebasing functionality for now.
