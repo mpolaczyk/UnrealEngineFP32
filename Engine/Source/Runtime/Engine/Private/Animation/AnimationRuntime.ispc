@@ -594,11 +594,11 @@ export void BlendCurves(const uniform float SourceCurveWeights[],
 }
 
 template<typename PoseTransform>
-inline void LerpBoneTransformsKernel(uniform PoseTransform ATransformData[],
-									const uniform PoseTransform BTransformData[],
-									const uniform float Alpha,
-									const uniform unsigned int16 RequiredBonesArray[],
-									const uniform int32 NumOfBones)
+inline void LerpBoneTransformsNativeKernel(uniform PoseTransform ATransformData[],
+										   const uniform PoseTransform BTransformData[],
+										   const uniform float Alpha,
+										   const uniform unsigned int16 RequiredBonesArray[],
+										   const uniform int32 NumOfBones)
 {
 	// Note: Check FAnimWeight::IsFullWeight(Alpha) as well as !FAnimWeight::IsRelevant(Alpha) before this function runs
 
@@ -618,13 +618,79 @@ inline void LerpBoneTransformsKernel(uniform PoseTransform ATransformData[],
 	}
 }
 
+#if !UE_FP32_ANIMATION
+inline void LerpBoneTransformsStock(uniform FTransform ATransformData[],
+									const uniform FTransform BTransformData[],
+									const uniform float Alpha,
+									const uniform unsigned int16 RequiredBonesArray[],
+									const uniform int32 NumOfBones)
+{
+	const uniform float OneMinusAlpha = 1 - Alpha;
+	uniform int NumOfBonesBase = NumOfBones & ~(programCount-1);
+
+	for (uniform int Index = 0; Index < NumOfBonesBase; Index+=programCount/4)
+	{
+		uniform int BoneIndex[programCount / 4];
+		for (uniform int i = 0; i < programCount / 4; i++)
+		{
+			BoneIndex[i] = RequiredBonesArray[Index + i] * 3;
+		}
+		uniform int *uniform pBoneIndex = (uniform int* uniform)&BoneIndex;
+
+		uniform WideFVector4 ARotation, BRotation;
+		LoadIndexedWideFVector4((uniform FVector4 *uniform)&ARotation, (uniform FVector4 *uniform)&ATransformData[0].Rotation, pBoneIndex);
+		LoadIndexedWideFVector4((uniform FVector4 *uniform)&BRotation, (uniform FVector4 *uniform)&BTransformData[0].Rotation, pBoneIndex);
+		ARotation = ARotation * OneMinusAlpha;
+		BRotation = BRotation * Alpha;
+		ARotation = VectorAccumulateQuaternionShortestPath(ARotation, BRotation);
+		ARotation = VectorNormalizeQuaternion(ARotation);
+		StoreIndexedWideFVector4((uniform FVector4 *uniform)&ATransformData[0].Rotation, (uniform FVector4 *uniform)&ARotation, pBoneIndex);
+
+		uniform WideFVector4 ATranslation, BTranslation;
+		LoadIndexedWideFVector4((uniform FVector4 *uniform)&ATranslation, (uniform FVector4 *uniform)&ATransformData[0].Translation, pBoneIndex);
+		LoadIndexedWideFVector4((uniform FVector4 *uniform)&BTranslation, (uniform FVector4 *uniform)&BTransformData[0].Translation, pBoneIndex);
+		ATranslation = ATranslation * OneMinusAlpha + BTranslation * Alpha;
+		StoreIndexedWideFVector4((uniform FVector4 *uniform)&ATransformData[0].Translation, (uniform FVector4 *uniform)&ATranslation, pBoneIndex);
+
+		uniform WideFVector4 AScale3D, BScale3D;
+		LoadIndexedWideFVector4((uniform FVector4 *uniform)&AScale3D, (uniform FVector4 *uniform)&ATransformData[0].Scale3D, pBoneIndex);
+		LoadIndexedWideFVector4((uniform FVector4 *uniform)&BScale3D, (uniform FVector4 *uniform)&BTransformData[0].Scale3D, pBoneIndex);
+		AScale3D = AScale3D * OneMinusAlpha + BScale3D * Alpha;
+		StoreIndexedWideFVector4((uniform FVector4 *uniform)&ATransformData[0].Scale3D, (uniform FVector4 *uniform)&AScale3D, pBoneIndex);
+	}
+
+	for (uniform int Index = NumOfBonesBase; Index < NumOfBones; Index++)
+	{
+		const uniform int32 BoneIndex = RequiredBonesArray[Index];
+		uniform FVector4 ARotation = ATransformData[BoneIndex].Rotation;
+		uniform FVector4 BRotation = BTransformData[BoneIndex].Rotation;
+		ARotation = ARotation * OneMinusAlpha;
+		BRotation = BRotation * Alpha;
+		ARotation = VectorAccumulateQuaternionShortestPath(ARotation, BRotation);
+		ATransformData[BoneIndex].Rotation = VectorNormalizeQuaternion(ARotation);
+
+		const uniform FVector4 ATranslation = ATransformData[BoneIndex].Translation;
+		const uniform FVector4 BTranslation = BTransformData[BoneIndex].Translation;
+		ATransformData[BoneIndex].Translation = ATranslation * OneMinusAlpha + BTranslation * Alpha;
+
+		const uniform FVector4 AScale3D = ATransformData[BoneIndex].Scale3D;
+		const uniform FVector4 BScale3D = BTransformData[BoneIndex].Scale3D;
+		ATransformData[BoneIndex].Scale3D = AScale3D * OneMinusAlpha + BScale3D * Alpha;
+	}
+}
+#endif
+
 export void LerpBoneTransforms(uniform FTransform ATransformData[],
 							   const uniform FTransform BTransformData[],
 							   const uniform float Alpha,
 							   const uniform unsigned int16 RequiredBonesArray[],
 							   const uniform int32 NumOfBones)
 {
-	LerpBoneTransformsKernel(ATransformData, BTransformData, Alpha, RequiredBonesArray, NumOfBones);
+#if UE_FP32_ANIMATION
+	LerpBoneTransformsNativeKernel(ATransformData, BTransformData, Alpha, RequiredBonesArray, NumOfBones);
+#else
+	LerpBoneTransformsStock(ATransformData, BTransformData, Alpha, RequiredBonesArray, NumOfBones);
+#endif
 }
 
 export void LerpBoneTransforms3f(uniform FTransform3f ATransformData[],
@@ -633,5 +699,5 @@ export void LerpBoneTransforms3f(uniform FTransform3f ATransformData[],
 								 const uniform unsigned int16 RequiredBonesArray[],
 								 const uniform int32 NumOfBones)
 {
-	LerpBoneTransformsKernel(ATransformData, BTransformData, Alpha, RequiredBonesArray, NumOfBones);
+	LerpBoneTransformsNativeKernel(ATransformData, BTransformData, Alpha, RequiredBonesArray, NumOfBones);
 }
