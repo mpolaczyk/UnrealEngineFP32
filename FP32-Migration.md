@@ -96,7 +96,7 @@ flowchart LR
 
 **High priority.** `Chaos::FReal` still defaults to double. Retain solver paths that already use FP32.
 
-**Progress:** C1 established that a direct `Chaos::FReal` switch to float is blocked by existing
+**Progress:** B1 established that a direct `Chaos::FReal` switch to float is blocked by existing
 `FRealSingle` duplicate specializations and ISPC layout assertions.
 C2 exposes explicit native-FP32 dynamic, PBD, and rigid particle container aliases without changing
 the engine-wide default.
@@ -110,16 +110,16 @@ C9 removes selected double intermediates in radial impulse and force conversion 
 
 | ID | Task | Files |
 |---|---|---|
-| C1 | Investigate switching Chaos default `FReal` to float | `ChaosCore\Public\Chaos\Real.h` |
-| C2 | Port particle position and velocity storage | `Particles.h`, `ParticleHandle.h` |
-| C3 | Port rigid-body transformations | `RigidTransform.h`, `Rotation.h` |
-| C4 | Complete native FP32 AABB storage and processing | `AABB.h`, `AABB.ispc` |
-| C5 | Port broad-phase collision processing | `AABBTree.h`, `SpatialAcceleration.h` |
-| C6 | Port narrow-phase collision calculations | `Collision\*.cpp`, `Collision\*.ispc` |
-| C7 | Remove remaining double-precision solver operations | `PBDCollisionSolver.cpp`, `PBDCollisionSolver.ispc` |
-| C8 | Port rigid-body integration | `PBDRigidsEvolutionGBF.cpp` |
-| C9 | Remove unnecessary engine-to-Chaos conversions | `ChaosEngineInterface.cpp`, `PhysicsInterfaceUtils.cpp` |
-| C10 | Run existing Chaos performance benchmark | `BenchmarkSuite` |
+| B1 | Investigate switching Chaos default `FReal` to float | `ChaosCore\Public\Chaos\Real.h` |
+| B2 | Port particle position and velocity storage | `Particles.h`, `ParticleHandle.h` |
+| B3 | Port rigid-body transformations | `RigidTransform.h`, `Rotation.h` |
+| B4 | Complete native FP32 AABB storage and processing | `AABB.h`, `AABB.ispc` |
+| B5 | Port broad-phase collision processing | `AABBTree.h`, `SpatialAcceleration.h` |
+| B6 | Port narrow-phase collision calculations | `Collision\*.cpp`, `Collision\*.ispc` |
+| B7 | Remove remaining double-precision solver operations | `PBDCollisionSolver.cpp`, `PBDCollisionSolver.ispc` |
+| B8 | Port rigid-body integration | `PBDRigidsEvolutionGBF.cpp` |
+| B9 | Remove unnecessary engine-to-Chaos conversions | `ChaosEngineInterface.cpp`, `PhysicsInterfaceUtils.cpp` |
+| B10 | Run existing Chaos performance benchmark | `BenchmarkSuite` |
 
 ### Phase C — Core math and LWC disabling
 The goal is to have FP32 pipeline working when large world coordinates are turned off.
@@ -127,16 +127,16 @@ The goal is to have FP32 pipeline working when large world coordinates are turne
 
 | ID | Task | Files |
 |---|---|---|
-| D1 | Change default vector precision | `MathFwd.h`, `Vector.h` |
-| D2 | Change default quaternion and rotation precision | `Quat.h`, `Rotator.h` |
-| D3 | Change default transform precision | `Transform.h`, `TransformVectorized.h`, `TransformNonVectorized.h` |
-| D4 | Change default matrix precision | `Matrix.h`, `MathFwd.h` |
-| D5 | Change bounding-volume precision | `Box.h`, `Sphere.h`, `BoxSphereBounds.h` |
-| D6 | Resolve float/double overload and template conflicts | `UnrealMathUtility.h`, `VectorRegister.h` |
-| D7 | Resolve reflection and Blueprint type compatibility | `NoExportTypes.h`, `UnrealType.h` |
-| D8 | Preserve existing asset serialization compatibility | `Archive.h`, math serialization operators |
-| D9 | Remove unnecessary LWC rendering conversions | `LargeWorldRenderPosition.h`, `DoubleFloat.ush`, `LargeWorldCoordinates.ush` |
-| D10 | Compile all affected engine modules and plugins | Engine source tree |
+| C1 | Change default vector precision | `MathFwd.h`, `Vector.h` |
+| C2 | Change default quaternion and rotation precision | `Quat.h`, `Rotator.h` |
+| C3 | Change default transform precision | `Transform.h`, `TransformVectorized.h`, `TransformNonVectorized.h` |
+| C4 | Change default matrix precision | `Matrix.h`, `MathFwd.h` |
+| C5 | Change bounding-volume precision | `Box.h`, `Sphere.h`, `BoxSphereBounds.h` |
+| C6 | Resolve float/double overload and template conflicts | `UnrealMathUtility.h`, `VectorRegister.h` |
+| C7 | Resolve reflection and Blueprint type compatibility | `NoExportTypes.h`, `UnrealType.h` |
+| C8 | Preserve existing asset serialization compatibility | `Archive.h`, math serialization operators |
+| C9 | Remove unnecessary LWC rendering conversions | `LargeWorldRenderPosition.h`, `DoubleFloat.ush`, `LargeWorldCoordinates.ush` |
+| C10 | Compile all affected engine modules and plugins | Engine source tree |
 
 ### Phase D — SIMD optimization
 
@@ -144,23 +144,23 @@ The goal is to have FP32 pipeline working when large world coordinates are turne
 
 | ID | Task | Files |
 |---|---|---|
-| E1 | Verify generated AVX2 instructions | Generated ISPC object files |
-| E2 | Batch multiple AABB transformations | `AABB.ispc`, `AABB.h` |
-| E3 | Improve SIMD lane occupancy in animation kernels | `AnimationRuntime.ispc`, `BonePose.ispc` |
-| E4 | Investigate structure-of-arrays layouts | `NativeFP32Pose.h`, Chaos particle storage |
-| E5 | Remove redundant loads, stores and conversions | `RawFloatTransform.isph`, affected `.ispc` files |
+| D1 | Verify generated AVX2 instructions | Generated ISPC object files |
+| D2 | Batch multiple AABB transformations | `AABB.ispc`, `AABB.h` |
+| D3 | Improve SIMD lane occupancy in animation kernels | `AnimationRuntime.ispc`, `BonePose.ispc` |
+| D4 | Investigate structure-of-arrays layouts | `NativeFP32Pose.h`, Chaos particle storage |
+| D5 | Remove redundant loads, stores and conversions | `RawFloatTransform.isph`, affected `.ispc` files |
 
 ## 3. Recommended execution order
 
 | Order | Phase | Expected effort | Risk |
 |---|---|---|---|
-| 1 | A — Engine compilation | Medium–High | Medium |
-| 2 | B — Animation integration | High | Medium |
+| 1 | Engine compilation | Medium–High | Medium |
+| 2 | A — Animation integration | High | Medium |
 | 3 | Animation runtime benchmark | Low–Medium | Low |
-| 4 | C — Chaos FP32 migration | Very high | High |
+| 4 | B — Chaos FP32 migration | Very high | High |
 | 5 | Physics runtime benchmark | Low | Low |
-| 6 | E — SIMD optimization | Medium–High | Medium |
-| 7 | D — Global FP32 defaults and LWC removal | Very high | Very high |
+| 6 | D — SIMD optimization | Medium–High | Medium |
+| 7 | E — Global FP32 defaults and LWC removal | Very high | Very high |
 | 8 | Full packaged-game benchmark | Medium | Medium |
 
 ## 4. Working principles
@@ -172,5 +172,3 @@ The goal is to have FP32 pipeline working when large world coordinates are turne
 - Commit each completed implementation step separately.
 - Measure actual performance before expanding the migration.
 - Do not add world-origin-rebasing functionality for now.
-
-**Next task: B1 — complete native FP32 sequence-evaluation integration and selective rebuild validation.**
