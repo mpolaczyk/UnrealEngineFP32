@@ -10,6 +10,7 @@
 #include "Animation/AnimPoseSearchProvider.h"
 #include "Animation/ExposedValueHandler.h"
 #include "Logging/TokenizedMessage.h"
+#include "Misc/FP32Config.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(AnimNode_SequencePlayer)
 
@@ -134,12 +135,18 @@ void FAnimNode_SequencePlayerBase::Evaluate_AnyThread(FPoseContext& Output)
 			Output.LogMessage(EMessageSeverity::Warning, Message);
 		}
 
+#if UE_FP32_ANIMATION
 		FAnimationPoseData AnimationPoseData(Output);
+#else
+		FAnimationPoseData AnimationPoseData(Output.Pose, Output.Curve, Output.CustomAttributes);
+#endif
 		CurrentSequence->GetAnimationPose(AnimationPoseData, FAnimExtractContext(static_cast<double>(InternalTimeAccumulator), Output.AnimInstanceProxy->ShouldExtractRootMotion(), DeltaTimeRecord, IsLooping()));
+#if UE_FP32_ANIMATION
 		if (UE::Anim::Private::FNativeFP32Pose* NativePose = AnimationPoseData.TryGetNativePose())
 		{
 			NativePose->CopyFromCompactPose(Output.Pose);
 		}
+#endif
 	}
 	else
 	{

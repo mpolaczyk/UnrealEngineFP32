@@ -10,7 +10,10 @@
 #include "AnimEncoding.h"
 #include "Animation/SkeletonRemappingRegistry.h"
 #include "Animation/SkeletonRemapping.h"
+#include "Misc/FP32Config.h"
+#if UE_FP32_ANIMATION
 #include "Animation/NativeFP32Pose.h"
+#endif
 
 CSV_DECLARE_CATEGORY_MODULE_EXTERN(ENGINE_API, Animation);
 DECLARE_CYCLE_STAT(TEXT("Build Anim Track Pairs"), STAT_BuildAnimTrackPairs, STATGROUP_Anim);
@@ -203,6 +206,7 @@ void DecompressPose(FCompactPose& OutPose,
 		{
 			// get the remaining bone atoms
 			TArrayView<FTransform> OutPoseBones = OutPose.GetMutableBones();
+#if UE_FP32_ANIMATION
 			if (CompressedData.BoneCompressionCodec->SupportsPoseFormat(EAnimationPoseFormatType::AnimBP3f))
 			{
 				UE::Anim::Private::FNativeFP32Pose NativePose(OutPoseBones.Num());
@@ -225,8 +229,11 @@ void DecompressPose(FCompactPose& OutPose,
 			}
 			else
 			{
+#endif
 				CompressedData.BoneCompressionCodec->DecompressPose(DecompressionContext, RotationScalePairs, TranslationPairs, RotationScalePairs, OutPoseBones);
+#if UE_FP32_ANIMATION
 			}
+#endif
 		}
 	}
 
