@@ -525,6 +525,11 @@ namespace Chaos
 			int32 Level;
 		};
 
+		static_assert(offsetof(FState, DP) == 0, "FState DP must remain the first field");
+		static_assert(offsetof(FState, InvILocal) > offsetof(FState, P), "FState InvILocal offset must follow P");
+		static_assert(offsetof(FState, InvM) > offsetof(FState, InvILocal), "FState InvM offset must follow InvILocal");
+		static_assert(offsetof(FState, Level) > offsetof(FState, CQ), "FState Level offset must follow CQ");
+
 		FState State;
 	};
 

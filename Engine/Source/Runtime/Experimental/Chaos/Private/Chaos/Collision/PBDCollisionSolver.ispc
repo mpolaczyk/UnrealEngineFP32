@@ -13,7 +13,11 @@
 //
 //
 
-export struct FSolverBody
+// Do not export this as a C++/ISPC ABI.  C++ FSolverBody mixes precision,
+// alignment and field layout with the public state aliases.  This struct is
+// inactive and must not be passed to or from C++ until a matching layout is
+// proved by typed conversion and static layout checks.
+struct FSolverBody
 {
 	// Net position delta applied by all constraints (constantly changing as we iterate over constraints)
 	FVector3f DP;
