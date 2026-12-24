@@ -34,6 +34,8 @@
 #include "ChaosDebugDraw/ChaosDDScene.h"
 #include "ChaosDebugDraw/ChaosDDTimeline.h"
 
+#include "Misc/FP32Config.h"
+
 namespace Chaos
 {
 #if !UE_BUILD_SHIPPING
@@ -873,11 +875,19 @@ void FPBDRigidsEvolutionGBF::Integrate(FReal Dt)
 {
 	CHAOS_SCOPED_TIMER(Integrate);
 
+#if UE_FP32_CHAOS
 	const FRealSingle BoundsThickness = static_cast<FRealSingle>(GetCollisionConstraints().GetDetectorSettings().BoundsExpansion);
 	const FRealSingle VelocityBoundsMultiplier = static_cast<FRealSingle>(GetCollisionConstraints().GetDetectorSettings().BoundsVelocityInflation);
 	const FRealSingle MaxVelocityBoundsExpansion = static_cast<FRealSingle>(GetCollisionConstraints().GetDetectorSettings().MaxVelocityBoundsExpansion);
 	const FRealSingle VelocityBoundsMultiplierMACD = static_cast<FRealSingle>(GetCollisionConstraints().GetDetectorSettings().BoundsVelocityInflationMACD);
 	const FRealSingle MaxVelocityBoundsExpansionMACD = static_cast<FRealSingle>(GetCollisionConstraints().GetDetectorSettings().MaxVelocityBoundsExpansionMACD);
+#else
+	const FReal BoundsThickness = GetCollisionConstraints().GetDetectorSettings().BoundsExpansion;
+	const FReal VelocityBoundsMultiplier = GetCollisionConstraints().GetDetectorSettings().BoundsVelocityInflation;
+	const FReal MaxVelocityBoundsExpansion = GetCollisionConstraints().GetDetectorSettings().MaxVelocityBoundsExpansion;
+	const FReal VelocityBoundsMultiplierMACD = GetCollisionConstraints().GetDetectorSettings().BoundsVelocityInflationMACD;
+	const FReal MaxVelocityBoundsExpansionMACD = GetCollisionConstraints().GetDetectorSettings().MaxVelocityBoundsExpansionMACD;
+#endif
 	const FReal HackMaxAngularSpeedSq = CVars::HackMaxAngularVelocity * CVars::HackMaxAngularVelocity;
 	const FReal HackMaxLinearSpeedSq = CVars::HackMaxVelocity * CVars::HackMaxVelocity;
 	const bool bAllowMACD = CVars::bChaosUseMACD;
