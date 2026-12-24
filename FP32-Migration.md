@@ -9,7 +9,7 @@
 ```text
 Work in G:\EpicGames\UnrealEngineFP32, in the existing checkout. Read root AGENTS.md
 first and follow its license notice requirements before using engine code. Then read
-FP32-Migration.md, especially the switch contract, task rules and handoff log.
+FP32-Migration.md, especially the switch contract and task rules.
 Your only assignment is SXX. Do not proceed to another task.
 Check prerequisites, git status and the relevant historical and working-tree diffs.
 If a prerequisite is incomplete, the task is already done, or edits conflict with
@@ -17,7 +17,7 @@ someone else's work, stop and report that instead of overwriting anything.
 Perform the assigned work, not just a plan. Preserve unrelated changes. Do not
 switch branches, revert, stash, commit, push, clean or rebuild the engine.
 Run the smallest checks specified for this task. Do not claim untested modes pass.
-Update only your task's status and append a handoff entry in FP32-Migration.md.
+Update only your task's status in FP32-Migration.md.
 Report changed files, exact commands, modes, results and blockers. Stop.
 ```
 
@@ -54,17 +54,17 @@ git --no-pager diff $AB -- $File
 
 `$First` already added an FP32 AABB export, so use its **parent** `$Stock` for the affected paths. This is a local reference, not a claim that the entire checkout matches upstream. `$AB` freezes the on-state even after later edits. Inspect new untracked files separately. Resolve filenames below using the diff list; animation code is under `Engine\Source\Runtime\Engine`, ACL under `Engine\Plugins\Animation\ACLPlugin`, physics under `Runtime\Experimental\Chaos`, `ChaosCore` and `Runtime\PhysicsCore`.
 
-For each implementation task compare both branches with their references, compile affected units in both applicable modes using S03's procedure, and run `git diff --check` on touched paths. Check new files too. Until S20, only the completed paths are expected to switch. Keep intermediate builds viable: gate consumers before removing storage or declarations. Never edit generated files or hide layout failures with casts. If a check cannot run, record why and mark **blocked**, not done. Leave defaults enabled and record the last mode actually built.
+For each implementation task compare both branches with their references, compile affected units in both applicable modes using S03's procedure, and run `git diff --check` on touched paths. Check new files too. Until S20, only the completed paths are expected to switch. Keep intermediate builds viable: gate consumers before removing storage or declarations. Never edit generated files or hide layout failures with casts. If a check cannot run, report why and mark **blocked**, not done. Leave defaults enabled and report the last mode actually built.
 
 ## Numbered assignments
 
-Change `[ ]` to `[x]` only on success or `[!]` when blocked. For retries read the latest handoff first. Each row specifies the scope and the result to demonstrate.
+Change `[ ]` to `[x]` only on success or `[!]` when blocked. For retries consult the previous task result first. Each row specifies the scope and the result to demonstrate. Keep detailed results and reusable procedures outside this document.
 
 ### Preparation
 
-- [ ] **S01 — Inventory only.** Compare `$Stock..$AB` and current edits. Append a compact file-to-task index to this document grouping all 44 historical paths (including benchmarks and this file). Identify replaced algorithms, added helpers, changed layouts, and any unassigned hunks. Confirm the first AABB change is included. No source edits.
+- [x] **S01 — Inventory only.** Compare `$Stock..$AB` and current edits. Produce a compact file-to-task index grouping all 44 historical paths (including benchmarks and this file). Identify replaced algorithms, added helpers, changed layouts, and any unassigned hunks. Confirm the first AABB change is included. No source edits.
 - [ ] **S02 — Define policy.** Add only the shared config header per contract, retaining Epic's source notice convention. Exercise a minimal C++ and ISPC preprocessing probe for each matrix row, default with no defines, invalid values and conflicting overrides. Record effective values and diagnostics. Do not wire runtime paths yet.
-- [ ] **S03 — Prove mode selection.** Inspect UBT's C++ and ISPC actions and both standalone benchmark scripts. Establish one reproducible way to select each row consistently (prefer shared header defaults if defines are not forwarded). Document exact PowerShell steps below, including restoration and how to verify regenerated ISPC output after toggling. Demonstrate default → stock → default with small consumers; do not change global build tooling unnecessarily.
+- [ ] **S03 — Prove mode selection.** Inspect UBT's C++ and ISPC actions and both standalone benchmark scripts. Establish one reproducible way to select each row consistently (prefer shared header defaults if defines are not forwarded). Report exact PowerShell steps, including restoration and how to verify regenerated ISPC output after toggling. Demonstrate default → stock → default with small consumers; do not change global build tooling unnecessarily.
 
 ### Animation — use UE_FP32_ANIMATION
 
@@ -98,7 +98,7 @@ Change `[ ]` to `[x]` only on success or `[!]` when blocked. For retries read th
 
 ### Future milestones — not authorized by S01–S24
 
-Require explicit owner approval and a new scoped assignment before starting these. Keep the stock build available throughout. Split large compatibility fixes by failing module in the handoff before assigning them.
+Require explicit owner approval and a new scoped assignment before starting these. Keep the stock build available throughout. Split large compatibility fixes by failing module before assigning them.
 
 - [ ] **S25 — Core dependency audit only.** Map `MathFwd.h`, `LargeWorldCoordinates.h`, scalar defaults, overload collisions, ISPC layouts, reflection and archive assumptions. Define compatibility checks and a rollback-by-switch strategy before editing types.
 - [ ] **S26 — Core alias family.** Introduce one conditional default scalar for vectors, rotation, planes, transforms, matrices and bounds together. Preserve explicit float/double aliases. Check type identity, size and alignment in both modes.
@@ -110,12 +110,6 @@ Require explicit owner approval and a new scoped assignment before starting thes
 - [ ] **S32 — Simplify animation.** Remove redundant dual storage and conversions only where default transforms now match native storage. Recheck graph, ACL and skeletal output and allocations in both modes.
 - [ ] **S33 — SIMD optimization.** Profile before changing AVX2 batching, lane utilization or storage. Compare kernels and end-to-end performance against S24; keep only measured improvements.
 - [ ] **S34 — Final integration.** After compatibility checks, make Core follow the master switch. Obtain approval for broad editor/plugin and packaged-game builds. Validate both modes, assets and performance; publish results in this file.
-
-## Handoff log
-
-Append one entry per attempt. Keep earlier evidence. S01 adds its index here; S03 adds its reusable mode-selection commands here.
-
-`SXX | date | done/blocked | paths and decisions | mode + exact command + result | outstanding work or next ID`
 
 ## Project goals
 
