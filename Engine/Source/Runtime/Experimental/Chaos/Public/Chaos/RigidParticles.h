@@ -445,4 +445,6 @@ FChaosArchive& operator<<(FChaosArchive& Ar, TRigidParticles<T, d>& Particles)
 	return Ar;
 }
 
+using FRigidParticlesf = TRigidParticles<FRealSingle, 3>;
+
 }

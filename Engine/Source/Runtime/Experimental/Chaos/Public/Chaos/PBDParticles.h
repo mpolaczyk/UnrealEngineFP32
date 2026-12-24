@@ -37,4 +37,5 @@ class TPBDParticles : public TDynamicParticles<T, d>
 };
 
 using FPBDParticles = TPBDParticles<FReal, 3>;
+using FPBDParticlesf = TPBDParticles<FRealSingle, 3>;
 }

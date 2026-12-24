@@ -98,6 +98,8 @@ flowchart LR
 
 **Progress:** C1 established that a direct `Chaos::FReal` switch to float is blocked by existing
 `FRealSingle` duplicate specializations and ISPC layout assertions.
+C2 exposes explicit native-FP32 dynamic, PBD, and rigid particle container aliases without changing
+the engine-wide default.
 
 | ID | Task | Files |
 |---|---|---|

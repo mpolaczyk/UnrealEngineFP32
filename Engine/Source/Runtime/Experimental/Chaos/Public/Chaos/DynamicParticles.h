@@ -57,4 +57,5 @@ class TDynamicParticles : public TParticles<T, d>
 };
 
 using FDynamicParticles = TDynamicParticles<FReal, 3>;
+using FDynamicParticlesf = TDynamicParticles<FRealSingle, 3>;
 }
