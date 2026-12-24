@@ -43,13 +43,13 @@ export struct FSolverBody
 	FVector4f Q;
 
 	// Actor-space center of mass location
-	FVector3d CoM;
+	FVector3f CoM;
 
 	// World-space center of mass state at start of sub step
-	FVector3d X;
+	FVector3f X;
 
 	// Predicted world-space center of mass position (post-integration, pre-constraint-solve)
-	FVector3d P;
+	FVector3f P;
 
 
 	// Local-space inverse inertia (diagonal, so only 3 elements)
