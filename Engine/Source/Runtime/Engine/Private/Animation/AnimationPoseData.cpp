@@ -43,24 +43,52 @@ const FCompactPose& FAnimationPoseData::GetPose() const
 #if UE_FP32_ANIMATION
 UE::Anim::Private::FNativeFP32Pose& FAnimationPoseData::GetNativePose()
 {
-	check(NativePose);
-	return *NativePose;
+	UE::Anim::Private::FNativeFP32Pose* ValidNativePose = TryGetValidNativePose();
+	check(ValidNativePose);
+	return *ValidNativePose;
 }
 
 const UE::Anim::Private::FNativeFP32Pose& FAnimationPoseData::GetNativePose() const
 {
-	check(NativePose);
-	return *NativePose;
+	const UE::Anim::Private::FNativeFP32Pose* ValidNativePose = TryGetValidNativePose();
+	check(ValidNativePose);
+	return *ValidNativePose;
 }
 
 UE::Anim::Private::FNativeFP32Pose* FAnimationPoseData::TryGetNativePose()
 {
-	return NativePose;
+	if (NativePose && NativePose->Num() == Pose.GetNumBones())
+	{
+		return NativePose;
+	}
+	return nullptr;
 }
 
 const UE::Anim::Private::FNativeFP32Pose* FAnimationPoseData::TryGetNativePose() const
 {
-	return NativePose;
+	if (NativePose && NativePose->Num() == Pose.GetNumBones())
+	{
+		return NativePose;
+	}
+	return nullptr;
+}
+
+UE::Anim::Private::FNativeFP32Pose* FAnimationPoseData::TryGetValidNativePose()
+{
+	if (NativePose && NativePose->IsValid() && NativePose->Num() == Pose.GetNumBones())
+	{
+		return NativePose;
+	}
+	return nullptr;
+}
+
+const UE::Anim::Private::FNativeFP32Pose* FAnimationPoseData::TryGetValidNativePose() const
+{
+	if (NativePose && NativePose->IsValid() && NativePose->Num() == Pose.GetNumBones())
+	{
+		return NativePose;
+	}
+	return nullptr;
 }
 #endif
 

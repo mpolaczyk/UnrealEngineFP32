@@ -124,6 +124,10 @@ void FComponentSpacePoseContext::ResetToRefPose()
 	const FBoneContainer& RequiredBone = AnimInstanceProxy->GetRequiredBones();
 	Pose.InitPose(&RequiredBone);
 	Curve.InitFrom(RequiredBone);
+#if UE_FP32_ANIMATION
+	const int32 NumBones = Pose.GetPose().GetNumBones();
+	NativePose.SetNumUninitialized(NumBones);
+#endif
 }
 
 /////////////////////////////////////////////////////

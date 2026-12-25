@@ -553,7 +553,7 @@ void FAnimationRuntime::BlendTwoPosesTogetherInPlace(FAnimationPoseData& InOutPo
 	const float WeightOfPoseTwo = 1.f - WeightOfPoseOne;
 
 #if UE_FP32_ANIMATION
-	UE::Anim::Private::FNativeFP32Pose* InOutNativePose = InOutPoseOneData.TryGetNativePose();
+	UE::Anim::Private::FNativeFP32Pose* InOutNativePose = InOutPoseOneData.TryGetValidNativePose();
 	if (InOutNativePose)
 	{
 		UE::Anim::Private::FNativeFP32Pose SourceNativeCopy;
@@ -1268,7 +1268,7 @@ void FAnimationRuntime::AccumulateAdditivePose(FAnimationPoseData& BaseAnimation
 {
 	bool bNormalizeCompactPose = true;
 #if UE_FP32_ANIMATION
-	if (UE::Anim::Private::FNativeFP32Pose* BaseNativePose = BaseAnimationPoseData.TryGetNativePose())
+	if (UE::Anim::Private::FNativeFP32Pose* BaseNativePose = BaseAnimationPoseData.TryGetValidNativePose())
 	{
 		if (AdditiveType == AAT_RotationOffsetMeshSpace)
 		{

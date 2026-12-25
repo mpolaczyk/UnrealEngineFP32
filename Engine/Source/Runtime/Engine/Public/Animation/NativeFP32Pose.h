@@ -30,6 +30,7 @@ public:
 	explicit FNativeFP32Pose(TArray<FTransform3f>&& InTransforms)
 		: Transforms(MoveTemp(InTransforms))
 	{
+		bInitialized = !Transforms.IsEmpty();
 	}
 
 	void Reserve(int32 NumTransforms)
@@ -41,11 +42,22 @@ public:
 	{
 		check(NumTransforms >= 0);
 		Transforms.SetNumUninitialized(NumTransforms);
+		bInitialized = false;
 	}
 
 	int32 Num() const
 	{
 		return Transforms.Num();
+	}
+
+	bool IsValid() const
+	{
+		return bInitialized && !Transforms.IsEmpty();
+	}
+
+	void MarkInitialized()
+	{
+		bInitialized = !Transforms.IsEmpty();
 	}
 
 	TConstArrayView<FTransform3f> GetTransforms() const
@@ -67,6 +79,7 @@ public:
 
 private:
 	TArray<FTransform3f> Transforms;
+	bool bInitialized = false;
 };
 
 // Pre-fill the pose with reference or additive defaults. Unmapped channels retain those values.

@@ -17,6 +17,11 @@ namespace UE::Anim::Private
 
 void NormalizeRotations(FNativeFP32Pose& Pose)
 {
+	if (!ensureMsgf(Pose.IsValid(), TEXT("Cannot normalize an uninitialized native FP32 pose")))
+	{
+		return;
+	}
+
 	TArray<FTransform3f>& Transforms = Pose.GetMutableTransforms();
 	if (Transforms.Num() == 0)
 	{

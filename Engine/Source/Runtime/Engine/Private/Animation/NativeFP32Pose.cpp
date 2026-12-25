@@ -38,9 +38,10 @@ bool ValidateMatchingPoseSizes(const FNativeFP32Pose& SourcePose, const FNativeF
 void FNativeFP32Pose::ResetToRefPose(const FBoneContainer& RequiredBones)
 {
 	RequiredBones.FillWithCompactRefPose(Transforms);
+	bInitialized = !Transforms.IsEmpty();
 
 	// Retargeting-disabled debug/editor poses may use the skeleton ref-pose array directly.
-	if (RequiredBones.GetDisableRetargeting() && RequiredBones.GetSkeletalMeshAsset())
+	if (bInitialized && RequiredBones.GetDisableRetargeting() && RequiredBones.GetSkeletalMeshAsset())
 	{
 		checkSlow(RequiredBones.IsValid());
 		const TArray<FTransform>& SkeletonRefPose = RequiredBones.GetSkeletonAsset()->GetRefLocalPoses();
@@ -62,6 +63,7 @@ void FNativeFP32Pose::ResetToAdditiveIdentity()
 	{
 		Transform.SetIdentityZeroScale();
 	}
+	bInitialized = !Transforms.IsEmpty();
 }
 
 void FNativeFP32Pose::CopyFromCompactPose(const FCompactPose& Pose)
@@ -76,11 +78,12 @@ void FNativeFP32Pose::CopyFromCompactPose(const FCompactPose& Pose)
 	{
 		Transforms[BoneIndex.GetInt()] = FTransform3f(Pose[BoneIndex]);
 	}
+	bInitialized = !Transforms.IsEmpty();
 }
 
 void FNativeFP32Pose::CopyToCompactPose(FCompactPose& Pose) const
 {
-	if (!ensure(Pose.GetNumBones() == Transforms.Num()))
+	if (!ensure(IsValid() && Pose.GetNumBones() == Transforms.Num()))
 	{
 		return;
 	}
@@ -139,7 +142,9 @@ void DecompressPose3f(const UAnimBoneCompressionCodec& Codec, FAnimSequenceDecom
 
 void BlendOverwrite(const FNativeFP32Pose& SourcePose, FNativeFP32Pose& ResultPose, float BlendWeight)
 {
-	if (!ValidateMatchingPoseSizes(SourcePose, ResultPose) || SourcePose.Num() == 0)
+	if (!ensureMsgf(SourcePose.IsValid(), TEXT("Cannot read from an uninitialized native FP32 source pose")) ||
+		!ValidateMatchingPoseSizes(SourcePose, ResultPose) ||
+		SourcePose.Num() == 0)
 	{
 		return;
 	}
@@ -165,11 +170,15 @@ void BlendOverwrite(const FNativeFP32Pose& SourcePose, FNativeFP32Pose& ResultPo
 		ResultTransforms[TransformIndex] = SourceTransform * Weight;
 	}
 #endif
+	ResultPose.MarkInitialized();
 }
 
 void BlendAccumulate(const FNativeFP32Pose& SourcePose, FNativeFP32Pose& ResultPose, float BlendWeight)
 {
-	if (!ValidateMatchingPoseSizes(SourcePose, ResultPose) || SourcePose.Num() == 0)
+	if (!ensureMsgf(SourcePose.IsValid(), TEXT("Cannot read from an uninitialized native FP32 source pose")) ||
+		!ensureMsgf(ResultPose.IsValid(), TEXT("Cannot read or write to an uninitialized native FP32 result pose")) ||
+		!ValidateMatchingPoseSizes(SourcePose, ResultPose) ||
+		SourcePose.Num() == 0)
 	{
 		return;
 	}
@@ -203,7 +212,10 @@ void Lerp(
 	float Alpha,
 	TConstArrayView<FBoneIndexType> RequiredBones)
 {
-	if (!ValidateMatchingPoseSizes(PoseB, PoseA) || RequiredBones.Num() == 0)
+	if (!ensureMsgf(PoseA.IsValid(), TEXT("Cannot write to an uninitialized native FP32 result pose")) ||
+		!ensureMsgf(PoseB.IsValid(), TEXT("Cannot read from an uninitialized native FP32 source pose")) ||
+		!ValidateMatchingPoseSizes(PoseB, PoseA) ||
+		RequiredBones.Num() == 0)
 	{
 		return;
 	}

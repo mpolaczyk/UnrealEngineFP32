@@ -401,6 +401,10 @@ public:
 		{
 			Pose.ResetToAdditiveIdentity();
 #if UE_FP32_ANIMATION
+			if (NativePose.Num() != Pose.GetNumBones())
+			{
+				NativePose.SetNumUninitialized(Pose.GetNumBones());
+			}
 			NativePose.ResetToAdditiveIdentity();
 #endif
 		}
@@ -408,7 +412,7 @@ public:
 		{
 			Pose.ResetToRefPose();
 #if UE_FP32_ANIMATION
-			if (NativePose.Num() == 0)
+			if (NativePose.Num() != Pose.GetNumBones())
 			{
 				NativePose.SetNumUninitialized(Pose.GetNumBones());
 			}
@@ -421,7 +425,7 @@ public:
 	{
 		Pose.ResetToAdditiveIdentity();
 #if UE_FP32_ANIMATION
-		if (NativePose.Num() == 0)
+		if (NativePose.Num() != Pose.GetNumBones())
 		{
 			NativePose.SetNumUninitialized(Pose.GetNumBones());
 		}
@@ -449,6 +453,18 @@ public:
 		Pose = Other.Pose;
 		Curve = Other.Curve;
 		CustomAttributes = Other.CustomAttributes;
+#if UE_FP32_ANIMATION
+		if (Other.NativePose.IsValid() &&
+			Other.NativePose.Num() == Other.Pose.GetNumBones() &&
+			Other.NativePose.Num() == Pose.GetNumBones())
+		{
+			NativePose = Other.NativePose;
+		}
+		else
+		{
+			NativePose.SetNumUninitialized(Pose.GetNumBones());
+		}
+#endif
 		bExpectsAdditivePose = Other.bExpectsAdditivePose;
 		return *this;
 	}
