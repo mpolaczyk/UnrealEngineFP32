@@ -134,7 +134,7 @@ Read [S26](S26-audit.md), [S27](S27-audit.md) and the animation sections of [S29
 - [x] **S46 — Space conversion state.** Address [S08](S08-task.md) in `AnimNodeSpaceConversions.cpp`. Verify local/component flags and pose values after repeated conversions and a subsequent legacy graph node.
 - [x] **S47 — Skeletal output.** Address [S09](S09-task.md) in `SkinnedAsset.cpp` and `SkeletalMeshComponent.cpp`. Preserve required-bone diagnostics and avoid reading unwritten bones. Compare full and sparse required-bone sets, including legacy output.
   - Only required bones cross the native boundary. Empty lists retain legacy root handling. Full, sparse and empty fill comparisons are in `System.Animation.NativeFP32PoseLifetime` for S49.
-- [ ] **S48 — Animation compatibility.** Check raw-track custom versions, ACL metadata, compressed bytes and DDC keys using existing fixtures. Demonstrate stock and native decoding without format changes, forced cache invalidation or asset resaves.
+- [x] **S48 — Animation compatibility.** Raw-track custom versions, ACL metadata, compressed bytes and DDC keys are documented in [S48-audit.md](S48-audit.md). Existing stock/native ACL fixtures and a transient in-memory ACL clip passed; no assets or caches were resaved or invalidated.
 - [ ] **S49 — Combined checkpoint.** Run sequence → graph → skeletal evaluation with native and fallback codecs, then with float Chaos enabled. Compare correctness, allocations and repeated timings against matching S24 workloads. Report warm-up, sample count and hardware. Stop for owner review before global math.
 
 ### S50–S57 — Global aliases and compatibility

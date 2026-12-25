@@ -17,10 +17,146 @@ static_assert(alignof(FTransform3f) >= 16, "Native FP32 pose atom alignment must
 #if WITH_EDITOR
 #include "Animation/AnimNodeBase.h"
 #include "Animation/AnimationPoseData.h"
+#include "Animation/AnimData/IAnimationDataModel.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/AnimSequenceDecompressionContext.h"
 #include "Animation/Skeleton.h"
 #include "AnimationRuntime.h"
 #include "Engine/SkeletalMesh.h"
+#include "Interfaces/ITargetPlatformManagerModule.h"
+#include "Misc/CommandLine.h"
 #include "ReferenceSkeleton.h"
+#include "Serialization/MemoryReader.h"
+#include "Serialization/MemoryWriter.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNativeFP32ClipTest, "System.Animation.NativeFP32Clip",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FNativeFP32ClipTest::RunTest(const FString& Parameters)
+{
+	FString AssetPath;
+	if (!FParse::Value(FCommandLine::Get(), TEXT("FP32Clip="), AssetPath))
+	{
+		AddInfo(TEXT("Skipped: supply -FP32Clip=<animation object path> to compare codec outputs."));
+		return true;
+	}
+	UAnimSequence* Sequence = LoadObject<UAnimSequence>(nullptr, *AssetPath);
+	if (!TestNotNull(TEXT("Animation fixture"), Sequence) || !TestNotNull(TEXT("Fixture skeleton"), Sequence->GetSkeleton()))
+	{
+		return false;
+	}
+	Sequence->WaitOnExistingCompression();
+	const IAnimationDataModel* Model = Sequence->GetDataModel();
+	if (!TestNotNull(TEXT("Raw animation model"), Model))
+	{
+		return false;
+	}
+	TArray<FName> TrackNames;
+	Model->GetBoneTrackNames(TrackNames);
+	if (!TestTrue(TEXT("Raw bone tracks available"), !TrackNames.IsEmpty()))
+	{
+		return false;
+	}
+	TArray<FTransform> Keys;
+	Model->GetBoneTrackTransforms(TrackNames[0], Keys);
+	FRawAnimSequenceTrack Raw;
+	for (const FTransform& Key : Keys)
+	{
+		Raw.PosKeys.Emplace(Key.GetTranslation());
+		Raw.RotKeys.Emplace(Key.GetRotation());
+		Raw.ScaleKeys.Emplace(Key.GetScale3D());
+	}
+	TArray<uint8> Bytes;
+	FMemoryWriter Writer(Bytes);
+	constexpr int32 BulkVersion = FUE5ReleaseStreamObjectVersion::RawAnimSequenceTrackSerializer;
+	const FGuid& VersionGuid = FUE5ReleaseStreamObjectVersion::GUID;
+	if (!TestTrue(TEXT("Bulk track serialized"), !Keys.IsEmpty() && Raw.Serialize(Writer) && !Writer.IsError() && !Bytes.IsEmpty()))
+	{
+		return false;
+	}
+	FRawAnimSequenceTrack Loaded;
+	FMemoryReader Reader(Bytes);
+	Reader.SetCustomVersion(VersionGuid, BulkVersion - 1, NAME_None);
+	TestTrue(TEXT("Pre-bulk version delegates without consuming bytes"), !Loaded.Serialize(Reader) && Reader.Tell() == 0);
+	Reader.SetCustomVersion(VersionGuid, BulkVersion, NAME_None);
+	TestTrue(TEXT("Bulk track round trip"), Loaded.Serialize(Reader) && !Reader.IsError() && Reader.AtEnd() &&
+		Loaded.PosKeys == Raw.PosKeys && Loaded.RotKeys == Raw.RotKeys && Loaded.ScaleKeys == Raw.ScaleKeys);
+	AddInfo(FString::Printf(TEXT("Raw version=%d bulk threshold=%d keys=%d bytes=%d"), Writer.CustomVer(VersionGuid), BulkVersion, Keys.Num(), Bytes.Num()));
+	const ITargetPlatform* Platform = GetTargetPlatformManagerRef().GetRunningTargetPlatform();
+	const FIoHash BeforeKey = Sequence->GetDerivedDataKeyHash(Platform);
+	const FFrameRate Rate = Sequence->GetSamplingFrameRate();
+	const double Duration = Sequence->GetPlayLength();
+	const auto& RefPose = Sequence->GetSkeleton()->GetRefLocalPoses();
+	{
+		auto ScopedData = Sequence->GetCompressedData();
+		const FCompressedAnimSequence& Data = ScopedData.Get();
+		const auto& Tracks = Data.CompressedTrackToSkeletonMapTable;
+		if (!Data.BoneCompressionCodec || !Data.CompressedDataStructure || Tracks.IsEmpty() || Data.CompressedByteStream.IsEmpty())
+		{
+			AddError(TEXT("Fixture must contain compressed bone tracks"));
+			return false;
+		}
+		const TArray<uint8> BeforeBytes(Data.CompressedByteStream.GetData(), Data.CompressedByteStream.Num());
+		if (!TestTrue(TEXT("Fixture uses ACL"), Data.BoneCompressionCodec->GetClass()->GetName().StartsWith(TEXT("AnimBoneCompressionCodec_ACL"))))
+		{
+			return false;
+		}
+		AddInfo(FString::Printf(TEXT("Codec=%s tracks=%d bytes=%d CRC=%08x key=%s"), *Data.BoneCompressionCodec->GetClass()->GetName(),
+			Tracks.Num(), BeforeBytes.Num(), FCrc::MemCrc32(BeforeBytes.GetData(), BeforeBytes.Num()), *LexToString(BeforeKey)));
+		FMemMark Mark(FMemStack::Get());
+		BoneTrackArray Pairs;
+		for (int32 Track = 0; Track < Tracks.Num(); ++Track)
+		{
+			const int32 Bone = Tracks[Track].BoneTreeIndex;
+			if (!TestTrue(TEXT("Track maps to a skeleton bone"), RefPose.IsValidIndex(Bone)))
+			{
+				return false;
+			}
+			Pairs.Add(BoneTrackPair(Bone, Track));
+		}
+		FAnimSequenceDecompressionContext Context(Rate, Rate.AsFrameTime(Duration).RoundToFrame().Value,
+			Sequence->Interpolation, Sequence->GetFName(), *Data.CompressedDataStructure, RefPose, Tracks,
+			Sequence->GetSkeleton(), Sequence->IsValidAdditive(), Sequence->AdditiveAnimType);
+		for (double Time : { 0.0, Duration * 0.5, Duration })
+		{
+			TArray<FTransform> Stock = RefPose;
+			if (Sequence->IsValidAdditive())
+			{
+				for (FTransform& Atom : Stock)
+				{
+					Atom.SetIdentityZeroScale();
+				}
+			}
+			TArray<FTransform3f> Native;
+			Native.Reserve(Stock.Num());
+			for (const FTransform& Atom : Stock)
+			{
+				Native.Emplace(Atom);
+			}
+			auto StockView = MakeArrayView(Stock);
+			Context.Seek(Time);
+			Data.BoneCompressionCodec->DecompressPose(Context, Pairs, Pairs, Pairs, StockView);
+			Context.Seek(Time);
+			const UE::Anim::FAnimPoseDecompressionData Request(Pairs, Pairs, Pairs, MakeArrayView(Native));
+			if (!TestTrue(TEXT("Native decode succeeded"), Data.BoneCompressionCodec->TryDecompressPose3f(Context, Request) == UE::Anim::ENativePoseDecompressionResult::Succeeded))
+			{
+				return false;
+			}
+			for (const BoneTrackPair& Pair : Pairs)
+			{
+				if (!Stock[Pair.AtomIndex].Equals(FTransform(Native[Pair.AtomIndex]), UE_KINDA_SMALL_NUMBER))
+				{
+					AddError(FString::Printf(TEXT("Codec mismatch at time %f bone %d"), Time, Pair.AtomIndex));
+					return false;
+				}
+			}
+		}
+		TestTrue(TEXT("Compressed bytes unchanged"), BeforeBytes.Num() == Data.CompressedByteStream.Num() &&
+			FMemory::Memcmp(BeforeBytes.GetData(), Data.CompressedByteStream.GetData(), BeforeBytes.Num()) == 0);
+	}
+	TestTrue(TEXT("Derived data key unchanged"), BeforeKey == Sequence->GetDerivedDataKeyHash(Platform));
+	return true;
+}
 #endif
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(

@@ -72,8 +72,8 @@ public:
 		return Transforms;
 	}
 
-	void ResetToRefPose(const FBoneContainer& RequiredBones);
-	void ResetToAdditiveIdentity();
+	ENGINE_API void ResetToRefPose(const FBoneContainer& RequiredBones);
+	ENGINE_API void ResetToAdditiveIdentity();
 	void CopyFromCompactPose(const FCompactPose& Pose);
 	void CopyToCompactPose(FCompactPose& Pose) const;
 	void ConvertToComponentSpace(const FBoneContainer& RequiredBones);
