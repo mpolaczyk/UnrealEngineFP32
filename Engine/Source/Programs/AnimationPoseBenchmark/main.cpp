@@ -375,11 +375,23 @@ void BenchmarkBoundaryConversion()
 }
 }
 
-int main()
+int main(int argc, char* argv[])
 {
+	const bool validationOnly = argc == 2 && std::strcmp(argv[1], "--validation-only") == 0;
+	if (argc > 1 && !validationOnly)
+	{
+		std::cerr << "Usage: AnimationPoseBenchmark [--validation-only]\n";
+		return 2;
+	}
+
 	bool pass = LayoutCheck() && CorrectnessCheck();
-	pass &= Benchmark();
-	BenchmarkBoundaryConversion();
-	std::cout << (pass ? "ANIMATION_POSE_BENCHMARK_PASS\n" : "ANIMATION_POSE_BENCHMARK_FAIL\n");
+	if (!validationOnly)
+	{
+		pass &= Benchmark();
+		BenchmarkBoundaryConversion();
+	}
+	std::cout << (pass
+		? (validationOnly ? "ANIMATION_POSE_VALIDATION_PASS\n" : "ANIMATION_POSE_BENCHMARK_PASS\n")
+		: (validationOnly ? "ANIMATION_POSE_VALIDATION_FAIL\n" : "ANIMATION_POSE_BENCHMARK_FAIL\n"));
 	return pass ? 0 : 1;
 }

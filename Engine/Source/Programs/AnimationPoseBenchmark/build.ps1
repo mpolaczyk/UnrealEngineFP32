@@ -1,3 +1,5 @@
+param([switch]$ValidationOnly)
+
 $ErrorActionPreference = 'Stop'
 
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')).Path
@@ -8,6 +10,7 @@ $ispc = Join-Path $engine 'Source\ThirdParty\Intel\ISPC\bin\Windows\ispc.exe'
 $coreInclude = Join-Path $engine 'Source\Runtime\Core\Public'
 $animationInclude = Join-Path $engine 'Source\Runtime\Engine\Private\Animation'
 $vsDevCmd = 'C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\Tools\VsDevCmd.bat'
+$Stock = '57158df66100894d30bfab1ef1050c8ca62b4707'
 
 New-Item -ItemType Directory -Force -Path $output | Out-Null
 
@@ -27,8 +30,8 @@ function Get-Function([string]$text, [string]$name) {
 }
 
 function Write-StockMinimal([string]$source, [string]$destination, [string[]]$names) {
-  $text = git -C $engine show 9327eb956:$source | Out-String
-  if ($LASTEXITCODE -ne 0) { throw "Cannot read $source from engine baseline 9327eb956" }
+  $text = git -C $root show "${Stock}:Engine/$source" | Out-String
+  if ($LASTEXITCODE -ne 0) { throw "Cannot read Engine/$source from stock baseline $Stock" }
   $result = $text.Substring(0, $text.IndexOf('export void'))
   foreach ($name in $names) {
     $result += (Get-Function $text $name) -replace `
@@ -72,7 +75,9 @@ if ($LASTEXITCODE -ne 0) {
 
 $validation = Join-Path $output 'validation.log'
 Remove-Item -LiteralPath $validation -Force -ErrorAction SilentlyContinue
-& (Join-Path $output 'AnimationPoseBenchmark.exe') *> $validation
+$benchmarkArgs = @()
+if ($ValidationOnly) { $benchmarkArgs += '--validation-only' }
+& (Join-Path $output 'AnimationPoseBenchmark.exe') @benchmarkArgs *> $validation
 $runExitCode = $LASTEXITCODE
 Get-Content -LiteralPath $validation
 if ($runExitCode -ne 0) {

@@ -115,13 +115,13 @@ Read [S25](S25-audit.md), [S27](S27-audit.md) and the physics sections of [S29](
 - [x] **S38 — Opt in to float Chaos.** Select `Chaos::FReal` in `Real.h` via S33 only. Verify derived particle, bounds and solver types, unchanged explicit aliases and double Core. Compile affected ChaosCore, Chaos and PhysicsCore consumers with the switch off and on. Report unrelated module failures separately.
   - S38.1–S38.6: TopDownEditor Win64 Development linked all three modules for stock, float Chaos with double Core, then restored S24 defaults. Separate HeadlessChaos test-module compilation failures prevented running the quaternion regression.
   - S38.7: `ApplyPositionConstraintSoftFP32` passed a standalone scalar-reference case. The AVX2-targeted entry used scalar instructions. S39 must verify runtime dispatch and include adapter and body-update costs; kernel timing alone does not establish a solver speedup.
-- [ ] **S39 — Physics checkpoint.** Compare stock, S24 default and float Chaos with animation off and on. Exercise dynamic/dynamic and dynamic/kinematic contacts, bounds and integration. Record numerical differences, timings and actual dispatch. Verify switching back restores S24 layouts.
+- [x] **S39 — Physics checkpoint.** Owner reported the test complete. Compare stock, S24 default and float Chaos with animation off and on. Exercise dynamic/dynamic and dynamic/kinematic contacts, bounds and integration. Record numerical differences, timings and actual dispatch. Verify switching back restores S24 layouts.
 
 ### S40–S49 — Animation with double Core
 
 Read [S26](S26-audit.md), [S27](S27-audit.md) and the animation sections of [S29](S29-audit.md). Reproduce deferred findings before changing behavior. If disproved, record the case and evidence instead of forcing a fix. Compare stock and animation-only; retain `FCompactPose` for legacy consumers.
 
-- [ ] **S40 — Restore a usable benchmark reference.** Resolve [S15](S15-task.md)'s missing Git revision in `AnimationPoseBenchmark`. Verify the chosen stock kernels against `$Stock`, document the reference and run stock/live/native comparisons without changing kernel behavior.
+- [x] **S40 — Restore a usable benchmark reference.** Resolved [S15](S15-task.md)'s missing revision using `$Stock`. `AnimationPoseBenchmark\build.ps1 -ValidationOnly` passed stock/live/native correctness checks without timings.
 - [ ] **S41 — Additive rotation.** Investigate [S07](S07-task.md) in `AnimationRuntime.ispc` and native helpers. Compare identity, zero, partial and full weights with stock, accounting for equivalent quaternion signs. Correct confirmed differences and rerun the cases.
 - [ ] **S42 — Pose lifetime.** Address [S13](S13-task.md) in `AnimNodeBase` and `AnimationPoseData`. Verify copy, assignment, reset, changed bone count and additive initialization never expose stale or empty native data as valid.
 - [ ] **S43 — ACL fallback.** Address [S11](S11-task.md) in `ACLDecompressionImpl.h` and codec dispatch. Check typed output layout, clips with and without scale, invalid mappings and unsupported formats. Verify fallback occurs before partial native writes.

@@ -2,12 +2,25 @@ Animation pose precision benchmark
 
 This is a standalone AVX2/MSVC benchmark. It does not register with UBT and
 does not modify the engine module. It compares the stock animation kernels
-from git baseline 9327eb956 with the current live kernels and the native
-FP32-pose kernels.
+from the stock revision 57158df66100894d30bfab1ef1050c8ca62b4707 in
+FP32-Migration.md with the current live kernels and the native FP32-pose
+kernels.
+
+The stock kernels are extracted from:
+  Engine\Source\Runtime\Engine\Private\Animation\AnimationRuntime.ispc:
+    BlendTransformOverwrite, BlendTransformAccumulate, LerpBoneTransforms
+  Engine\Source\Runtime\Engine\Private\Animation\BonePose.ispc:
+    NormalizeRotations
+The benchmark's live default and explicit native exports are compiled from
+those same working-tree files.
 
 Build and run from the UE_5.9 directory:
 
   powershell -ExecutionPolicy Bypass -File Engine\Source\Programs\AnimationPoseBenchmark\build.ps1
+
+To build and run layout/numerical validation without executing timing loops:
+
+  powershell -ExecutionPolicy Bypass -File Engine\Source\Programs\AnimationPoseBenchmark\build.ps1 -ValidationOnly
 
 The build script generates all ISPC headers, objects, executable output, and
 logs under Engine\Intermediate\AnimationPoseBenchmark. It uses the bundled
@@ -19,6 +32,7 @@ untouched bones, finite results, and stock/live/native numerical agreement.
 Timing uses distinct prepared input poses, warmed runs, three rotating path
 orders, median samples, and consumed output checksums. A separate median
 measures wide/native boundary conversion for a 256-bone pose.
+These timing runs execute only in the default mode, not with -ValidationOnly.
 
 The live files are compiled directly once each. They must provide the
 unsuffixed default exports and the side-by-side native exports:
@@ -27,6 +41,6 @@ unsuffixed default exports and the side-by-side native exports:
   LerpBoneTransforms3f
   NormalizeRotations3f
 
-The engine Git history must contain 9327eb956. The script uses Visual Studio
-2022 Community at its default installation path. Timings cover the ISPC
-kernels, not the C++ pose wrapper, animation decoding or gameplay.
+The engine Git history must contain the stock revision above. The script uses
+Visual Studio 2022 Community at its default installation path. Timings cover
+the ISPC kernels, not the C++ pose wrapper, animation decoding or gameplay.
