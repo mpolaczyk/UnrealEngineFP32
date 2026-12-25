@@ -18,6 +18,11 @@ THIRD_PARTY_INCLUDES_START
 #include <acl/decompression/database/database.h>
 THIRD_PARTY_INCLUDES_END
 
+#if UE_FP32_ANIMATION
+static_assert(sizeof(FTransform3f) == 48, "ACL native output requires 48-byte FTransform3f atoms");
+static_assert(alignof(FTransform3f) >= 16, "ACL native output requires 16-byte or stronger FTransform3f alignment");
+#endif
+
 constexpr acl::sample_rounding_policy get_rounding_policy(EAnimInterpolationType InterpType) { return InterpType == EAnimInterpolationType::Step ? acl::sample_rounding_policy::floor : acl::sample_rounding_policy::none; }
 
 /*
@@ -504,19 +509,26 @@ inline bool ValidateTrackToAtomsPairs(const BoneTrackArray& Pairs, uint32 NumTra
 	{
 		if (Pair.TrackIndex < 0 || static_cast<uint32>(Pair.TrackIndex) >= NumTracks)
 		{
-			ensureMsgf(false, TEXT("ACL AnimBP3f mapping has invalid track index %d for %u compressed tracks"), Pair.TrackIndex, NumTracks);
 			return false;
 		}
 
 		// FAtomIndices stores uint16 destinations with 0xFFFF reserved for skipped channels.
 		if (Pair.AtomIndex < 0 || Pair.AtomIndex >= 0xFFFF || static_cast<uint32>(Pair.AtomIndex) >= NumBones)
 		{
-			ensureMsgf(false, TEXT("ACL AnimBP3f mapping has invalid atom index %d for %u output bones"), Pair.AtomIndex, NumBones);
 			return false;
 		}
 	}
 
 	return true;
+}
+
+inline bool ValidateTrackToAtomsScalePairs(
+	const BoneTrackArray& ScalePairs,
+	uint32 NumTracks,
+	uint32 NumBones,
+	bool bClipHasScale)
+{
+	return !bClipHasScale || ValidateTrackToAtomsPairs(ScalePairs, NumTracks, NumBones);
 }
 
 inline const FAtomIndices* BuildTrackToAtomsMapChecked(
@@ -527,10 +539,13 @@ inline const FAtomIndices* BuildTrackToAtomsMapChecked(
 	uint32 NumBones)
 {
 	const uint32 NumTracks = CompressedClipData->get_num_tracks();
+	const acl::acl_impl::tracks_header& TracksHeader = acl::acl_impl::get_tracks_header(*CompressedClipData);
 	if (!ValidateTrackToAtomsPairs(RotationPairs, NumTracks, NumBones)
 		|| !ValidateTrackToAtomsPairs(TranslationPairs, NumTracks, NumBones)
-		|| (&ScalePairs != &RotationPairs && !ValidateTrackToAtomsPairs(ScalePairs, NumTracks, NumBones)))
+		|| (&ScalePairs != &RotationPairs
+			&& !ValidateTrackToAtomsScalePairs(ScalePairs, NumTracks, NumBones, TracksHeader.get_has_scale())))
 	{
+		ensureMsgf(false, TEXT("ACL AnimBP3f track-to-atom mappings are invalid"));
 		return nullptr;
 	}
 

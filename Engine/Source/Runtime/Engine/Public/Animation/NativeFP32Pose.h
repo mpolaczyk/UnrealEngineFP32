@@ -3,6 +3,7 @@
 #pragma once
 
 #include "AnimEncoding.h"
+#include "Animation/AnimBoneCompressionCodec.h"
 #include "BoneIndices.h"
 #include "Containers/Array.h"
 #include "Containers/ArrayView.h"
@@ -83,9 +84,11 @@ private:
 };
 
 // Pre-fill the pose with reference or additive defaults. Unmapped channels retain those values.
-void DecompressPose3f(const UAnimBoneCompressionCodec& Codec, FAnimSequenceDecompressionContext& Context,
+#if UE_FP32_ANIMATION
+UE::Anim::ENativePoseDecompressionResult DecompressPose3f(const UAnimBoneCompressionCodec& Codec, FAnimSequenceDecompressionContext& Context,
 	const BoneTrackArray& RotationPairs, const BoneTrackArray& TranslationPairs, const BoneTrackArray& ScalePairs,
 	FNativeFP32Pose& OutPose);
+#endif
 
 void BlendOverwrite(const FNativeFP32Pose& SourcePose, FNativeFP32Pose& ResultPose, float BlendWeight);
 void BlendAccumulate(const FNativeFP32Pose& SourcePose, FNativeFP32Pose& ResultPose, float BlendWeight);

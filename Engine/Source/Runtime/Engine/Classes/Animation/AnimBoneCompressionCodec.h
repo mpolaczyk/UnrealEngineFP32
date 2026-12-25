@@ -7,16 +7,25 @@
 #include "Animation/AnimEnums.h"
 #include "Animation/AnimCompressionTypes.h"
 #include "AnimEncoding.h"
+#include "Misc/FP32Config.h"
 #include "AnimBoneCompressionCodec.generated.h"
 
 class UAnimBoneCompressionCodec;
 class UAnimSequence;
 struct FBlendedCurve;
 class FBoneData;
+struct FAnimSequenceDecompressionContext;
 
 namespace UE::Anim
 {
 struct FAnimPoseDecompressionData;
+
+enum class ENativePoseDecompressionResult : uint8
+{
+	Succeeded,
+	Unsupported,
+	Invalid
+};
 }
 
 
@@ -111,4 +120,10 @@ class UAnimBoneCompressionCodec : public UObject
 	 * the codec will only decompress and write out tracks that are contained in the compressed data.
 	 */
 	ENGINE_API virtual void DecompressPose(FAnimSequenceDecompressionContext& DecompContext, const UE::Anim::FAnimPoseDecompressionData& DecompressionData) const;
+
+#if UE_FP32_ANIMATION
+	ENGINE_API virtual UE::Anim::ENativePoseDecompressionResult TryDecompressPose3f(
+		FAnimSequenceDecompressionContext& DecompContext,
+		const UE::Anim::FAnimPoseDecompressionData& DecompressionData) const;
+#endif
 };

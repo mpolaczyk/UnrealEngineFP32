@@ -111,3 +111,12 @@ void UAnimBoneCompressionCodec::DecompressPose(FAnimSequenceDecompressionContext
 		*ItSecond = ItFirst->GetScale3D();
 	ITERATE_NON_OVERLAPPING_ARRAYS_END()
 }
+
+#if UE_FP32_ANIMATION
+UE::Anim::ENativePoseDecompressionResult UAnimBoneCompressionCodec::TryDecompressPose3f(
+	FAnimSequenceDecompressionContext& DecompContext,
+	const UE::Anim::FAnimPoseDecompressionData& DecompressionData) const
+{
+	return UE::Anim::ENativePoseDecompressionResult::Unsupported;
+}
+#endif

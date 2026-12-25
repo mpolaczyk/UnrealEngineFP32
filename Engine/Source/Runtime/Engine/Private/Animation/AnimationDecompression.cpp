@@ -218,14 +218,21 @@ void DecompressPose(FCompactPose& OutPose,
 				{
 					NativePose.ResetToRefPose(RequiredBones);
 				}
-				UE::Anim::Private::DecompressPose3f(
+				const UE::Anim::ENativePoseDecompressionResult NativeResult = UE::Anim::Private::DecompressPose3f(
 					*CompressedData.BoneCompressionCodec,
 					DecompressionContext,
 					RotationScalePairs,
 					TranslationPairs,
 					RotationScalePairs,
 					NativePose);
-				NativePose.CopyToCompactPose(OutPose);
+				if (NativeResult == UE::Anim::ENativePoseDecompressionResult::Succeeded)
+				{
+					NativePose.CopyToCompactPose(OutPose);
+				}
+				else if (NativeResult == UE::Anim::ENativePoseDecompressionResult::Unsupported)
+				{
+					CompressedData.BoneCompressionCodec->DecompressPose(DecompressionContext, RotationScalePairs, TranslationPairs, RotationScalePairs, OutPoseBones);
+				}
 			}
 			else
 			{

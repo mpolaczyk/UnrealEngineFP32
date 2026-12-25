@@ -69,12 +69,8 @@ void UAnimBoneCompressionCodec_ACLCustom::PopulateDDCKey(const UE::Anim::Compres
 
 bool UAnimBoneCompressionCodec_ACLCustom::SupportsPoseFormat(EAnimationPoseFormatType FormatType) const
 {
-#if UE_FP32_ANIMATION
-	return DecompressionFunMap[(uint32)FormatType] != nullptr;
-#else
 	const uint32 FormatIndex = static_cast<uint32>(FormatType);
 	return FormatIndex < NUM_ANIMATION_POSE_FORMAT_TYPES && DecompressionFunMap[FormatIndex] != nullptr;
-#endif
 }
 
 void UAnimBoneCompressionCodec_ACLCustom::DecompressPose(FAnimSequenceDecompressionContext& DecompContext, const BoneTrackArray& RotationPairs, const BoneTrackArray& TranslationPairs, const BoneTrackArray& ScalePairs, TArrayView<FTransform>& OutAtoms) const
@@ -91,12 +87,6 @@ void UAnimBoneCompressionCodec_ACLCustom::DecompressPose(FAnimSequenceDecompress
 
 void UAnimBoneCompressionCodec_ACLCustom::DecompressPose(FAnimSequenceDecompressionContext& DecompContext, const UE::Anim::FAnimPoseDecompressionData& DecompressionData) const
 {
-#if UE_FP32_ANIMATION
-	if (FDecompressionFun DecompressionFun = DecompressionFunMap[(uint32)DecompressionData.GetPoseFormat()]) [[likely]]
-	{
-		(*DecompressionFun)(this, DecompContext, DecompressionData);
-	}
-#else
 	const uint32 FormatIndex = static_cast<uint32>(DecompressionData.GetPoseFormat());
 	if (FormatIndex < NUM_ANIMATION_POSE_FORMAT_TYPES)
 	{
@@ -105,8 +95,14 @@ void UAnimBoneCompressionCodec_ACLCustom::DecompressPose(FAnimSequenceDecompress
 			(*DecompressionFun)(this, DecompContext, DecompressionData);
 		}
 	}
-#endif
 }
+
+#if UE_FP32_ANIMATION
+UE::Anim::ENativePoseDecompressionResult UAnimBoneCompressionCodec_ACLCustom::TryDecompressPose3f(FAnimSequenceDecompressionContext& DecompContext, const UE::Anim::FAnimPoseDecompressionData& DecompressionData) const
+{
+	return UAnimBoneCompressionCodec_ACLBase::TryDecompressPose_AnimBP3f<UAnimBoneCompressionCodec_ACLCustom>(this, DecompContext, DecompressionData);
+}
+#endif
 
 void UAnimBoneCompressionCodec_ACLCustom::DecompressBone(FAnimSequenceDecompressionContext& DecompContext, int32 TrackIndex, FTransform& OutAtom) const
 {

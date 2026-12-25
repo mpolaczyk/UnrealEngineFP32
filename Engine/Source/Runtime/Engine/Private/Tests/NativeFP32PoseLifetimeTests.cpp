@@ -2,8 +2,14 @@
 // Use of this file is governed by the Unreal Engine End User License Agreement in LICENSE.txt (https://www.unrealengine.com/eula), unless a custom license from Epic governs your use.
 
 #include "Animation/NativeFP32Pose.h"
+#include "Animation/AnimBoneDecompressionData.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FP32Config.h"
+
+#if UE_FP32_ANIMATION
+static_assert(sizeof(FTransform3f) == 48, "Native FP32 pose atom layout must remain 48 bytes");
+static_assert(alignof(FTransform3f) >= 16, "Native FP32 pose atom alignment must support float4 fields");
+#endif
 
 #if WITH_DEV_AUTOMATION_TESTS && UE_FP32_ANIMATION
 
@@ -49,6 +55,17 @@ bool FNativeFP32PoseLifetimeTest::RunTest(const FString& Parameters)
 	ResizedDestination = CopiedPose;
 	ResizedDestination.SetNumUninitialized(5);
 	TestFalse(TEXT("A bone-count change invalidates copied native state"), ResizedDestination.IsValid());
+
+	TArray<FTransform3f> LayoutPose;
+	LayoutPose.SetNum(2);
+	BoneTrackArray RotationPairs;
+	BoneTrackArray TranslationPairs;
+	BoneTrackArray ScalePairs;
+	const UE::Anim::FAnimPoseDecompressionData NativeData(
+		RotationPairs, TranslationPairs, ScalePairs, MakeArrayView(LayoutPose));
+	TestEqual(TEXT("Native decompression data preserves the AnimBP3f format"), NativeData.GetPoseFormat(), EAnimationPoseFormatType::AnimBP3f);
+	TestEqual(TEXT("Native decompression data preserves the typed atom count"), NativeData.GetNumBones(), uint32(2));
+	TestTrue(TEXT("Native decompression data carries a non-null typed buffer"), NativeData.GetPoseBufferData() != nullptr);
 
 	return true;
 }

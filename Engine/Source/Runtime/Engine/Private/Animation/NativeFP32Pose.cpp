@@ -121,24 +121,32 @@ void FNativeFP32Pose::ConvertToLocalSpace(const FBoneContainer& RequiredBones)
 	}
 }
 
-void DecompressPose3f(const UAnimBoneCompressionCodec& Codec, FAnimSequenceDecompressionContext& Context,
+#if UE_FP32_ANIMATION
+UE::Anim::ENativePoseDecompressionResult DecompressPose3f(const UAnimBoneCompressionCodec& Codec, FAnimSequenceDecompressionContext& Context,
 	const BoneTrackArray& RotationPairs, const BoneTrackArray& TranslationPairs, const BoneTrackArray& ScalePairs,
 	FNativeFP32Pose& OutPose)
 {
 	if (RotationPairs.IsEmpty() && TranslationPairs.IsEmpty() && ScalePairs.IsEmpty())
 	{
-		return;
+		return UE::Anim::ENativePoseDecompressionResult::Succeeded;
 	}
 
 	if (!ensureMsgf(Codec.SupportsPoseFormat(EAnimationPoseFormatType::AnimBP3f),
 		TEXT("Bone codec does not support native FP32 pose decompression")))
 	{
-		return;
+		return UE::Anim::ENativePoseDecompressionResult::Unsupported;
+	}
+
+	if (!ensureMsgf(OutPose.IsValid() && OutPose.Num() > 0,
+		TEXT("Native FP32 pose decompression requires an initialized non-empty output pose")))
+	{
+		return UE::Anim::ENativePoseDecompressionResult::Invalid;
 	}
 
 	const FAnimPoseDecompressionData Data(RotationPairs, TranslationPairs, ScalePairs, MakeArrayView(OutPose.GetMutableTransforms()));
-	Codec.DecompressPose(Context, Data);
+	return Codec.TryDecompressPose3f(Context, Data);
 }
+#endif
 
 void BlendOverwrite(const FNativeFP32Pose& SourcePose, FNativeFP32Pose& ResultPose, float BlendWeight)
 {

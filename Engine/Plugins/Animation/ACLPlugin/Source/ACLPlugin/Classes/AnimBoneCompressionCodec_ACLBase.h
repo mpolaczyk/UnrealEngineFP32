@@ -107,14 +107,33 @@ class UAnimBoneCompressionCodec_ACLBase : public UAnimBoneCompressionCodec
 #if UE_FP32_ANIMATION
 	template<class CodecObjectType>
 	static void DecompressPose_AnimBP3f(const UAnimBoneCompressionCodec_ACLBase* Codec, FAnimSequenceDecompressionContext& DecompContext, const UE::Anim::FAnimPoseDecompressionData& DecompressionData);
+
+	template<class CodecObjectType>
+	static UE::Anim::ENativePoseDecompressionResult TryDecompressPose_AnimBP3f(const UAnimBoneCompressionCodec_ACLBase* Codec, FAnimSequenceDecompressionContext& DecompContext, const UE::Anim::FAnimPoseDecompressionData& DecompressionData);
 #endif
 };
 
 template<class CodecObjectType, typename TransformType, template<bool> class OutputWriterType, bool bValidateMappings>
-inline void DecompressPose_AnimBPImpl(const UAnimBoneCompressionCodec_ACLBase* Codec, FAnimSequenceDecompressionContext& DecompContext, const UE::Anim::FAnimPoseDecompressionData& DecompressionData)
+inline UE::Anim::ENativePoseDecompressionResult DecompressPose_AnimBPImpl(const UAnimBoneCompressionCodec_ACLBase* Codec, FAnimSequenceDecompressionContext& DecompContext, const UE::Anim::FAnimPoseDecompressionData& DecompressionData)
 {
 	using DecompressionSettingsType = typename CodecObjectType::DecompressionSettingsType;
 	using AnimDataType = typename CodecObjectType::AnimDataType;
+
+	if constexpr (bValidateMappings)
+	{
+		if (DecompressionData.GetPoseFormat() != EAnimationPoseFormatType::AnimBP3f
+			|| DecompressionData.GetPoseBufferData() == nullptr
+			|| DecompressionData.GetNumBones() == 0)
+		{
+			return bValidateMappings ? UE::Anim::ENativePoseDecompressionResult::Invalid : UE::Anim::ENativePoseDecompressionResult::Unsupported;
+		}
+	}
+	else if (DecompressionData.GetPoseFormat() != EAnimationPoseFormatType::AnimBP
+		|| DecompressionData.GetPoseBufferData() == nullptr
+		|| DecompressionData.GetNumBones() == 0)
+	{
+		return UE::Anim::ENativePoseDecompressionResult::Unsupported;
+	}
 
 	const CodecObjectType* ThisCodec = static_cast<const CodecObjectType*>(Codec);
 	const AnimDataType& AnimData = static_cast<const AnimDataType&>(DecompContext.CompressedAnimData);
@@ -122,7 +141,7 @@ inline void DecompressPose_AnimBPImpl(const UAnimBoneCompressionCodec_ACLBase* C
 	acl::decompression_context<DecompressionSettingsType> ACLContext;
 	if (!ThisCodec->InitializeDecompressionContext(AnimData, ACLContext))
 	{
-		return;
+		return UE::Anim::ENativePoseDecompressionResult::Unsupported;
 	}
 
 	const acl::compressed_tracks* CompressedClipData = ACLContext.get_compressed_tracks();
@@ -138,7 +157,7 @@ inline void DecompressPose_AnimBPImpl(const UAnimBoneCompressionCodec_ACLBase* C
 		TrackToAtomsMap = BuildTrackToAtomsMapChecked(CompressedClipData, DecompressionData.GetRotationPairs(), DecompressionData.GetTranslationPairs(), DecompressionData.GetScalePairs(), DecompressionData.GetNumBones());
 		if (TrackToAtomsMap == nullptr)
 		{
-			return;
+			return UE::Anim::ENativePoseDecompressionResult::Invalid;
 		}
 	}
 	else
@@ -173,6 +192,7 @@ inline void DecompressPose_AnimBPImpl(const UAnimBoneCompressionCodec_ACLBase* C
 		OutputWriterType<bUseBindPose> PoseWriter(TrackToAtomsMap, OutAtoms);
 		ACLContext.decompress_tracks(PoseWriter);
 	}
+	return UE::Anim::ENativePoseDecompressionResult::Succeeded;
 }
 
 template<class CodecObjectType>
@@ -185,6 +205,12 @@ inline void UAnimBoneCompressionCodec_ACLBase::DecompressPose_AnimBP(const UAnim
 template<class CodecObjectType>
 inline void UAnimBoneCompressionCodec_ACLBase::DecompressPose_AnimBP3f(const UAnimBoneCompressionCodec_ACLBase* Codec, FAnimSequenceDecompressionContext& DecompContext, const UE::Anim::FAnimPoseDecompressionData& DecompressionData)
 {
-	DecompressPose_AnimBPImpl<CodecObjectType, FTransform3f, FUEOutputWriter3f, true>(Codec, DecompContext, DecompressionData);
+	TryDecompressPose_AnimBP3f<CodecObjectType>(Codec, DecompContext, DecompressionData);
+}
+
+template<class CodecObjectType>
+inline UE::Anim::ENativePoseDecompressionResult UAnimBoneCompressionCodec_ACLBase::TryDecompressPose_AnimBP3f(const UAnimBoneCompressionCodec_ACLBase* Codec, FAnimSequenceDecompressionContext& DecompContext, const UE::Anim::FAnimPoseDecompressionData& DecompressionData)
+{
+	return DecompressPose_AnimBPImpl<CodecObjectType, FTransform3f, FUEOutputWriter3f, true>(Codec, DecompContext, DecompressionData);
 }
 #endif
