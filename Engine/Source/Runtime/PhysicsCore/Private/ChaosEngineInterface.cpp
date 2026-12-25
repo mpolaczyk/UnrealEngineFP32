@@ -539,8 +539,8 @@ void FChaosEngineInterface::SetIsKinematic_AssumesLocked(const FPhysicsActorHand
 			if (NewState == Chaos::EObjectStateType::Kinematic)
 			{
 				// Reset velocity on a state change here
-				InActorReference->GetGameThreadAPI().SetV(Chaos::FVec3((Chaos::FReal) 0));
-				InActorReference->GetGameThreadAPI().SetW(Chaos::FVec3((Chaos::FReal) 0));
+				InActorReference->GetGameThreadAPI().SetV(Chaos::FVec3(static_cast<Chaos::FReal>(0)));
+				InActorReference->GetGameThreadAPI().SetW(Chaos::FVec3(static_cast<Chaos::FReal>(0)));
 			}
 		}
 	}
@@ -584,7 +584,8 @@ void FChaosEngineInterface::SetIgnoreAnalyticCollisions_AssumesLocked(const FPhy
 
 FTransform FChaosEngineInterface::GetGlobalPose_AssumesLocked(const FPhysicsActorHandle& InActorReference)
 {
-	return Chaos::FRigidTransform3(InActorReference->GetGameThreadAPI().X(),InActorReference->GetGameThreadAPI().R());
+	const Chaos::FRigidTransform3 ChaosTransform(InActorReference->GetGameThreadAPI().X(), InActorReference->GetGameThreadAPI().R());
+	return FTransform(ChaosTransform);
 }
 
 FTransform FChaosEngineInterface::GetTransform_AssumesLocked(const FPhysicsActorHandle& InRef,bool bForceGlobalPose /*= false*/)
@@ -850,14 +851,22 @@ void FChaosEngineInterface::SetAngularDamping_AssumesLocked(const FPhysicsActorH
 template<typename BodyHandleType>
 struct FChaosStateOps
 {
+	static Chaos::FVec3 ConvertEngineVectorToChaos(const FVector& InVector)
+	{
+		return Chaos::FVec3(
+			static_cast<Chaos::FReal>(InVector.X),
+			static_cast<Chaos::FReal>(InVector.Y),
+			static_cast<Chaos::FReal>(InVector.Z));
+	}
+
 	static void AddImpulse(BodyHandleType& BodyHandle, const FVector& InForce)
 	{
-		BodyHandle.SetLinearImpulse(BodyHandle.LinearImpulse() + InForce, /*bIsVelocity=*/false);
+		BodyHandle.SetLinearImpulse(BodyHandle.LinearImpulse() + ConvertEngineVectorToChaos(InForce), /*bIsVelocity=*/false);
 	}
 
 	static void AddAngularImpulseInRadians(BodyHandleType& BodyHandle, const FVector& InTorque)
 	{
-		BodyHandle.SetAngularImpulse(BodyHandle.AngularImpulse() + InTorque, /*bIsVelocity=*/false);
+		BodyHandle.SetAngularImpulse(BodyHandle.AngularImpulse() + ConvertEngineVectorToChaos(InTorque), /*bIsVelocity=*/false);
 	}
 
 	static void AddVelocity(BodyHandleType& BodyHandle, const FVector& InVelocityDelta)
@@ -874,7 +883,9 @@ struct FChaosStateOps
 	static void AddImpulseAtLocation(BodyHandleType& BodyHandle, const FVector& InImpulse, const FVector& InLocation)
 	{
 		const Chaos::FVec3 WorldCOM = Chaos::FParticleUtilitiesGT::GetCoMWorldPosition(&BodyHandle);
-		const Chaos::FVec3 AngularImpulse = Chaos::FVec3::CrossProduct(InLocation - WorldCOM, InImpulse);
+		const Chaos::FVec3 ChaosLocation = ConvertEngineVectorToChaos(InLocation);
+		const Chaos::FVec3 ChaosImpulse = ConvertEngineVectorToChaos(InImpulse);
+		const Chaos::FVec3 AngularImpulse = Chaos::FVec3::CrossProduct(ChaosLocation - WorldCOM, ChaosImpulse);
 		AddImpulse(BodyHandle, InImpulse);
 		AddAngularImpulseInRadians(BodyHandle, AngularImpulse);
 	}
@@ -887,7 +898,7 @@ struct FChaosStateOps
 	static void AddRadialImpulse(BodyHandleType& BodyHandle, const FVector& InOrigin, float InRadius, float InStrength, ERadialImpulseFalloff InFalloff, bool bInVelChange)
 	{
 		const Chaos::FVec3 WorldCOM = Chaos::FParticleUtilitiesGT::GetCoMWorldPosition(&BodyHandle);
-		const Chaos::FVec3 OriginToActor = WorldCOM - InOrigin;
+		const Chaos::FVec3 OriginToActor = WorldCOM - ConvertEngineVectorToChaos(InOrigin);
 #if UE_FP32_CHAOS
 		const Chaos::FRealSingle OriginToActorDistance = OriginToActor.Size();
 #else
@@ -941,7 +952,8 @@ struct FChaosStateOps
 
 	static void AddForce(BodyHandleType& BodyHandle, const FVector& Force, bool bAllowSubstepping, bool bAccelChange)
 	{		
-		if (!Force.IsZero())
+		const Chaos::FVec3 ChaosForce = ConvertEngineVectorToChaos(Force);
+		if (!ChaosForce.IsZero())
 		{
 			constexpr bool bAllowEvents = true;
 			BodyHandle.SetObjectState(Chaos::EObjectStateType::Dynamic, bAllowEvents);
@@ -954,18 +966,20 @@ struct FChaosStateOps
 #else
 			const Chaos::FReal Mass = BodyHandle.M();
 #endif
-			const Chaos::FVec3 Acceleration = Force * Mass;
+			const Chaos::FVec3 Acceleration = ChaosForce * static_cast<Chaos::FReal>(Mass);
 			BodyHandle.AddForce(Acceleration);
 		}
 		else
 		{
-			BodyHandle.AddForce(Force);
+			BodyHandle.AddForce(ChaosForce);
 		}
 	}
 
 	static void AddForceAtPosition(BodyHandleType& BodyHandle, const FVector& Force, const FVector& Position, bool bAllowSubstepping, bool bIsLocalForce /*= false*/)
 	{
 		const Chaos::FVec3 WorldCOM = Chaos::FParticleUtilitiesGT::GetCoMWorldPosition(&BodyHandle);
+		const Chaos::FVec3 ChaosForce = ConvertEngineVectorToChaos(Force);
+		const Chaos::FVec3 ChaosPosition = ConvertEngineVectorToChaos(Position);
 
 		constexpr bool bAllowEvents = true;
 		BodyHandle.SetObjectState(Chaos::EObjectStateType::Dynamic, bAllowEvents);
@@ -973,16 +987,16 @@ struct FChaosStateOps
 		if (bIsLocalForce)
 		{
 			const Chaos::FRigidTransform3 CurrentTransform = Chaos::FParticleUtilitiesGT::GetActorWorldTransform(&BodyHandle);
-			const Chaos::FVec3 WorldPosition = CurrentTransform.TransformPosition(Position);
-			const Chaos::FVec3 WorldForce = CurrentTransform.TransformVector(Force);
+			const Chaos::FVec3 WorldPosition = CurrentTransform.TransformPosition(ChaosPosition);
+			const Chaos::FVec3 WorldForce = CurrentTransform.TransformVector(ChaosForce);
 			const Chaos::FVec3 WorldTorque = Chaos::FVec3::CrossProduct(WorldPosition - WorldCOM, WorldForce);
 			BodyHandle.AddForce(WorldForce);
 			BodyHandle.AddTorque(WorldTorque);
 		}
 		else
 		{
-			const Chaos::FVec3 WorldTorque = Chaos::FVec3::CrossProduct(Position - WorldCOM, Force);
-			BodyHandle.AddForce(Force);
+			const Chaos::FVec3 WorldTorque = Chaos::FVec3::CrossProduct(ChaosPosition - WorldCOM, ChaosForce);
+			BodyHandle.AddForce(ChaosForce);
 			BodyHandle.AddTorque(WorldTorque);
 		}
 	}
@@ -994,8 +1008,12 @@ struct FChaosStateOps
 		{
 			const Chaos::FVec3 WorldCOM = Chaos::FParticleUtilitiesGT::GetCoMWorldPosition(&BodyHandle);
 
-			Chaos::FVec3 Direction = WorldCOM - Origin;
-			const Chaos::FReal Distance = Direction.Size();
+			Chaos::FVec3 Direction = WorldCOM - ConvertEngineVectorToChaos(Origin);
+#if UE_FP32_CHAOS
+			const Chaos::FRealSingle Distance = static_cast<Chaos::FRealSingle>(Direction.Size());
+#else
+			const Chaos::FReal Distance = static_cast<Chaos::FReal>(Direction.Size());
+#endif
 			if (Distance > Radius)
 			{
 				return;
@@ -1004,7 +1022,7 @@ struct FChaosStateOps
 			constexpr bool bAllowEvents = true;
 			BodyHandle.SetObjectState(Chaos::EObjectStateType::Dynamic, bAllowEvents);
 
-			if (Distance < 1e-4)
+			if (Distance < static_cast<decltype(Distance)>(1e-4))
 			{
 				Direction = Chaos::FVec3(1, 0, 0);
 			}
@@ -1040,13 +1058,14 @@ struct FChaosStateOps
 		Chaos::EObjectStateType ObjectState = BodyHandle.ObjectState();
 		if (CHAOS_ENSURE(ObjectState == Chaos::EObjectStateType::Dynamic || ObjectState == Chaos::EObjectStateType::Sleeping))
 		{
+			const Chaos::FVec3 ChaosTorque = ConvertEngineVectorToChaos(Torque);
 			if (bAccelChange)
 			{
-				BodyHandle.AddTorque(Chaos::FParticleUtilitiesXR::GetWorldInertia(&BodyHandle) * Torque);
+				BodyHandle.AddTorque(Chaos::FParticleUtilitiesXR::GetWorldInertia(&BodyHandle) * ChaosTorque);
 			}
 			else
 			{
-				BodyHandle.AddTorque(Torque);
+				BodyHandle.AddTorque(ChaosTorque);
 			}
 		}
 	}

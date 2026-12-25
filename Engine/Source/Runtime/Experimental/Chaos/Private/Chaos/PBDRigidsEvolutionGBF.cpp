@@ -934,8 +934,8 @@ void FPBDRigidsEvolutionGBF::Integrate(FReal Dt)
 
 					const FVec3 LinearImpulse = Particle.LinearImpulseVelocity();
 					const FVec3 AngularImpulse = Particle.AngularImpulseVelocity();
-					Particle.LinearImpulseVelocity() = FVec3(0);
-					Particle.AngularImpulseVelocity() = FVec3(0);
+					Particle.LinearImpulseVelocity() = FVec3(static_cast<FReal>(0));
+					Particle.AngularImpulseVelocity() = FVec3(static_cast<FReal>(0));
 
 					if (CVars::bApplyDragBeforeVelocityIntegration)
 					{
@@ -1001,7 +1001,7 @@ void FPBDRigidsEvolutionGBF::Integrate(FReal Dt)
 					FVec3 PCoM = Particle.XCom();
 					FRotation3 QCoM = Particle.RCom();
 
-					PCoM = PCoM + V * Dt;
+					PCoM = PCoM + V * static_cast<FReal>(Dt);
 					QCoM = FRotation3::IntegrateRotationWithAngularVelocity(QCoM, W, Dt);
 
 					Particle.SetTransformPQCom(PCoM, QCoM);
