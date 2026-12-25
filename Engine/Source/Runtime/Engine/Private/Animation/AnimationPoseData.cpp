@@ -10,6 +10,7 @@ FAnimationPoseData::FAnimationPoseData(FPoseContext& InPoseContext)
 	: Pose(InPoseContext.Pose), Curve(InPoseContext.Curve), Attributes(InPoseContext.CustomAttributes)
 #if UE_FP32_ANIMATION
 	, NativePose(&InPoseContext.NativePose)
+	, NativeBlendScratch(&InPoseContext.NativeBlendScratch)
 #endif
 {
 }
@@ -18,6 +19,7 @@ FAnimationPoseData::FAnimationPoseData(FSlotEvaluationPose& InSlotPoseContext)
 	: Pose(InSlotPoseContext.Pose), Curve(InSlotPoseContext.Curve), Attributes(InSlotPoseContext.Attributes)
 #if UE_FP32_ANIMATION
 	, NativePose(nullptr)
+	, NativeBlendScratch(nullptr)
 #endif
 {
 }
@@ -26,6 +28,7 @@ FAnimationPoseData::FAnimationPoseData(FCompactPose& InPose, FBlendedCurve& InCu
 	: Pose(InPose), Curve(InCurve), Attributes(InAttributes)
 #if UE_FP32_ANIMATION
 	, NativePose(nullptr)
+	, NativeBlendScratch(nullptr)
 #endif
 {
 }
@@ -89,6 +92,11 @@ const UE::Anim::Private::FNativeFP32Pose* FAnimationPoseData::TryGetValidNativeP
 		return NativePose;
 	}
 	return nullptr;
+}
+
+UE::Anim::Private::FNativeFP32Pose* FAnimationPoseData::TryGetNativeBlendScratch()
+{
+	return NativeBlendScratch;
 }
 #endif
 

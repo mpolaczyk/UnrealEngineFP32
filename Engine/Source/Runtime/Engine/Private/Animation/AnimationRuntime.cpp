@@ -362,17 +362,15 @@ void FAnimationRuntime::BlendPosesTogether(TConstArrayView<FCompactPose> SourceP
 #if UE_FP32_ANIMATION
 	if (UE::Anim::Private::FNativeFP32Pose* OutNativePose = OutAnimationPoseData.TryGetNativePose())
 	{
-		TArray<UE::Anim::Private::FNativeFP32Pose> NativeSources;
-		NativeSources.SetNum(SourcePoses.Num());
-		for (int32 PoseIndex = 0; PoseIndex < SourcePoses.Num(); ++PoseIndex)
-		{
-			NativeSources[PoseIndex].CopyFromCompactPose(SourcePoses[PoseIndex]);
-		}
+		UE::Anim::Private::FNativeFP32Pose* NativeScratch = OutAnimationPoseData.TryGetNativeBlendScratch();
+		check(NativeScratch);
 
-		UE::Anim::Private::BlendOverwrite(NativeSources[0], *OutNativePose, SourceWeights[0]);
+		NativeScratch->CopyFromCompactPose(SourcePoses[0]);
+		UE::Anim::Private::BlendOverwrite(*NativeScratch, *OutNativePose, SourceWeights[0]);
 		for (int32 PoseIndex = 1; PoseIndex < SourcePoses.Num(); ++PoseIndex)
 		{
-			UE::Anim::Private::BlendAccumulate(NativeSources[PoseIndex], *OutNativePose, SourceWeights[PoseIndex]);
+			NativeScratch->CopyFromCompactPose(SourcePoses[PoseIndex]);
+			UE::Anim::Private::BlendAccumulate(*NativeScratch, *OutNativePose, SourceWeights[PoseIndex]);
 		}
 		if (SourcePoses.Num() > 1)
 		{
@@ -420,17 +418,15 @@ void FAnimationRuntime::BlendPosesTogether(TConstArrayView<FCompactPose> SourceP
 #if UE_FP32_ANIMATION
 	if (UE::Anim::Private::FNativeFP32Pose* OutNativePose = OutAnimationPoseData.TryGetNativePose())
 	{
-		TArray<UE::Anim::Private::FNativeFP32Pose> NativeSources;
-		NativeSources.SetNum(SourcePoses.Num());
-		for (int32 PoseIndex = 0; PoseIndex < SourcePoses.Num(); ++PoseIndex)
-		{
-			NativeSources[PoseIndex].CopyFromCompactPose(SourcePoses[PoseIndex]);
-		}
+		UE::Anim::Private::FNativeFP32Pose* NativeScratch = OutAnimationPoseData.TryGetNativeBlendScratch();
+		check(NativeScratch);
 
-		UE::Anim::Private::BlendOverwrite(NativeSources[0], *OutNativePose, SourceWeights[SourceWeightsIndices[0]]);
+		NativeScratch->CopyFromCompactPose(SourcePoses[0]);
+		UE::Anim::Private::BlendOverwrite(*NativeScratch, *OutNativePose, SourceWeights[SourceWeightsIndices[0]]);
 		for (int32 PoseIndex = 1; PoseIndex < SourcePoses.Num(); ++PoseIndex)
 		{
-			UE::Anim::Private::BlendAccumulate(NativeSources[PoseIndex], *OutNativePose, SourceWeights[SourceWeightsIndices[PoseIndex]]);
+			NativeScratch->CopyFromCompactPose(SourcePoses[PoseIndex]);
+			UE::Anim::Private::BlendAccumulate(*NativeScratch, *OutNativePose, SourceWeights[SourceWeightsIndices[PoseIndex]]);
 		}
 		if (SourcePoses.Num() > 1)
 		{
@@ -533,11 +529,21 @@ void FAnimationRuntime::BlendTwoPosesTogether(const FAnimationPoseData& SourcePo
 
 	const float WeightOfPoseTwo = 1.f - WeightOfPoseOne;
 
+#if UE_FP32_ANIMATION
+	UE::Anim::Private::FNativeFP32Pose* OutNativePose = OutAnimationPoseData.TryGetNativePose();
+#endif
 	BlendPose<ETransformBlendMode::Overwrite>(SourcePoseOneData.GetPose(), OutPose, WeightOfPoseOne);
 	BlendPose<ETransformBlendMode::Accumulate>(SourcePoseTwoData.GetPose(), OutPose, WeightOfPoseTwo);
 
 	// Ensure that all of the resulting rotations are normalized
 	OutPose.NormalizeRotations();
+
+#if UE_FP32_ANIMATION
+	if (OutNativePose)
+	{
+		OutNativePose->CopyFromCompactPose(OutPose);
+	}
+#endif
 
 	OutCurve.Lerp(SourcePoseOneData.GetCurve(), SourcePoseTwoData.GetCurve(), WeightOfPoseTwo);
 	const UE::Anim::FStackAttributeContainer* AttributePtrs[] = { &SourcePoseOneData.GetAttributes(), &SourcePoseTwoData.GetAttributes() };
@@ -556,10 +562,11 @@ void FAnimationRuntime::BlendTwoPosesTogetherInPlace(FAnimationPoseData& InOutPo
 	UE::Anim::Private::FNativeFP32Pose* InOutNativePose = InOutPoseOneData.TryGetValidNativePose();
 	if (InOutNativePose)
 	{
-		UE::Anim::Private::FNativeFP32Pose SourceNativeCopy;
-		SourceNativeCopy.CopyFromCompactPose(SourcePoseTwoData.GetPose());
+		UE::Anim::Private::FNativeFP32Pose* NativeScratch = InOutPoseOneData.TryGetNativeBlendScratch();
+		check(NativeScratch);
+		NativeScratch->CopyFromCompactPose(SourcePoseTwoData.GetPose());
 		UE::Anim::Private::BlendOverwrite(*InOutNativePose, *InOutNativePose, WeightOfPoseOne);
-		UE::Anim::Private::BlendAccumulate(SourceNativeCopy, *InOutNativePose, WeightOfPoseTwo);
+		UE::Anim::Private::BlendAccumulate(*NativeScratch, *InOutNativePose, WeightOfPoseTwo);
 		UE::Anim::Private::NormalizeRotations(*InOutNativePose);
 		InOutNativePose->CopyToCompactPose(InOutPose);
 	}

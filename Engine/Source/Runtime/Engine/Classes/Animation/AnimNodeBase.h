@@ -354,6 +354,7 @@ public:
 	UE::Anim::FStackAttributeContainer CustomAttributes;
 #if UE_FP32_ANIMATION
 	UE::Anim::Private::FNativeFP32Pose NativePose;
+	UE::Anim::Private::FNativeFP32Pose NativeBlendScratch;
 #endif
 
 public:

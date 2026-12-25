@@ -44,6 +44,7 @@ struct FAnimationPoseData
 	ENGINE_API const UE::Anim::Private::FNativeFP32Pose* TryGetNativePose() const;
 	ENGINE_API UE::Anim::Private::FNativeFP32Pose* TryGetValidNativePose();
 	ENGINE_API const UE::Anim::Private::FNativeFP32Pose* TryGetValidNativePose() const;
+	ENGINE_API UE::Anim::Private::FNativeFP32Pose* TryGetNativeBlendScratch();
 #endif
 	ENGINE_API const FBlendedCurve& GetCurve() const;
 	ENGINE_API FBlendedCurve& GetCurve();
@@ -56,5 +57,6 @@ protected:
 	UE::Anim::FStackAttributeContainer& Attributes;
 #if UE_FP32_ANIMATION
 	UE::Anim::Private::FNativeFP32Pose* NativePose;
+	UE::Anim::Private::FNativeFP32Pose* NativeBlendScratch;
 #endif
 };

@@ -14,6 +14,14 @@ static_assert(alignof(FTransform3f) >= 16, "Native FP32 pose atom alignment must
 
 #if WITH_DEV_AUTOMATION_TESTS && UE_FP32_ANIMATION
 
+#if WITH_EDITOR
+#include "Animation/AnimNodeBase.h"
+#include "Animation/AnimationPoseData.h"
+#include "Animation/Skeleton.h"
+#include "AnimationRuntime.h"
+#include "ReferenceSkeleton.h"
+#endif
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FNativeFP32PoseLifetimeTest,
 	"System.Animation.NativeFP32PoseLifetime",
@@ -56,6 +64,53 @@ bool FNativeFP32PoseLifetimeTest::RunTest(const FString& Parameters)
 	ResizedDestination = CopiedPose;
 	ResizedDestination.SetNumUninitialized(5);
 	TestFalse(TEXT("A bone-count change invalidates copied native state"), ResizedDestination.IsValid());
+
+#if WITH_EDITOR
+	FMemMark Mark(FMemStack::Get());
+	USkeleton* Skeleton = NewObject<USkeleton>();
+	{
+		FReferenceSkeletonModifier Modifier(Skeleton);
+		Modifier.Add(FMeshBoneInfo(TEXT("root"), TEXT("root"), INDEX_NONE), FTransform::Identity);
+	}
+	const FBoneIndexType Bones[] = { 0 };
+	FBoneContainer RequiredBones(Bones, UE::Anim::FCurveFilterSettings(), *Skeleton);
+	FPoseContext Output(RequiredBones), Other(RequiredBones);
+	FAnimationPoseData OutputData(Output), OtherData(Other);
+	const FCompactPoseBoneIndex Root(0);
+	FCompactPose Sources[3];
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		Sources[Index].SetBoneContainer(&RequiredBones);
+		Sources[Index][Root] = FTransform(FQuat(FVector::UpVector, Index * 0.4), FVector(Index * 4.0, 0, 0));
+	}
+	const float Weights[] = { 0.25f, 0.25f, 0.5f };
+	const int32 Indices[] = { 2, 1, 0 };
+	auto CheckOutput = [&](double ExpectedX)
+	{
+		TestTrue(TEXT("Normalized compact output"), Output.Pose[Root].GetRotation().IsNormalized());
+		TestEqual(TEXT("Weighted translation"), Output.Pose[Root].GetTranslation().X, ExpectedX);
+		TestTrue(TEXT("Legacy and native outputs agree"), Output.NativePose.IsValid() &&
+			FTransform3f(Output.Pose[Root]).Equals(Output.NativePose.GetTransforms()[0]));
+	};
+	const TConstArrayView<const UE::Anim::FStackAttributeContainer*> NoAttributes;
+	FAnimationRuntime::BlendPosesTogether(Sources, {}, NoAttributes, Weights, OutputData);
+	CheckOutput(5.0);
+	const auto* Scratch = Output.NativeBlendScratch.GetTransforms().GetData();
+	TestNotNull(TEXT("Blend uses context scratch"), Scratch);
+	FAnimationRuntime::BlendPosesTogether(Sources, {}, NoAttributes, Weights, Indices, OutputData);
+	CheckOutput(3.0);
+	TestTrue(TEXT("Indexed blend reuses scratch"), Scratch == Output.NativeBlendScratch.GetTransforms().GetData());
+	FAnimationRuntime::BlendPosesTogether(Sources, {}, NoAttributes, Weights, OtherData);
+	TestTrue(TEXT("Independent context storage"), Scratch != Other.NativeBlendScratch.GetTransforms().GetData());
+	FAnimationRuntime::BlendTwoPosesTogetherInPlace(OutputData, OtherData, 0.5f);
+	CheckOutput(4.0);
+	TestTrue(TEXT("Two-way blend reuses scratch"), Scratch == Output.NativeBlendScratch.GetTransforms().GetData());
+	FPoseContext Third(RequiredBones);
+	Third.ResetToRefPose();
+	FAnimationPoseData ThirdData(Third);
+	FAnimationRuntime::BlendTwoPosesTogether(OtherData, ThirdData, 0.5f, OutputData);
+	CheckOutput(2.5);
+#endif
 
 	TArray<FTransform3f> LayoutPose;
 	LayoutPose.SetNum(2);
