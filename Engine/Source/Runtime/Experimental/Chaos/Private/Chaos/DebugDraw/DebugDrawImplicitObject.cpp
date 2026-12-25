@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 // Use of this file is governed by the Unreal Engine End User License Agreement in LICENSE.txt (https://www.unrealengine.com/eula), unless a custom license from Epic governs your use.
 #include "Chaos/DebugDraw/DebugDrawImplicitObject.h"
+#include "Chaos/EngineConversions.h"
 #include "Chaos/Box.h"
 #include "Chaos/Collision/ContactTriangles.h"
 #include "Chaos/Capsule.h"
@@ -37,6 +38,11 @@ namespace Chaos
 
 namespace Chaos::Private
 {
+	namespace
+	{
+		using namespace EngineConversions;
+	}
+
 	void ChaosDDRenderSphere(
 		ChaosDD::Private::IChaosDDRenderer& Renderer,
 		const FImplicitSphere3& Sphere,
@@ -46,7 +52,7 @@ namespace Chaos::Private
 		float Duration)
 	{
 		const FVec3 Scale = Transform.GetScale3D();
-		Renderer.RenderSphere(Transform.TransformPosition(FVec3(Sphere.GetCenterf())), float(Scale.Z) * Sphere.GetRadiusf(), Color, LineThickness, Duration);
+		Renderer.RenderSphere(ToEngineVector(Transform.TransformPosition(FVec3(Sphere.GetCenterf()))), float(Scale.Z) * Sphere.GetRadiusf(), Color, LineThickness, Duration);
 	}
 
 	void ChaosDDRenderCapsule(
@@ -59,8 +65,8 @@ namespace Chaos::Private
 	{
 		const FVec3 Scale = Transform.GetScale3D();
 		const FVec3 P = Transform.TransformPosition(FVec3(Capsule.GetCenterf()));
-		const FRotation3 Q = Transform.GetRotation() * FRotationMatrix::MakeFromZ(Capsule.GetAxis());
-		Renderer.RenderCapsule(P, Q, float(Scale.Z * (0.5 * Capsule.GetHeightf() + Capsule.GetRadiusf())), float(Scale.X * Capsule.GetRadiusf()), Color, LineThickness, Duration);
+		const FRotation3 Q = Transform.GetRotation() * ToChaosRotation(FRotationMatrix::MakeFromZ(ToEngineVector(Capsule.GetAxis())).ToQuat());
+		Renderer.RenderCapsule(ToEngineVector(P), ToEngineRotation(Q), float(Scale.Z * (0.5 * Capsule.GetHeightf() + Capsule.GetRadiusf())), float(Scale.X * Capsule.GetRadiusf()), Color, LineThickness, Duration);
 	}
 
 	void ChaosDDRenderBox(
@@ -71,10 +77,10 @@ namespace Chaos::Private
 		float LineThickness,
 		float Duration)
 	{
-		const FVector3d Size = 0.5 * Transform.GetScale3D() * Box.Extents();
-		const FVector3d Center = Transform.TransformPosition(Box.Center());
+		const FVector3d Size = 0.5 * ToEngineVector(Transform.GetScale3D()) * ToEngineVector(Box.Extents());
+		const FVector3d Center = ToEngineVector(Transform.TransformPosition(Box.Center()));
 
-		Renderer.RenderBox(Center, Transform.GetRotation(), Size, Color, LineThickness, Duration);
+		Renderer.RenderBox(Center, ToEngineRotation(Transform.GetRotation()), Size, Color, LineThickness, Duration);
 	}
 
 	void ChaosDDRenderConvex(
@@ -92,7 +98,7 @@ namespace Chaos::Private
 			const FVec3 EdgeVertex0 = Transform.TransformPosition(FVec3(Convex.GetVertex(EdgeVertexIndex0)));
 			const FVec3 EdgeVertex1 = Transform.TransformPosition(FVec3(Convex.GetVertex(EdgeVertexIndex1)));
 
-			Renderer.RenderLine(EdgeVertex0, EdgeVertex1, Color, LineThickness, Duration);
+			Renderer.RenderLine(ToEngineVector(EdgeVertex0), ToEngineVector(EdgeVertex1), Color, LineThickness, Duration);
 		}
 	}
 
@@ -106,17 +112,23 @@ namespace Chaos::Private
 		float Duration)
 	{
 		const FSphere3d RegionOfInterest = Renderer.GetDrawRegion();
-		const FAABB3 WorldQueryBounds = FAABB3(RegionOfInterest.Center - FVec3(RegionOfInterest.W), RegionOfInterest.Center + FVec3(RegionOfInterest.W));
+		const FVec3 RegionCenter(
+			static_cast<FReal>(RegionOfInterest.Center.X),
+			static_cast<FReal>(RegionOfInterest.Center.Y),
+			static_cast<FReal>(RegionOfInterest.Center.Z));
+		const FVec3 RegionExtents(static_cast<FReal>(RegionOfInterest.W));
+		const FAABB3 WorldQueryBounds(RegionCenter - RegionExtents, RegionCenter + RegionExtents);
 		const FAABB3 LocalQueryBounds = WorldQueryBounds.InverseTransformedAABB(Transform);
 
 		Mesh.VisitTriangles(LocalQueryBounds, Transform, 
 			[&Renderer, &Color, LineThickness, Duration, &RegionOfInterest](const FTriangle& Tri, const int32 TriangleIndex, const int32 VertexIndex0, const int32 VertexIndex1, const int32 VertexIndex2)
 			{
-				const FReal RegionDistanceSq = (Tri.GetCentroid() - FVec3(RegionOfInterest.Center)).SizeSquared();
+				const FVector3d Centroid(Tri.GetCentroid().X, Tri.GetCentroid().Y, Tri.GetCentroid().Z);
+				const double RegionDistanceSq = (Centroid - FVector3d(RegionOfInterest.Center)).SizeSquared();
 				if (RegionDistanceSq < FMath::Square(RegionOfInterest.W))
 				{
 					// @todo(chaos): could keep track of edges drawn so we don't add every shared edge twice...
-					Renderer.RenderTriangle(Tri[0], Tri[1], Tri[2], Color, LineThickness, Duration);
+					Renderer.RenderTriangle(ToEngineVector(Tri[0]), ToEngineVector(Tri[1]), ToEngineVector(Tri[2]), Color, LineThickness, Duration);
 				}
 			});
 	}

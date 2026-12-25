@@ -196,7 +196,7 @@ void FGeometryCollectionConnectionGraphGenerator::FixConnectivityGraphUsingDelau
 	{
 		int32 A; // index in the Children array
 		int32 B; // index in the Children array
-		Chaos::FReal DistSq;
+		double DistSq;
 	};
 	TArray<LinkCandidate> Candidates;
 	Candidates.Reserve(VoronoiNeighbors.Neighbors.Num());
@@ -217,7 +217,7 @@ void FGeometryCollectionConnectionGraphGenerator::FixConnectivityGraphUsingDelau
 			}
 			const int32 ChildTransformIndex2 = Children[ChildIndex2];
 
-			const Chaos::FReal DistSq = FVector::DistSquared(VoronoiNeighbors.Points[ChildIndex1], VoronoiNeighbors.Points[ChildIndex2]);
+			const double DistSq = FVector::DistSquared(VoronoiNeighbors.Points[ChildIndex1], VoronoiNeighbors.Points[ChildIndex2]);
 			if (DistSq < AlwaysAcceptBelowDistSqThreshold)
 			{
 				// below always-accept threshold: don't bother adding to candidates array, just merge now

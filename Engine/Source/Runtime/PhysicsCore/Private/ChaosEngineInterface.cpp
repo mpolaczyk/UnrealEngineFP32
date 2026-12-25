@@ -2,6 +2,7 @@
 // Use of this file is governed by the Unreal Engine End User License Agreement in LICENSE.txt (https://www.unrealengine.com/eula), unless a custom license from Epic governs your use.
 
 #include "Chaos/ChaosEngineInterface.h"
+#include "Chaos/EngineConversions.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
 #include "PhysicsSettingsCore.h"
 #include "PhysicsPublicCore.h"
@@ -45,6 +46,11 @@ namespace Chaos
 	extern CHAOS_API int32 AccelerationStructureSplitStaticAndDynamic;
 	extern CHAOS_API int32 AccelerationStructureIsolateQueryOnlyObjects;
 	extern CHAOS_API int32 SyncKinematicOnGameThread;
+}
+
+namespace
+{
+	using namespace Chaos::EngineConversions;
 }
 
 bool bEnableChaosJointConstraints = true;
@@ -585,7 +591,7 @@ void FChaosEngineInterface::SetIgnoreAnalyticCollisions_AssumesLocked(const FPhy
 FTransform FChaosEngineInterface::GetGlobalPose_AssumesLocked(const FPhysicsActorHandle& InActorReference)
 {
 	const Chaos::FRigidTransform3 ChaosTransform(InActorReference->GetGameThreadAPI().X(), InActorReference->GetGameThreadAPI().R());
-	return FTransform(ChaosTransform);
+	return ToEngineTransform(ChaosTransform);
 }
 
 FTransform FChaosEngineInterface::GetTransform_AssumesLocked(const FPhysicsActorHandle& InRef,bool bForceGlobalPose /*= false*/)
@@ -620,7 +626,7 @@ FVector FChaosEngineInterface::GetLinearVelocity_AssumesLocked(const FPhysicsAct
 {
 	if(ensure(FChaosEngineInterface::IsValid(InActorReference)))
 	{
-		return InActorReference->GetGameThreadAPI().V();
+		return ToEngineVector(InActorReference->GetGameThreadAPI().V());
 	}
 
 	return FVector(0);
@@ -637,7 +643,7 @@ void FChaosEngineInterface::SetLinearVelocity_AssumesLocked(const FPhysicsActorH
 
 	if(ensure(FChaosEngineInterface::IsValid(InActorReference)))
 	{
-		InActorReference->GetGameThreadAPI().SetV(InNewVelocity);
+		InActorReference->GetGameThreadAPI().SetV(ToChaosVector(InNewVelocity));
 	}
 }
 
@@ -645,7 +651,7 @@ FVector FChaosEngineInterface::GetAngularVelocity_AssumesLocked(const FPhysicsAc
 {
 	if(ensure(FChaosEngineInterface::IsValid(InActorReference)))
 	{
-		return InActorReference->GetGameThreadAPI().W();
+		return ToEngineVector(InActorReference->GetGameThreadAPI().W());
 	}
 
 	return FVector(0);
@@ -658,7 +664,7 @@ void FChaosEngineInterface::SetAngularVelocity_AssumesLocked(const FPhysicsActor
 
 	if(ensure(FChaosEngineInterface::IsValid(InActorReference)))
 	{
-		InActorReference->GetGameThreadAPI().SetW(InNewAngularVelocity);
+		InActorReference->GetGameThreadAPI().SetW(ToChaosVector(InNewAngularVelocity));
 	}
 }
 
@@ -731,8 +737,8 @@ FVector FChaosEngineInterface::GetWorldVelocityAtPoint_AssumesLocked(const FPhys
 		{
 			const bool bIsRigid = Body_External.CanTreatAsRigid();
 			const Chaos::FVec3 COM = bIsRigid ? Chaos::FParticleUtilitiesGT::GetCoMWorldPosition(&Body_External) : (Chaos::FVec3)Chaos::FParticleUtilitiesGT::GetActorWorldTransform(&Body_External).GetTranslation();
-			const Chaos::FVec3 Diff = InPoint - COM;
-			return Body_External.V() - Chaos::FVec3::CrossProduct(Diff, Body_External.W());
+			const Chaos::FVec3 Diff = ToChaosVector(InPoint) - COM;
+			return ToEngineVector(Body_External.V() - Chaos::FVec3::CrossProduct(Diff, Body_External.W()));
 		}
 	}
 	return FVector(0);
@@ -741,15 +747,15 @@ FVector FChaosEngineInterface::GetWorldVelocityAtPoint_AssumesLocked(const FPhys
 FVector FChaosEngineInterface::GetWorldVelocityAtPoint_AssumesLocked(const Chaos::FRigidBodyHandle_Internal* Body_Internal, const FVector& InPoint)
 {
 	const Chaos::FVec3 COM = Body_Internal->CanTreatAsRigid() ? Chaos::FParticleUtilitiesGT::GetCoMWorldPosition(Body_Internal) : (Chaos::FVec3)Chaos::FParticleUtilitiesGT::GetActorWorldTransform(Body_Internal).GetTranslation();
-	const Chaos::FVec3 Diff = InPoint - COM;
-	return Body_Internal->V() - Chaos::FVec3::CrossProduct(Diff, Body_Internal->W());
+	const Chaos::FVec3 Diff = ToChaosVector(InPoint) - COM;
+	return ToEngineVector(Body_Internal->V() - Chaos::FVec3::CrossProduct(Diff, Body_Internal->W()));
 }
 
 FTransform FChaosEngineInterface::GetComTransform_AssumesLocked(const FPhysicsActorHandle& InActorReference)
 {
 	if(ensure(FChaosEngineInterface::IsValid(InActorReference)))
 	{
-		return Chaos::FParticleUtilitiesGT::GetCoMWorldTransform(&InActorReference->GetGameThreadAPI());
+		return ToEngineTransform(Chaos::FParticleUtilitiesGT::GetCoMWorldTransform(&InActorReference->GetGameThreadAPI()));
 	}
 	return FTransform();
 }
@@ -758,7 +764,7 @@ FTransform FChaosEngineInterface::GetComTransformLocal_AssumesLocked(const FPhys
 {
 	if(ensure(FChaosEngineInterface::IsValid(InActorReference)))
 	{
-		return FTransform(InActorReference->GetGameThreadAPI().RotationOfMass(),InActorReference->GetGameThreadAPI().CenterOfMass());
+		return FTransform(ToEngineRotation(InActorReference->GetGameThreadAPI().RotationOfMass()), ToEngineVector(InActorReference->GetGameThreadAPI().CenterOfMass()));
 	}
 	return FTransform();
 }
@@ -767,8 +773,8 @@ void FChaosEngineInterface::SetComTransformLocal_AssumesLocked(const FPhysicsAct
 {
 	if(ensure(FChaosEngineInterface::IsValid(InActorReference)))
 	{
-		InActorReference->GetGameThreadAPI().SetRotationOfMass(InTransform.GetRotation());
-		InActorReference->GetGameThreadAPI().SetCenterOfMass(InTransform.GetTranslation());
+		InActorReference->GetGameThreadAPI().SetRotationOfMass(ToChaosRotation(InTransform.GetRotation()));
+		InActorReference->GetGameThreadAPI().SetCenterOfMass(ToChaosVector(InTransform.GetTranslation()));
 	}
 }
 
@@ -794,7 +800,7 @@ FBox FChaosEngineInterface::GetBounds_AssumesLocked(const FPhysicsActorHandle& I
 	using namespace Chaos;
 	const Chaos::FRigidBodyHandle_External& Body_External = InActorReference->GetGameThreadAPI();
 
-	const FTransform WorldTM(Body_External.R(), Body_External.X());
+	const FTransform WorldTM = ToEngineTransform(Chaos::FRigidTransform3(Body_External.X(), Body_External.R()));
 	return GetBounds_AssumesLocked(InActorReference, WorldTM);
 }
 
@@ -864,12 +870,27 @@ struct FChaosStateOps
 		BodyHandle.SetLinearImpulse(BodyHandle.LinearImpulse() + ConvertEngineVectorToChaos(InForce), /*bIsVelocity=*/false);
 	}
 
+	static void AddImpulse(BodyHandleType& BodyHandle, const Chaos::FVec3& InForce)
+	{
+		BodyHandle.SetLinearImpulse(BodyHandle.LinearImpulse() + InForce, /*bIsVelocity=*/false);
+	}
+
 	static void AddAngularImpulseInRadians(BodyHandleType& BodyHandle, const FVector& InTorque)
 	{
 		BodyHandle.SetAngularImpulse(BodyHandle.AngularImpulse() + ConvertEngineVectorToChaos(InTorque), /*bIsVelocity=*/false);
 	}
 
+	static void AddAngularImpulseInRadians(BodyHandleType& BodyHandle, const Chaos::FVec3& InTorque)
+	{
+		BodyHandle.SetAngularImpulse(BodyHandle.AngularImpulse() + InTorque, /*bIsVelocity=*/false);
+	}
+
 	static void AddVelocity(BodyHandleType& BodyHandle, const FVector& InVelocityDelta)
+	{
+		AddImpulse(BodyHandle, BodyHandle.M() * InVelocityDelta);
+	}
+
+	static void AddVelocity(BodyHandleType& BodyHandle, const Chaos::FVec3& InVelocityDelta)
 	{
 		AddImpulse(BodyHandle, BodyHandle.M() * InVelocityDelta);
 	}
@@ -886,7 +907,7 @@ struct FChaosStateOps
 		const Chaos::FVec3 ChaosLocation = ConvertEngineVectorToChaos(InLocation);
 		const Chaos::FVec3 ChaosImpulse = ConvertEngineVectorToChaos(InImpulse);
 		const Chaos::FVec3 AngularImpulse = Chaos::FVec3::CrossProduct(ChaosLocation - WorldCOM, ChaosImpulse);
-		AddImpulse(BodyHandle, InImpulse);
+		AddImpulse(BodyHandle, ChaosImpulse);
 		AddAngularImpulseInRadians(BodyHandle, AngularImpulse);
 	}
 
@@ -1422,7 +1443,7 @@ FPhysicsConstraintHandle FChaosEngineInterface::CreateConstraint(Chaos::FPhysics
 			ConstraintRef.Constraint = JointConstraint;
 
 			JointConstraint->SetPhysicsBodies({ Body1, Body2 });
-			JointConstraint->SetJointTransforms({ InLocalFrame1,InLocalFrame2 });
+			JointConstraint->SetJointTransforms({ ToChaosRigidTransform(InLocalFrame1), ToChaosRigidTransform(InLocalFrame2) });
 
 			checkSlow(Solver1 == Solver2);
 			Solver1->RegisterObject(JointConstraint);
@@ -1483,7 +1504,7 @@ FPhysicsConstraintHandle FChaosEngineInterface::CreateConstraint(Chaos::FPhysics
 
 				JointConstraint->SetPhysicsBodies({ ValidObject, KinematicEndPoint->GetPhysicsObject() });
 
-				Chaos::FTransformPair TransformPair = { InLocalFrame1, InLocalFrame2 };
+				Chaos::FTransformPair TransformPair = { ToChaosRigidTransform(InLocalFrame1), ToChaosRigidTransform(InLocalFrame2) };
 				if (bSwapped)
 				{
 					Swap(TransformPair[0], TransformPair[1]);
@@ -1604,11 +1625,11 @@ FTransform FChaosEngineInterface::GetLocalPose(const FPhysicsConstraintHandle& I
 			const Chaos::FTransformPair& M = Constraint->GetJointTransforms();
 			if (InFrame == EConstraintFrame::Frame1)
 			{
-				return M[0];
+				return ToEngineTransform(M[0]);
 			}
 			else if (InFrame == EConstraintFrame::Frame2)
 			{
-				return M[1];
+				return ToEngineTransform(M[1]);
 			}
 		}
 	}
@@ -1642,14 +1663,14 @@ FTransform FChaosEngineInterface::GetGlobalPose(const FPhysicsConstraintHandle& 
 			{
 				if (Chaos::FGeometryParticle* Particle = GetParticleFromProxy(BasePairs[0]))
 				{
-					return M[0] * FTransform(Particle->R(), Particle->X());
+					return ToEngineTransform(M[0] * Chaos::FRigidTransform3(Particle->X(), Particle->R()));
 				}
 			}
 			else if (InFrame == EConstraintFrame::Frame2)
 			{
 				if (Chaos::FGeometryParticle* Particle = GetParticleFromProxy(BasePairs[1]))
 				{
-					return M[1] * FTransform(Particle->R(), Particle->X());
+					return ToEngineTransform(M[1] * Chaos::FRigidTransform3(Particle->X(), Particle->R()));
 				}
 			}
 		}
@@ -1679,8 +1700,8 @@ void FChaosEngineInterface::GetForce(const FPhysicsConstraintHandle& InConstrain
 	{
 		if (Chaos::FJointConstraint* Constraint = static_cast<Chaos::FJointConstraint*>(InConstraintRef.Constraint))
 		{
-			OutLinForce = Constraint->GetOutputData().Force;
-			OutAngForce = Constraint->GetOutputData().Torque;
+			OutLinForce = ToEngineVector(Constraint->GetOutputData().Force);
+			OutAngForce = ToEngineVector(Constraint->GetOutputData().Torque);
 		}
 	}
 }
@@ -1693,7 +1714,7 @@ void FChaosEngineInterface::GetDriveLinearVelocity(const FPhysicsConstraintHandl
 	{
 		if (Chaos::FJointConstraint* Constraint = static_cast<Chaos::FJointConstraint*>(InConstraintRef.Constraint))
 		{
-			OutLinVelocity = Constraint->GetLinearDriveVelocityTarget();
+			OutLinVelocity = ToEngineVector(Constraint->GetLinearDriveVelocityTarget());
 		}
 	}
 }
@@ -1706,7 +1727,7 @@ void FChaosEngineInterface::GetDriveAngularVelocity(const FPhysicsConstraintHand
 	{
 		if (Chaos::FJointConstraint* Constraint = static_cast<Chaos::FJointConstraint*>(InConstraintRef.Constraint))
 		{
-			OutAngVelocity = Constraint->GetAngularDriveVelocityTarget();
+			OutAngVelocity = ToEngineVector(Constraint->GetAngularDriveVelocityTarget());
 		}
 	}
 }
@@ -1720,17 +1741,17 @@ FTransform GetConstraintBodiesRelativeTransform(const FPhysicsConstraintHandle& 
 
 float FChaosEngineInterface::GetCurrentSwing1(const FPhysicsConstraintHandle& InConstraintRef)
 {
-	return GetConstraintBodiesRelativeTransform(InConstraintRef).GetRotation().GetTwistAngle(Chaos::FJointConstants::Swing1Axis());
+	return GetConstraintBodiesRelativeTransform(InConstraintRef).GetRotation().GetTwistAngle(ToEngineVector(Chaos::FJointConstants::Swing1Axis()));
 }
 
 float FChaosEngineInterface::GetCurrentSwing2(const FPhysicsConstraintHandle& InConstraintRef)
 {
-	return GetConstraintBodiesRelativeTransform(InConstraintRef).GetRotation().GetTwistAngle(Chaos::FJointConstants::Swing2Axis());
+	return GetConstraintBodiesRelativeTransform(InConstraintRef).GetRotation().GetTwistAngle(ToEngineVector(Chaos::FJointConstants::Swing2Axis()));
 }
 
 float FChaosEngineInterface::GetCurrentTwist(const FPhysicsConstraintHandle& InConstraintRef)
 {
-	return GetConstraintBodiesRelativeTransform(InConstraintRef).GetRotation().GetTwistAngle(Chaos::FJointConstants::TwistAxis());
+	return GetConstraintBodiesRelativeTransform(InConstraintRef).GetRotation().GetTwistAngle(ToEngineVector(Chaos::FJointConstants::TwistAxis()));
 }
 
 void FChaosEngineInterface::SetCanVisualize(const FPhysicsConstraintHandle& InConstraintRef,bool bInCanVisualize)
@@ -1872,11 +1893,11 @@ void FChaosEngineInterface::SetLocalPose(const FPhysicsConstraintHandle& InConst
 			Chaos::FTransformPair JointTransforms = Constraint->GetJointTransforms();
 			if (InFrame == EConstraintFrame::Frame1)
 			{
-				JointTransforms[0] = InPose;
+				JointTransforms[0] = ToChaosRigidTransform(InPose);
 			}
 			else
 			{
-				JointTransforms[1] = InPose;
+				JointTransforms[1] = ToChaosRigidTransform(InPose);
 			}
 			Constraint->SetJointTransforms(JointTransforms);
 		}
@@ -1889,7 +1910,7 @@ void FChaosEngineInterface::SetDrivePosition(const FPhysicsConstraintHandle& InC
 	{
 		if (Chaos::FJointConstraint* Constraint = static_cast<Chaos::FJointConstraint*>(InConstraintRef.Constraint))
 		{
-			Constraint->SetLinearDrivePositionTarget(InPosition);
+			Constraint->SetLinearDrivePositionTarget(ToChaosVector(InPosition));
 		}
 	}
 }
@@ -1900,7 +1921,7 @@ void FChaosEngineInterface::SetDriveOrientation(const FPhysicsConstraintHandle& 
 	{
 		if (Chaos::FJointConstraint* Constraint = static_cast<Chaos::FJointConstraint*>(InConstraintRef.Constraint))
 		{
-			Constraint->SetAngularDrivePositionTarget(InOrientation);
+			Constraint->SetAngularDrivePositionTarget(ToChaosRotation(InOrientation));
 		}
 	}
 }
@@ -1911,7 +1932,7 @@ void FChaosEngineInterface::SetDriveLinearVelocity(const FPhysicsConstraintHandl
 	{
 		if (Chaos::FJointConstraint* Constraint = static_cast<Chaos::FJointConstraint*>(InConstraintRef.Constraint))
 		{
-			Constraint->SetLinearDriveVelocityTarget(InLinVelocity);
+			Constraint->SetLinearDriveVelocityTarget(ToChaosVector(InLinVelocity));
 		}
 	}
 }
@@ -1922,7 +1943,7 @@ void FChaosEngineInterface::SetDriveAngularVelocity(const FPhysicsConstraintHand
 	{
 		if (Chaos::FJointConstraint* Constraint = static_cast<Chaos::FJointConstraint*>(InConstraintRef.Constraint))
 		{
-			Constraint->SetAngularDriveVelocityTarget(InAngVelocity);
+			Constraint->SetAngularDriveVelocityTarget(ToChaosVector(InAngVelocity));
 		}
 	}
 }
@@ -2153,7 +2174,7 @@ FTransform FChaosEngineInterface::GetLocalTransform(const FPhysicsShapeReference
 	// Transforms are baked into the object so there is never a local transform
 	if(InShapeRef.Shape->GetGeometry()->GetType() == Chaos::ImplicitObjectType::Transformed && FChaosEngineInterface::IsValid(InShapeRef.ActorRef))
 	{
-		return InShapeRef.Shape->GetGeometry()->GetObject<Chaos::TImplicitObjectTransformed<Chaos::FReal,3>>()->GetTransform();
+		return ToEngineTransform(InShapeRef.Shape->GetGeometry()->GetObject<Chaos::TImplicitObjectTransformed<Chaos::FReal,3>>()->GetTransform());
 	} else
 	{
 		return FTransform();
@@ -2574,7 +2595,7 @@ FChaosScene* FChaosEngineInterface::GetCurrentScene(const FPhysicsActorHandle& I
 void FChaosEngineInterface::SetGlobalPose_AssumesLocked(const FPhysicsActorHandle& InActorReference,const FTransform& InNewPose,bool bAutoWake)
 {
 	Chaos::FRigidBodyHandle_External& Body_External = InActorReference->GetGameThreadAPI();
-	if (!IsKinematic(InActorReference) && !IsSleeping(InActorReference) && Chaos::FVec3::IsNearlyEqual(InNewPose.GetLocation(), Body_External.X(), SMALL_NUMBER) && Chaos::FRotation3::IsNearlyEqual(InNewPose.GetRotation(), Body_External.R(), SMALL_NUMBER))
+	if (!IsKinematic(InActorReference) && !IsSleeping(InActorReference) && Chaos::FVec3::IsNearlyEqual(ToChaosVector(InNewPose.GetLocation()), Body_External.X(), SMALL_NUMBER) && Chaos::FRotation3::IsNearlyEqual(ToChaosRotation(InNewPose.GetRotation()), Body_External.R(), SMALL_NUMBER))
 	{
 		// if simulating, don't update X/R if they haven't changed. this allows scale to be set on simulating body without overriding async position/rotation.
 		return;
@@ -2584,13 +2605,13 @@ void FChaosEngineInterface::SetGlobalPose_AssumesLocked(const FPhysicsActorHandl
 	{
 		// NOTE: SetGlobalPose is a teleport for kinematics. Use SetKinematicTarget_AssumesLocked
 		// if the kinematic should calculate its velocity from the transform delta.
-		Body_External.SetKinematicTarget(InNewPose);
-		Body_External.SetV(FVector::Zero());
-		Body_External.SetW(FVector::Zero());
+		Body_External.SetKinematicTarget(ToChaosRigidTransform(InNewPose));
+		Body_External.SetV(Chaos::FVec3::ZeroVector);
+		Body_External.SetW(Chaos::FVec3::ZeroVector);
 	}
 
-	Body_External.SetX(InNewPose.GetLocation());
-	Body_External.SetR(InNewPose.GetRotation());
+	Body_External.SetX(ToChaosVector(InNewPose.GetLocation()));
+	Body_External.SetR(ToChaosRotation(InNewPose.GetRotation()));
 
 	Body_External.UpdateShapeBounds();
 
@@ -2626,7 +2647,7 @@ bool ShouldSetKinematicTargetSetGameTransform(const FPhysicsActorHandle& InActor
 void FChaosEngineInterface::SetKinematicTarget_AssumesLocked(const FPhysicsActorHandle& InActorReference,const FTransform& InNewTarget)
 {
 	// SetKinematicTarget_AssumesLocked could be called multiple times in one time step
-	const Chaos::FKinematicTarget NewKinematicTarget = Chaos::FKinematicTarget::MakePositionTarget(InNewTarget);
+	const Chaos::FKinematicTarget NewKinematicTarget = Chaos::FKinematicTarget::MakePositionTarget(ToChaosRigidTransform(InNewTarget));
 	InActorReference->GetGameThreadAPI().SetKinematicTarget(NewKinematicTarget);
 
 	// If enabled for this body, immediately update the body transforms to match the kinematic target.
@@ -2636,8 +2657,8 @@ void FChaosEngineInterface::SetKinematicTarget_AssumesLocked(const FPhysicsActor
 	if (ShouldSetKinematicTargetSetGameTransform(InActorReference))
 	{
 		// IMPORTANT : we do not invalidate X and R as they will be properly computed using the kinematic target information 
-		InActorReference->GetGameThreadAPI().SetX(InNewTarget.GetLocation(), false);
-		InActorReference->GetGameThreadAPI().SetR(InNewTarget.GetRotation(), false);
+		InActorReference->GetGameThreadAPI().SetX(ToChaosVector(InNewTarget.GetLocation()), false);
+		InActorReference->GetGameThreadAPI().SetR(ToChaosRotation(InNewTarget.GetRotation()), false);
 		InActorReference->GetGameThreadAPI().UpdateShapeBounds();
 
 		FChaosScene* Scene = GetCurrentScene(InActorReference);

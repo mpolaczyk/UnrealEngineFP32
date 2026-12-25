@@ -94,7 +94,7 @@ namespace Chaos
 				FaceCount[ChildIndex] = InFaceCount;
 			}
 
-			FORCEINLINE void SetBounds(int ChildIndex, const FAABB3& AABB)
+			FORCEINLINE void SetBounds(int ChildIndex, const TAABB<FRealDouble, 3>& AABB)
 			{
 				Bounds[ChildIndex] = FAABBVectorized(AABB);
 			}
@@ -559,9 +559,12 @@ private:
 		const int32 VertexIndexB = Elements[TriIdx][1];
 		const int32 VertexIndexC = Elements[TriIdx][2];
 		// Note: deliberately using scaled transform here. See VisitTriangles
-		OutA = Transform.TransformPosition(FVector(Particles.GetX(VertexIndexA)));
-		OutB = Transform.TransformPosition(FVector(Particles.GetX(VertexIndexB)));
-		OutC = Transform.TransformPosition(FVector(Particles.GetX(VertexIndexC)));
+		const auto& PositionA = Particles.GetX(VertexIndexA);
+		const auto& PositionB = Particles.GetX(VertexIndexB);
+		const auto& PositionC = Particles.GetX(VertexIndexC);
+		OutA = Transform.TransformPosition(FVec3(PositionA.X, PositionA.Y, PositionA.Z));
+		OutB = Transform.TransformPosition(FVec3(PositionB.X, PositionB.Y, PositionB.Z));
+		OutC = Transform.TransformPosition(FVec3(PositionC.X, PositionC.Y, PositionC.Z));
 		OutVertexIndexA = VertexIndexA;
 		OutVertexIndexB = VertexIndexB;
 		OutVertexIndexC = VertexIndexC;

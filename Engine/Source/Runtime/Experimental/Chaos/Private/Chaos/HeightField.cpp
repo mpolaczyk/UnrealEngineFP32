@@ -50,8 +50,8 @@ namespace Chaos
 				InvDir[Axis] = bParallel[Axis] ? 0 : 1 / Dir[Axis];
 			}
 
-			StartPointSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(Start.X, Start.Y, Start.Z, 0.0));
-			VectorRegister4Float DirSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(Dir.X, Dir.Y, Dir.Z, 0.0));
+			StartPointSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegisterDouble(Start.X, Start.Y, Start.Z, 0.0));
+			VectorRegister4Float DirSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegisterDouble(Dir.X, Dir.Y, Dir.Z, 0.0));
 			Parallel = VectorCompareLT(VectorAbs(DirSimd), GlobalVectorConstants::SmallNumber);
 			InvDirSimd = VectorBitwiseNotAnd(Parallel, VectorDivide(VectorOne(), DirSimd));
 		}
@@ -299,7 +299,7 @@ namespace Chaos
 			const FAABB3 QueryBounds = InQueryGeom.BoundingBox();
 			StartPoint = StartTM.TransformPositionNoScale(QueryBounds.Center());
 			//Need inflation to consider rotation, there's probably a cheaper way to do this
-			FTransform RotationTM(StartTM.GetRotation(), FVector(0));
+			const FRigidTransform3 RotationTM(FVec3(0), StartTM.GetRotation());
 			const FAABB3 RotatedBounds = QueryBounds.TransformedAABB(RotationTM);
 			Inflation3D = RotatedBounds.Extents() * 0.5 + FVec3(Thickness);
 			for (int Axis = 0; Axis < 3; ++Axis)
@@ -308,11 +308,11 @@ namespace Chaos
 				InvDir[Axis] = bParallel[Axis] ? 0 : 1 / Dir[Axis];
 			}
 
-			StartPointSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(StartPoint.X, StartPoint.Y, StartPoint.Z, 0.0));
-			DirSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(Dir.X, Dir.Y, Dir.Z, 0.0));
+			StartPointSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegisterDouble(StartPoint.X, StartPoint.Y, StartPoint.Z, 0.0));
+			DirSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegisterDouble(Dir.X, Dir.Y, Dir.Z, 0.0));
 			Parallel = VectorCompareLT(VectorAbs(DirSimd), GlobalVectorConstants::SmallNumber);
 			InvDirSimd = VectorBitwiseNotAnd(Parallel, VectorDivide(VectorOne(), DirSimd));
-			Inflation3DSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(Inflation3D.X, Inflation3D.Y, Inflation3D.Z, 0.0));
+			Inflation3DSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegisterDouble(Inflation3D.X, Inflation3D.Y, Inflation3D.Z, 0.0));
 			Inflation3DSimd = VectorAbs(Inflation3DSimd);
 
 		}
@@ -330,12 +330,12 @@ namespace Chaos
 				FTriangleRegister Triangle(VectorZero(), VectorSubtract(B, A), VectorSubtract(C, A));
 
 				const UE::Math::TQuat<FReal>& RotationDouble = StartTM.GetRotation();
-				VectorRegister4Float Rotation = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(RotationDouble.X, RotationDouble.Y, RotationDouble.Z, RotationDouble.W));
+				VectorRegister4Float Rotation = MakeVectorRegisterFloatFromDouble(MakeVectorRegisterDouble(RotationDouble.X, RotationDouble.Y, RotationDouble.Z, RotationDouble.W));
 				// Normalize rotation
 				Rotation = VectorNormalizeSafe(Rotation, GlobalVectorConstants::Float0001);
 
 				const UE::Math::TVector<FReal>& TranslationDouble = StartTM.GetTranslation();
-				VectorRegister4Float Translation = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(TranslationDouble.X, TranslationDouble.Y, TranslationDouble.Z, 0.0));
+				VectorRegister4Float Translation = MakeVectorRegisterFloatFromDouble(MakeVectorRegisterDouble(TranslationDouble.X, TranslationDouble.Y, TranslationDouble.Z, 0.0));
 				Translation = VectorSubtract(Translation, A);
 
 				FRealSingle Time;
@@ -471,14 +471,14 @@ namespace Chaos
 			const FVec3 Inflation3D = RotatedQueryBounds.Extents() * FReal(0.5);
 
 			const VectorRegister4Float LengthSimd = MakeVectorRegisterFloatFromDouble(VectorSetFloat1(Length));
-			BoundsStartPointSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(BoundsStartPoint.X, BoundsStartPoint.Y, BoundsStartPoint.Z, 0.0));
-			StartPointSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(StartPoint.X, StartPoint.Y, StartPoint.Z, 0.0));
-			DirSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(InDir.X, InDir.Y, InDir.Z, 0.0));
+			BoundsStartPointSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegisterDouble(BoundsStartPoint.X, BoundsStartPoint.Y, BoundsStartPoint.Z, 0.0));
+			StartPointSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegisterDouble(StartPoint.X, StartPoint.Y, StartPoint.Z, 0.0));
+			DirSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegisterDouble(InDir.X, InDir.Y, InDir.Z, 0.0));
 			EndPointSimd = VectorAdd(StartPointSimd, VectorMultiply(DirSimd, LengthSimd));
 			RotationSimd = MakeVectorRegisterFloatFromDouble(StartTM.GetRotationRegister());
 			ParallelSimd = VectorCompareLT(VectorAbs(DirSimd), GlobalVectorConstants::SmallNumber);
 			InvDirSimd = VectorBitwiseNotAnd(ParallelSimd, VectorDivide(VectorOne(), DirSimd));
-			Inflation3DSimd = MakeVectorRegisterFloatFromDouble(VectorAbs(MakeVectorRegister(Inflation3D.X, Inflation3D.Y, Inflation3D.Z, 0.0)));
+			Inflation3DSimd = MakeVectorRegisterFloatFromDouble(VectorAbs(MakeVectorRegisterDouble(Inflation3D.X, Inflation3D.Y, Inflation3D.Z, 0.0)));
 
 			// @todo(chaos): do we really need this?
 			RotationSimd = VectorNormalizeSafe(RotationSimd, GlobalVectorConstants::Float0001);
@@ -942,7 +942,7 @@ namespace Chaos
 				const static FVector Tri[3] = {FVector(0.0f, 0.0f, 0.0f), FVector(1.0f, 1.0f, 0.0f), FVector(0.0f, 1.0f, 0.0f)};
 				FVector Bary = FMath::GetBaryCentric2D ({ FractionX, FractionY, 0.0f }, Tri[0], Tri[1], Tri[2]);
 
-				Result.Height = Pts[0].Z * Bary[0] + Pts[3].Z * Bary[1] + Pts[2].Z * Bary[2];
+				Result.Height = static_cast<FReal>(Pts[0].Z * Bary[0] + Pts[3].Z * Bary[1] + Pts[2].Z * Bary[2]);
 			}
 
 			if(bFillNormal)
@@ -959,7 +959,7 @@ namespace Chaos
 				const static FVector Tri[3] = {FVector(0.0f, 0.0f, 0.0f), FVector(1.0f, 0.0f, 0.0f), FVector(1.0f, 1.0f, 0.0f)};
 				FVector Bary = FMath::GetBaryCentric2D({ FractionX, FractionY, 0.0f }, Tri[0], Tri[1], Tri[2]);
 
-				Result.Height = Pts[0].Z * Bary[0] + Pts[1].Z * Bary[1] + Pts[3].Z * Bary[2];
+				Result.Height = static_cast<FReal>(Pts[0].Z * Bary[0] + Pts[1].Z * Bary[1] + Pts[3].Z * Bary[2]);
 			}
 
 			if(bFillNormal)
@@ -1323,7 +1323,7 @@ namespace Chaos
 		FReal RayExitTime;
 		if(CachedBounds.RaycastFast(StartPoint, Dir, WalkingData.InvDir, WalkingData.bParallel, Length, InvCurrentLength, RayEntryTime, RayExitTime))
 		{
-			WalkingData.CurrentLength = RayExitTime + 1e-2; // to account for precision errors 
+			WalkingData.CurrentLength = RayExitTime + FReal(1e-2); // to account for precision errors
 			WalkingData.NextStart = StartPoint + (Dir * RayEntryTime);
 
 			const FVec2 Scale2D(GeomData.Scale[0], GeomData.Scale[1]);
@@ -2045,7 +2045,7 @@ namespace Chaos
 				VectorRegister4Float InvRotation = VectorQuaternionInverse(Rotation);
 
 				const UE::Math::TVector<FReal>& TranslationDouble = QueryTM.GetTranslation();
-				const VectorRegister4Float Translation = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(TranslationDouble.X, TranslationDouble.Y, TranslationDouble.Z, 0.0));
+				const VectorRegister4Float Translation = MakeVectorRegisterFloatFromDouble(MakeVectorRegisterDouble(TranslationDouble.X, TranslationDouble.Y, TranslationDouble.Z, 0.0));
 				FAABBVectorized CellBounds;
 				for (const TVec2<int32>& Cell : Intersections)
 				{
@@ -2160,7 +2160,7 @@ namespace Chaos
 		const FAABB3 QueryBounds = QueryGeom.BoundingBox();
 		//Need inflation to consider rotation, there's probably a cheaper way to do this
 		const FVec3 RotatedExtents = StartTM.TransformVectorNoScale(QueryBounds.Extents());
-		FTransform RotationTM(StartTM.GetRotation(), FVector(0));
+		const FRigidTransform3 RotationTM(FVec3(0), StartTM.GetRotation());
 		const FAABB3 RotatedBounds = QueryBounds.TransformedAABB(RotationTM);
 		
 

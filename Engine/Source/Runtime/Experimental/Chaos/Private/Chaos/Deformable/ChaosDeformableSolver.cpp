@@ -496,7 +496,7 @@ namespace Chaos::Softs
 		const TManagedArray<FSolverReal>* DampingArray = Rest.FindAttribute<FSolverReal>("Damping", FGeometryCollection::VerticesGroup);
 		FSolverReal Mass = 100.0;// @todo(chaos) : make user attributes
 
-		auto ChaosVert = [](FVector3d V) { return Chaos::FVec3(V.X, V.Y, V.Z); };
+		auto ChaosVert = [](FVector3d V) { return Chaos::FVec3(static_cast<Chaos::FReal>(V.X), static_cast<Chaos::FReal>(V.Y), static_cast<Chaos::FReal>(V.Z)); };
 		auto ChaosM = [](FSolverReal M, const TManagedArray<float>* AM, int32 Index, int32 Num) { return FSolverReal((AM != nullptr) ? (*AM)[Index] : M / FSolverReal(Num)); };
 		auto ChaosInvM = [](FSolverReal M) { return FSolverReal(FMath::IsNearlyZero(M) ? 0.0 : 1 / M); };
 		auto DoubleVert = [](FVector3f V) { return FVector3d(V.X, V.Y, V.Z); };
@@ -924,7 +924,7 @@ namespace Chaos::Softs
 	{
 #if WITH_EDITOR
 		auto ChaosTet = [](FIntVector4 V, int32 dp) { return Chaos::TVec4<int32>(dp + V.X, dp + V.Y, dp + V.Z, dp + V.W); };
-		auto ChaosVert = [](FVector3d V) { return Chaos::FVec3(V.X, V.Y, V.Z); };
+		auto ChaosVert = [](FVector3d V) { return Chaos::FVec3(static_cast<Chaos::FReal>(V.X), static_cast<Chaos::FReal>(V.Y), static_cast<Chaos::FReal>(V.Z)); };
 		auto DoubleVert = [](FVector3f V) { return FVector3d(V.X, V.Y, V.Z); };
 
 		const Chaos::FRange& Range = Proxy.GetSolverParticleRange();
@@ -1367,6 +1367,8 @@ namespace Chaos::Softs
 								const TManagedArray<FVector3f>& Vertex = Rest.GetAttribute<FVector3f>("Vertex", FGeometryCollection::VerticesGroup);
 								// @todo(chaos) : reduce conversions
 								auto ChaosVert = [](FVector3f V) { return Chaos::FVec3(V.X, V.Y, V.Z); };
+								auto UEVertd = [](const Chaos::FVec3& V) { return FVector3d(V.X, V.Y, V.Z); };
+								auto ChaosVertd = [](const FVector3d& V) { return Chaos::FVec3(static_cast<Chaos::FReal>(V.X), static_cast<Chaos::FReal>(V.Y), static_cast<Chaos::FReal>(V.Z)); };
 								auto ChaosVertfloat = [](FVector3f V) { return Chaos::TVector<FSolverReal, 3>(V.X, V.Y, V.Z); };
 								auto SolverParticleToObjectVertexIndex = [&](int32 SolverParticleIndex) {return SolverParticleIndex - Range.Start; };
 
@@ -1398,7 +1400,7 @@ namespace Chaos::Softs
 
 											MParticles.SetX(Index, Chaos::TVector<FSolverReal, 3>((FSolverReal)0.));
 											TVector<FSolverReal, 3> TargetPos((FSolverReal)0.);
-											FSolverReal CurrentRatio = FSolverReal(this->Iteration) / FSolverReal(this->Property.NumSolverSubSteps);
+											const double CurrentRatio = static_cast<double>(this->Iteration) / static_cast<double>(this->Property.NumSolverSubSteps);
 
 											int32 RestNum = FleshInputBuffer->RestTransforms.Num();
 											int32 TransformNum = FleshInputBuffer->Transforms.Num();
@@ -1412,16 +1414,16 @@ namespace Chaos::Softs
 
 														// @todo(flesh) : Add the pre-cached component space rest transforms to the rest collection. 
 														// see  UFleshComponent::NewDeformableData for how its pulled from the SkeletalMesh
-														FVec3 LocalPoint = FleshInputBuffer->RestTransforms[BoneIndices[i]].InverseTransformPosition(ChaosVert(Vertex[Index - Range.Start]));
-														FVec3 ComponentPointAtT = FleshInputBuffer->Transforms[BoneIndices[i]].TransformPosition(LocalPoint);
+														const FVector3d LocalPoint = FleshInputBuffer->RestTransforms[BoneIndices[i]].InverseTransformPosition(UEVertd(ChaosVert(Vertex[Index - Range.Start])));
+														FVector3d ComponentPointAtT = FleshInputBuffer->Transforms[BoneIndices[i]].TransformPosition(LocalPoint);
 
 														if (PreviousFleshBuffer)
 														{
 															FTransform BonePreviousTransform = PreviousFleshBuffer->Transforms[BoneIndices[i]];
-															ComponentPointAtT = ComponentPointAtT * CurrentRatio + BonePreviousTransform.TransformPosition(LocalPoint) * ((FSolverReal)1. - CurrentRatio);
+															ComponentPointAtT = ComponentPointAtT * CurrentRatio + BonePreviousTransform.TransformPosition(LocalPoint) * (1.0 - CurrentRatio);
 														}
 
-														MParticles.SetX(Index, MParticles.GetX(Index) + GlobalTransform.TransformPosition(ComponentPointAtT) * BoneWeights[i]);
+														MParticles.SetX(Index, MParticles.GetX(Index) + ChaosVertd(GlobalTransform.TransformPosition(ComponentPointAtT)) * BoneWeights[i]);
 
 														bParticleTouched = true;
 													}
@@ -1434,7 +1436,7 @@ namespace Chaos::Softs
 								}
 								if (!bParticleTouched && ensure(Vertex.IsValidIndex(Index - Range.Start)))
 								{
-									MParticles.SetX(Index, GlobalTransform.TransformPosition(ChaosVert(Vertex[Index - Range.Start])));
+									MParticles.SetX(Index, ChaosVertd(GlobalTransform.TransformPosition(UEVertd(ChaosVert(Vertex[Index - Range.Start])))));
 									MParticles.PAndInvM(Index).P = MParticles.GetX(Index);
 								}
 							}
@@ -2403,7 +2405,7 @@ namespace Chaos::Softs
 	void FDeformableSolver::DebugDrawSimulationData()
 	{
 #if WITH_EDITOR
-		auto ToFVec3 = [](FVector3d V) { return Chaos::FVec3(V.X, V.Y, V.Z); };
+		auto ToFVec3 = [](FVector3d V) { return Chaos::FVec3(static_cast<Chaos::FReal>(V.X), static_cast<Chaos::FReal>(V.Y), static_cast<Chaos::FReal>(V.Z)); };
 		auto ToFVector = [](Chaos::FVec3 V) { return FVector(V.X, V.Y, V.Z); };
 		auto ToFQuat = [](const TRotation<FSolverReal, 3>& R) { return FQuat(R.X, R.Y, R.Z, R.W); };
 
@@ -2433,8 +2435,11 @@ namespace Chaos::Softs
 								else if (GeomType == ImplicitObjectType::Box)
 								{
 									const TBox<FReal, 3>& BoxGeometry = Geometry->GetObjectChecked<TBox<FReal, 3>>();
-									FVector Extent = 0.5 * (BoxGeometry.Max() - BoxGeometry.Min());
-									FVector Center = ToFVector(CollisionParticles.GetX(Index)) + BoxGeometry.GetCenter();
+									const FVec3 BoxMin = BoxGeometry.Min();
+									const FVec3 BoxMax = BoxGeometry.Max();
+									FVector Extent = 0.5 * (FVector3d(BoxMax.X, BoxMax.Y, BoxMax.Z) - FVector3d(BoxMin.X, BoxMin.Y, BoxMin.Z));
+									const FVec3 BoxCenter = BoxGeometry.GetCenter();
+									FVector Center = ToFVector(CollisionParticles.GetX(Index)) + FVector3d(BoxCenter.X, BoxCenter.Y, BoxCenter.Z);
 									const FQuat& Rotation = ToFQuat(CollisionParticles.GetR(Index));
 									Chaos::FDebugDrawQueue::GetInstance().DrawDebugBox(Center, Extent, Rotation, FColor::Red, false, -1.0f, 0, 1.f);
 								}

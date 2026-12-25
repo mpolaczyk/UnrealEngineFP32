@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "Misc/FP32Config.h"
+
 #include <type_traits>
 
 namespace Chaos
@@ -19,13 +21,15 @@ namespace Chaos
 	* precision of type is required most code should use these existing types
 	* (e.g. FVec3) to adapt to global changes in precision.
 	*
-	* FP32 migration: keep FRealDouble and FRealSingle explicit until every
-	* template specialization and ISPC layout that depends on FReal has been
-	* migrated. Switching FReal directly to FRealSingle currently causes
-	* duplicate explicit-specialization and layout failures in ChaosCore.
+	* FP32 migration: UE_FP32_CHAOS_REAL selects the default Chaos precision
+	* while keeping the explicit float and double types available.
 	*/
 
+#if UE_FP32_CHAOS_REAL
+	using FReal = FRealSingle;
+#else
 	using FReal = FRealDouble;
+#endif
 
 	/**
 	* ISPC optimization supports float and double, this allows classes that uses ISPC to branch to the right implementation 

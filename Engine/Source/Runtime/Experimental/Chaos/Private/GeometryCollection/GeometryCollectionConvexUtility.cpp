@@ -2,6 +2,12 @@
 // Use of this file is governed by the Unreal Engine End User License Agreement in LICENSE.txt (https://www.unrealengine.com/eula), unless a custom license from Epic governs your use.
 
 #include "GeometryCollection/GeometryCollectionConvexUtility.h"
+#include "Chaos/EngineConversions.h"
+
+namespace
+{
+	using namespace Chaos::EngineConversions;
+}
 #include "Chaos/Convex.h"
 #include "Chaos/GJK.h"
 #include "GeometryCollection/GeometryCollection.h"
@@ -2951,10 +2957,9 @@ void FGeometryCollectionConvexUtility::ConvertImplicitToConvexArray(const Chaos:
 	if (InnerType == Chaos::ImplicitObjectType::Transformed)
 	{
 		const Chaos::TImplicitObjectTransformed<Chaos::FReal, 3>* Transformed = InImplicit.template GetObject<Chaos::TImplicitObjectTransformed<Chaos::FReal, 3>>();
-		const Chaos::FRigidTransform3 ImplicitTransform(
-			Transform.TransformPosition(Transformed->GetTransform().GetLocation()),
-			Transform.GetRotation() * Transformed->GetTransform().GetRotation()
-		);
+		const FTransform ImplicitTransform(
+			Transform.GetRotation() * ToEngineRotation(Transformed->GetTransform().GetRotation()),
+			Transform.TransformPosition(ToEngineVector(Transformed->GetTransform().GetLocation())));
 		if (const Chaos::FImplicitObject* TransformedImplicit = Transformed->GetTransformedObject())
 		{
 			ConvertImplicitToConvexArray(*TransformedImplicit, ImplicitTransform, InOutConvex);
@@ -3097,7 +3102,7 @@ void FGeometryCollectionConvexUtility::ConvertScaledImplicitToConvexArray(
 		{
 			FTransformedConvex& TransformedConvex = InOutConvex.Emplace_GetRef();
 			TransformedConvex.Convex = Chaos::FConvexPtr(Convex->RawCopyAsConvex());
-			TransformedConvex.Transform = ScaleTM * WorldSpaceTransform;
+			TransformedConvex.Transform = ToEngineTransform(ScaleTM) * WorldSpaceTransform;
 		}
 		break;
 	}

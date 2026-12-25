@@ -18,12 +18,12 @@ namespace Chaos
 	void ComputeHashTable(const TArray<Chaos::FPBDCollisionConstraint>& ConstraintsArray,
 						  const FBox& BoundingBox, TMultiMap<int32, int32>& HashTableMap, const FReal SpatialHashRadius)
 	{
-		FReal CellSize = 2 * SpatialHashRadius;
+		FRealDouble CellSize = 2 * SpatialHashRadius;
 		check(CellSize > 0);
 
 		// Compute number of cells along the principal axis
 		FVector Extent = 2 * BoundingBox.GetExtent();
-		FReal PrincipalAxisLength;
+		FRealDouble PrincipalAxisLength;
 		if (Extent.X > Extent.Y && Extent.X > Extent.Z)
 		{
 			PrincipalAxisLength = Extent.X;
@@ -40,7 +40,7 @@ namespace Chaos
 		check(NumberOfCells > 0);
 
 		CellSize = PrincipalAxisLength / (FReal)NumberOfCells;
-		FReal CellSizeInv = 1 / CellSize;
+		FRealDouble CellSizeInv = 1 / CellSize;
 
 		int32 NumberOfCellsX = FMath::CeilToInt32(Extent.X * CellSizeInv) + 1;
 		int32 NumberOfCellsY = FMath::CeilToInt32(Extent.Y * CellSizeInv) + 1;
@@ -66,12 +66,12 @@ namespace Chaos
 	void ComputeHashTable(const TArray<FCollidingData>& CollisionsArray,
 						  const FBox& BoundingBox, TMultiMap<int32, int32>& HashTableMap, const FReal SpatialHashRadius)
 	{
-		FReal CellSize = 2 * SpatialHashRadius;
+		FRealDouble CellSize = 2 * SpatialHashRadius;
 		check(CellSize > 0);
 
 		// Compute number of cells along the principal axis
 		FVector Extent = 2 * BoundingBox.GetExtent();
-		FReal PrincipalAxisLength;
+		FRealDouble PrincipalAxisLength;
 		if (Extent.X > Extent.Y && Extent.X > Extent.Z)
 		{
 			PrincipalAxisLength = Extent.X;
@@ -88,7 +88,7 @@ namespace Chaos
 		check(NumberOfCells > 0);
 
 		CellSize = PrincipalAxisLength / (FReal)NumberOfCells;
-		FReal CellSizeInv = 1 / CellSize;
+		FRealDouble CellSizeInv = 1 / CellSize;
 
 		int32 NumberOfCellsX = FMath::CeilToInt32(Extent.X * CellSizeInv) + 1;
 		int32 NumberOfCellsY = FMath::CeilToInt32(Extent.Y * CellSizeInv) + 1;
@@ -114,12 +114,12 @@ namespace Chaos
 	void ComputeHashTable(const TArray<FCollidingDataExt>& CollisionsArray,
 						  const FBox& BoundingBox, TMultiMap<int32, int32>& HashTableMap, const FReal SpatialHashRadius)
 	{
-		FReal CellSize = 2 * SpatialHashRadius;
+		FRealDouble CellSize = 2 * SpatialHashRadius;
 		check(CellSize > 0);
 
 		// Compute number of cells along the principal axis
 		FVector Extent = 2 * BoundingBox.GetExtent();
-		FReal PrincipalAxisLength;
+		FRealDouble PrincipalAxisLength;
 		if (Extent.X > Extent.Y && Extent.X > Extent.Z)
 		{
 			PrincipalAxisLength = Extent.X;
@@ -136,7 +136,7 @@ namespace Chaos
 		check(NumberOfCells > 0);
 
 		CellSize = PrincipalAxisLength / (FReal)NumberOfCells;
-		FReal CellSizeInv = 1 / CellSize;
+		FRealDouble CellSizeInv = 1 / CellSize;
 
 		int32 NumberOfCellsX = FMath::CeilToInt32(Extent.X * CellSizeInv) + 1;
 		int32 NumberOfCellsY = FMath::CeilToInt32(Extent.Y * CellSizeInv) + 1;
@@ -172,12 +172,12 @@ namespace Chaos
 
 	void ComputeHashTable(const TArray<FVector>& ParticleArray, const FBox& BoundingBox, TMultiMap<int32, int32>& HashTableMap, const FReal SpatialHashRadius)
 	{
-		FReal CellSize = 2 * SpatialHashRadius;
+		FRealDouble CellSize = 2 * SpatialHashRadius;
 		check(CellSize > 0);
 
 		// Compute number of cells along the principal axis
 		FVector Extent = 2 * BoundingBox.GetExtent();
-		FReal PrincipalAxisLength;
+		FRealDouble PrincipalAxisLength;
 		if (Extent.X > Extent.Y && Extent.X > Extent.Z)
 		{
 			PrincipalAxisLength = Extent.X;
@@ -194,7 +194,7 @@ namespace Chaos
 		check(NumberOfCells > 0);
 
 		CellSize = PrincipalAxisLength / (FReal)NumberOfCells;
-		FReal CellSizeInv = 1 / CellSize;
+		FRealDouble CellSizeInv = 1 / CellSize;
 
 		int32 NumberOfCellsX = FMath::CeilToInt32(Extent.X * CellSizeInv) + 1;
 		int32 NumberOfCellsY = FMath::CeilToInt32(Extent.Y * CellSizeInv) + 1;
@@ -220,12 +220,12 @@ namespace Chaos
 	void ComputeHashTable(const TArray<FBreakingData>& BreakingsArray,
 						  const FBox& BoundingBox, TMultiMap<int32, int32>& HashTableMap, const FReal SpatialHashRadius)
 	{
-		FReal CellSize = 2 * SpatialHashRadius;
+		FRealDouble CellSize = 2 * SpatialHashRadius;
 		check(CellSize > 0);
 
 		// Compute number of cells along the principal axis
 		FVector Extent = 2 * BoundingBox.GetExtent();
-		FReal PrincipalAxisLength;
+		FRealDouble PrincipalAxisLength;
 		if (Extent.X > Extent.Y && Extent.X > Extent.Z)
 		{
 			PrincipalAxisLength = Extent.X;
@@ -242,7 +242,7 @@ namespace Chaos
 		check(NumberOfCells > 0);
 
 		CellSize = PrincipalAxisLength / (FReal)NumberOfCells;
-		FReal CellSizeInv = 1 / CellSize;
+		FRealDouble CellSizeInv = 1 / CellSize;
 
 		int32 NumberOfCellsX = FMath::CeilToInt32(Extent.X * CellSizeInv) + 1;
 		int32 NumberOfCellsY = FMath::CeilToInt32(Extent.Y * CellSizeInv) + 1;
@@ -268,12 +268,12 @@ namespace Chaos
 	void ComputeHashTable(const TArray<FBreakingDataExt>& BreakingsArray,
 						  const FBox& BoundingBox, TMultiMap<int32, int32>& HashTableMap, const FReal SpatialHashRadius)
 	{
-		FReal CellSize = 2 * SpatialHashRadius;
+		FRealDouble CellSize = 2 * SpatialHashRadius;
 		check(CellSize > 0);
 
 		// Compute number of cells along the principal axis
 		FVector Extent = 2 * BoundingBox.GetExtent();
-		FReal PrincipalAxisLength;
+		FRealDouble PrincipalAxisLength;
 		if (Extent.X > Extent.Y && Extent.X > Extent.Z)
 		{
 			PrincipalAxisLength = Extent.X;
@@ -290,7 +290,7 @@ namespace Chaos
 		check(NumberOfCells > 0);
 
 		CellSize = PrincipalAxisLength / (FReal)NumberOfCells;
-		FReal CellSizeInv = 1 / CellSize;
+		FRealDouble CellSizeInv = 1 / CellSize;
 
 		int32 NumberOfCellsX = FMath::CeilToInt32(Extent.X * CellSizeInv) + 1;
 		int32 NumberOfCellsY = FMath::CeilToInt32(Extent.Y * CellSizeInv) + 1;

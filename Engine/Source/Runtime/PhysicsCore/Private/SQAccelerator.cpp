@@ -15,6 +15,12 @@
 #include "Chaos/GeometryParticles.h"
 #include "Chaos/GeometryQueries.h"
 #include "Chaos/DebugDrawQueue.h"
+#include "Chaos/EngineConversions.h"
+
+namespace
+{
+	using namespace Chaos::EngineConversions;
+}
 
 PRAGMA_DISABLE_DEPRECATION_WARNINGS
 void FSQAcceleratorUnion::Raycast(const FVector& Start, const FVector& Dir, const float DeltaMagnitude, FPhysicsHitCallback<FHitRaycast>& HitBuffer, EHitFlags OutputFlags, const ChaosInterface::FQueryFilterData& QueryFilterData, ICollisionQueryFilterCallbackBase& QueryCallback) const
@@ -86,33 +92,33 @@ void FChaosSQAccelerator::Raycast(const FVector& Start, const FVector& Dir, cons
 
 void FChaosSQAccelerator::Sweep(const Chaos::FImplicitObject& QueryGeom, const FTransform& StartTM, const FVector& Dir, const float DeltaMagnitude, ChaosInterface::FSQHitBuffer<ChaosInterface::FSweepHit>& HitBuffer, EHitFlags OutputFlags, const ChaosInterface::FSceneQueryCommonParams& CommonParams) const
 {
-	return Chaos::Utilities::CastHelper(QueryGeom, StartTM, [this, &Dir, &DeltaMagnitude, &HitBuffer, &OutputFlags, &CommonParams](const auto& Downcast, const FTransform& StartFullTM)
+	return Chaos::Utilities::CastHelper(QueryGeom, ToChaosRigidTransform(StartTM), [this, &Dir, &DeltaMagnitude, &HitBuffer, &OutputFlags, &CommonParams](const auto& Downcast, const Chaos::FRigidTransform3& StartFullTM)
 	{
-		return SweepHelper(Downcast, SpatialAcceleration, StartFullTM, Dir, DeltaMagnitude, HitBuffer, OutputFlags, CommonParams);
+		return SweepHelper(Downcast, SpatialAcceleration, ToEngineTransform(StartFullTM), Dir, DeltaMagnitude, HitBuffer, OutputFlags, CommonParams);
 	});
 }
 
 void FChaosSQAccelerator::Sweep(const Chaos::FImplicitObject& QueryGeom, const FTransform& StartTM, const FVector& Dir, const float DeltaMagnitude, ChaosInterface::FSQHitBuffer<ChaosInterface::FPTSweepHit>& HitBuffer, EHitFlags OutputFlags, const ChaosInterface::FSceneQueryCommonParams& CommonParams) const
 {
-	return Chaos::Utilities::CastHelper(QueryGeom, StartTM, [this, &Dir, &DeltaMagnitude, &HitBuffer, &OutputFlags, &CommonParams](const auto& Downcast, const FTransform& StartFullTM)
+	return Chaos::Utilities::CastHelper(QueryGeom, ToChaosRigidTransform(StartTM), [this, &Dir, &DeltaMagnitude, &HitBuffer, &OutputFlags, &CommonParams](const auto& Downcast, const Chaos::FRigidTransform3& StartFullTM)
 	{
-		return SweepHelper(Downcast, SpatialAcceleration, StartFullTM, Dir, DeltaMagnitude, HitBuffer, OutputFlags, CommonParams);
+		return SweepHelper(Downcast, SpatialAcceleration, ToEngineTransform(StartFullTM), Dir, DeltaMagnitude, HitBuffer, OutputFlags, CommonParams);
 	});
 }
 
 void FChaosSQAccelerator::Overlap(const Chaos::FImplicitObject& QueryGeom, const FTransform& GeomPose, ChaosInterface::FSQHitBuffer<ChaosInterface::FOverlapHit>& HitBuffer, const ChaosInterface::FSceneQueryCommonParams& CommonParams) const
 {
-	return Chaos::Utilities::CastHelper(QueryGeom, GeomPose, [this, &HitBuffer, &CommonParams](const auto& Downcast, const FTransform& GeomFullPose)
+	return Chaos::Utilities::CastHelper(QueryGeom, ToChaosRigidTransform(GeomPose), [this, &HitBuffer, &CommonParams](const auto& Downcast, const Chaos::FRigidTransform3& GeomFullPose)
 	{
-		return OverlapHelper(Downcast, SpatialAcceleration, GeomFullPose, HitBuffer, CommonParams);
+		return OverlapHelper(Downcast, SpatialAcceleration, ToEngineTransform(GeomFullPose), HitBuffer, CommonParams);
 	});
 }
 
 void FChaosSQAccelerator::Overlap(const Chaos::FImplicitObject& QueryGeom, const FTransform& GeomPose, ChaosInterface::FSQHitBuffer<ChaosInterface::FPTOverlapHit>& HitBuffer, const ChaosInterface::FSceneQueryCommonParams& CommonParams) const
 {
-	return Chaos::Utilities::CastHelper(QueryGeom, GeomPose, [this, &HitBuffer, &CommonParams](const auto& Downcast, const FTransform& GeomFullPose)
+	return Chaos::Utilities::CastHelper(QueryGeom, ToChaosRigidTransform(GeomPose), [this, &HitBuffer, &CommonParams](const auto& Downcast, const Chaos::FRigidTransform3& GeomFullPose)
 	{
-		return OverlapHelper(Downcast, SpatialAcceleration, GeomFullPose, HitBuffer, CommonParams);
+		return OverlapHelper(Downcast, SpatialAcceleration, ToEngineTransform(GeomFullPose), HitBuffer, CommonParams);
 	});
 }
 
@@ -131,30 +137,30 @@ void FChaosSQAccelerator::Raycast(const FVector& Start, const FVector& Dir, cons
 
 void FChaosSQAccelerator::Sweep(const Chaos::FImplicitObject& QueryGeom, const FTransform& StartTM, const FVector& Dir, const float DeltaMagnitude, ChaosInterface::FSQHitBuffer<ChaosInterface::FSweepHit>& HitBuffer, EHitFlags OutputFlags, const ChaosInterface::FQueryFilterData& QueryFilterData, ICollisionQueryFilterCallbackBase& QueryCallback, const ChaosInterface::FQueryDebugParams& DebugParams) const
 {
-	return Chaos::Utilities::CastHelper(QueryGeom, StartTM, [&](const auto& Downcast, const FTransform& StartFullTM)
+	return Chaos::Utilities::CastHelper(QueryGeom, ToChaosRigidTransform(StartTM), [&](const auto& Downcast, const Chaos::FRigidTransform3& StartFullTM)
 	{
-		return SweepHelper(Downcast, SpatialAcceleration, StartFullTM, Dir, DeltaMagnitude, HitBuffer, OutputFlags, QueryFilterData, QueryCallback, DebugParams);
+		return SweepHelper(Downcast, SpatialAcceleration, ToEngineTransform(StartFullTM), Dir, DeltaMagnitude, HitBuffer, OutputFlags, QueryFilterData, QueryCallback, DebugParams);
 	});
 }
 
 void FChaosSQAccelerator::Sweep(const Chaos::FImplicitObject& QueryGeom, const FTransform& StartTM, const FVector& Dir, const float DeltaMagnitude, ChaosInterface::FSQHitBuffer<ChaosInterface::FPTSweepHit>& HitBuffer, EHitFlags OutputFlags, const ChaosInterface::FQueryFilterData& QueryFilterData, ICollisionQueryFilterCallbackBase& QueryCallback, const ChaosInterface::FQueryDebugParams& DebugParams) const
 {
-	return Chaos::Utilities::CastHelper(QueryGeom, StartTM, [&](const auto& Downcast, const FTransform& StartFullTM)
+	return Chaos::Utilities::CastHelper(QueryGeom, ToChaosRigidTransform(StartTM), [&](const auto& Downcast, const Chaos::FRigidTransform3& StartFullTM)
 	{
-		return SweepHelper(Downcast, SpatialAcceleration, StartFullTM, Dir, DeltaMagnitude, HitBuffer, OutputFlags, QueryFilterData, QueryCallback, DebugParams);
+		return SweepHelper(Downcast, SpatialAcceleration, ToEngineTransform(StartFullTM), Dir, DeltaMagnitude, HitBuffer, OutputFlags, QueryFilterData, QueryCallback, DebugParams);
 	});
 }
 
 void FChaosSQAccelerator::Overlap(const Chaos::FImplicitObject& QueryGeom, const FTransform& GeomPose, ChaosInterface::FSQHitBuffer<ChaosInterface::FOverlapHit>& HitBuffer, const ChaosInterface::FQueryFilterData& QueryFilterData, ICollisionQueryFilterCallbackBase& QueryCallback, const ChaosInterface::FQueryDebugParams& DebugParams) const
 {
-	return Chaos::Utilities::CastHelper(QueryGeom, GeomPose, [&](const auto& Downcast, const FTransform& GeomFullPose)
+	return Chaos::Utilities::CastHelper(QueryGeom, ToChaosRigidTransform(GeomPose), [&](const auto& Downcast, const Chaos::FRigidTransform3& GeomFullPose)
 	{
-		return OverlapHelper(Downcast, SpatialAcceleration, GeomFullPose, HitBuffer, QueryFilterData, QueryCallback, DebugParams);
+		return OverlapHelper(Downcast, SpatialAcceleration, ToEngineTransform(GeomFullPose), HitBuffer, QueryFilterData, QueryCallback, DebugParams);
 	});
 }
 
 void FChaosSQAccelerator::Overlap(const Chaos::FImplicitObject& QueryGeom, const FTransform& GeomPose, ChaosInterface::FSQHitBuffer<ChaosInterface::FPTOverlapHit>& HitBuffer, const ChaosInterface::FQueryFilterData& QueryFilterData, ICollisionQueryFilterCallbackBase& QueryCallback, const ChaosInterface::FQueryDebugParams& DebugParams) const
 {
-	return Chaos::Utilities::CastHelper(QueryGeom, GeomPose, [&](const auto& Downcast, const FTransform& GeomFullPose) { return OverlapHelper(Downcast, SpatialAcceleration, GeomFullPose, HitBuffer, QueryFilterData, QueryCallback, DebugParams); });
+	return Chaos::Utilities::CastHelper(QueryGeom, ToChaosRigidTransform(GeomPose), [&](const auto& Downcast, const Chaos::FRigidTransform3& GeomFullPose) { return OverlapHelper(Downcast, SpatialAcceleration, ToEngineTransform(GeomFullPose), HitBuffer, QueryFilterData, QueryCallback, DebugParams); });
 }
 PRAGMA_ENABLE_DEPRECATION_WARNINGS

@@ -21,7 +21,30 @@ namespace Chaos
 		//constexpr FReal Tolerance = FReal(2.107342e-08);	// For full double-precision accuracy
 		constexpr FReal ToleranceF = FReal(0.001);
 
-#if PLATFORM_ENABLE_VECTORINTRINSICS
+#if PLATFORM_ENABLE_VECTORINTRINSICS && defined(UE_FP32_CHAOS_REAL) && UE_FP32_CHAOS_REAL
+		using QuatVectorRegister = FRotation3::QuatVectorRegister;
+
+		constexpr QuatVectorRegister Tolerance = MakeVectorRegisterFloatConstant(ToleranceF, ToleranceF, ToleranceF, ToleranceF);
+		constexpr QuatVectorRegister One = MakeVectorRegisterFloatConstant(1.0f, 1.0f, 1.0f, 1.0f);
+		constexpr QuatVectorRegister Two = MakeVectorRegisterFloatConstant(2.0f, 2.0f, 2.0f, 2.0f);
+
+		const QuatVectorRegister Q = VectorLoadAligned(&InOutQ);
+		const QuatVectorRegister QSq = VectorDot4(Q, Q);
+
+		const QuatVectorRegister ToleranceCheck = VectorAbs(VectorSubtract(One, QSq));
+		if (VectorMaskBits(VectorCompareLT(ToleranceCheck, Tolerance)) != 0)
+		{
+			const QuatVectorRegister Denom = VectorAdd(One, QSq);
+			const QuatVectorRegister Mult = VectorDivide(Two, Denom);
+			const QuatVectorRegister Result = VectorMultiply(Q, Mult);
+			VectorStoreAligned(Result, &InOutQ);
+		}
+		else
+		{
+			const QuatVectorRegister Result = VectorNormalize(Q);
+			VectorStoreAligned(Result, &InOutQ);
+		}
+#elif PLATFORM_ENABLE_VECTORINTRINSICS
 		using QuatVectorRegister = FRotation3::QuatVectorRegister;
 
 		constexpr VectorRegister Tolerance = MakeVectorRegisterConstant(ToleranceF, ToleranceF, ToleranceF, ToleranceF);

@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 // Use of this file is governed by the Unreal Engine End User License Agreement in LICENSE.txt (https://www.unrealengine.com/eula), unless a custom license from Epic governs your use.
 #include "Chaos/DebugDraw/DebugDrawParticle.h"
+#include "Chaos/EngineConversions.h"
 #include "Chaos/ConvexOptimizer.h"
 #include "Chaos/DebugDraw/DebugDrawImplicitObject.h"
 #include "Chaos/GeometryParticles.h"
@@ -18,6 +19,11 @@
 #include "Chaos/ChaosDebugDraw.h"
 
 #if CHAOS_DEBUG_DRAW
+
+namespace Chaos
+{
+	using EngineConversions::ToEngineTransform;
+}
 
 namespace Chaos::DebugDraw
 {
@@ -307,7 +313,7 @@ namespace Chaos
 			}
 
 			const int32 Cost = GetParticleCommandCost(InParticle);
-			const FBox3d Bounds = FBox3d((InParticle->WorldSpaceInflatedBounds().Min()), InParticle->WorldSpaceInflatedBounds().Max()).TransformBy(SpaceTransform);
+			const FBox3d Bounds = FBox3d((InParticle->WorldSpaceInflatedBounds().Min()), InParticle->WorldSpaceInflatedBounds().Max()).TransformBy(ToEngineTransform(SpaceTransform));
 
 			ChaosDD::Private::FChaosDDFrameWriter Writer = ChaosDD::Private::FChaosDDContext::GetWriter();
 
@@ -367,7 +373,7 @@ namespace Chaos
 				return;
 			}
 
-			const FBox3d Bounds = FBox3d((InParticle->WorldSpaceInflatedBounds().Min()), InParticle->WorldSpaceInflatedBounds().Max()).TransformBy(SpaceTransform);
+			const FBox3d Bounds = FBox3d((InParticle->WorldSpaceInflatedBounds().Min()), InParticle->WorldSpaceInflatedBounds().Max()).TransformBy(ToEngineTransform(SpaceTransform));
 
 			ChaosDD::Private::FChaosDDFrameWriter Writer = ChaosDD::Private::FChaosDDContext::GetWriter();
 

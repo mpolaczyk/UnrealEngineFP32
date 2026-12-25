@@ -137,7 +137,7 @@ namespace Chaos
 			, Margin(InShape.GetMarginf())
 		{}
 
-		TGJKCoreShape(const FShapeType& InShape, const FReal InMargin)
+		TGJKCoreShape(const FShapeType& InShape, const FRealDouble InMargin)
 			: Shape(InShape)
 			, Margin(FRealSingle(InMargin))
 		{}

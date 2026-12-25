@@ -3,6 +3,7 @@
 #pragma once
 
 #include "Chaos/Box.h"
+#include "Chaos/EngineConversions.h"
 #include "Chaos/Capsule.h"
 #include "Chaos/Convex.h"
 #include "Chaos/ImplicitObject.h"
@@ -127,6 +128,7 @@ public:
 		TArray<Chaos::FAABB3> BBoxes;
 		MPArray.SetNum(Num);
 		BBoxes.SetNum(Num);
+		using namespace Chaos::EngineConversions;
 
 		int32 TransformIndex = 0;
 		for (Chaos::FSphere* Sphere : Spheres)
@@ -135,8 +137,8 @@ public:
 			BBoxes[TransformIndex] = Sphere->BoundingBox().TransformedAABB(Xf);
 			Chaos::FMassProperties &MP = MPArray[TransformIndex++];
 			MP.Volume = Sphere->GetVolume();
-			MP.CenterOfMass = Xf.TransformPositionNoScale(Sphere->GetCenterOfMass());
-			MP.RotationOfMass = Xf.TransformRotation(Sphere->GetRotationOfMass());
+			MP.CenterOfMass = ToChaosVector(Xf.TransformPositionNoScale(ToEngineVector(Sphere->GetCenterOfMass())));
+			MP.RotationOfMass = ToChaosRotation(Xf.TransformRotation(ToEngineRotation(Sphere->GetRotationOfMass())));
 		}
 		for (Chaos::TBox<Chaos::FReal, 3>* Box : Boxes)
 		{
@@ -144,8 +146,8 @@ public:
 			BBoxes[TransformIndex] = Box->BoundingBox().TransformedAABB(Xf);
 			Chaos::FMassProperties&MP = MPArray[TransformIndex++];
 			MP.Volume = Box->GetVolume();
-			MP.CenterOfMass = Xf.TransformPositionNoScale(Box->GetCenterOfMass());
-			MP.RotationOfMass = Xf.TransformRotation(Box->GetRotationOfMass());
+			MP.CenterOfMass = ToChaosVector(Xf.TransformPositionNoScale(ToEngineVector(Box->GetCenterOfMass())));
+			MP.RotationOfMass = ToChaosRotation(Xf.TransformRotation(ToEngineRotation(Box->GetRotationOfMass())));
 		}
 		for (Chaos::FCapsule* Capsule : Capsules)
 		{
@@ -153,8 +155,8 @@ public:
 			BBoxes[TransformIndex] = Capsule->BoundingBox().TransformedAABB(Xf);
 			Chaos::FMassProperties &MP = MPArray[TransformIndex++];
 			MP.Volume = Capsule->GetVolume();
-			MP.CenterOfMass = Xf.TransformPositionNoScale(FVector3d(Capsule->GetCenterOfMassf()));
-			MP.RotationOfMass = Xf.TransformRotation(Capsule->GetRotationOfMass());
+			MP.CenterOfMass = ToChaosVector(Xf.TransformPositionNoScale(ToEngineVector(Capsule->GetCenterOfMassf())));
+			MP.RotationOfMass = ToChaosRotation(Xf.TransformRotation(ToEngineRotation(Capsule->GetRotationOfMass())));
 		}
 		for (Chaos::FTaperedCylinder* TaperedCylinder : TaperedCylinders)
 		{
@@ -162,8 +164,8 @@ public:
 			BBoxes[TransformIndex] = TaperedCylinder->BoundingBox().TransformedAABB(Xf);
 			Chaos::FMassProperties &MP = MPArray[TransformIndex++];
 			MP.Volume = TaperedCylinder->GetVolume();
-			MP.CenterOfMass = Xf.TransformPositionNoScale(TaperedCylinder->GetCenterOfMass());
-			MP.RotationOfMass = Xf.TransformRotation(TaperedCylinder->GetRotationOfMass());
+			MP.CenterOfMass = ToChaosVector(Xf.TransformPositionNoScale(ToEngineVector(TaperedCylinder->GetCenterOfMass())));
+			MP.RotationOfMass = ToChaosRotation(Xf.TransformRotation(ToEngineRotation(TaperedCylinder->GetRotationOfMass())));
 		}
 		for (Chaos::FConvex* Convex : ConvexHulls)
 		{
@@ -171,8 +173,8 @@ public:
 			BBoxes[TransformIndex] = Convex->BoundingBox().TransformedAABB(Xf);
 			Chaos::FMassProperties &MP = MPArray[TransformIndex++];
 			MP.Volume = Convex->BoundingBox().GetVolume();
-			MP.CenterOfMass = Xf.TransformPositionNoScale(Convex->BoundingBox().Center());
-			MP.RotationOfMass = Xf.TransformRotation(Convex->BoundingBox().GetRotationOfMass());
+			MP.CenterOfMass = ToChaosVector(Xf.TransformPositionNoScale(ToEngineVector(Convex->BoundingBox().Center())));
+			MP.RotationOfMass = ToChaosRotation(Xf.TransformRotation(ToEngineRotation(Convex->BoundingBox().GetRotationOfMass())));
 		}
 		for (Chaos::FLevelSet* LevelSet : LevelSets)
 		{
@@ -180,8 +182,8 @@ public:
 			BBoxes[TransformIndex] = LevelSet->BoundingBox().TransformedAABB(Xf);
 			Chaos::FMassProperties &MP = MPArray[TransformIndex++];
 			MP.Volume = LevelSet->BoundingBox().GetVolume();
-			MP.CenterOfMass = Xf.TransformPositionNoScale(LevelSet->BoundingBox().Center());
-			MP.RotationOfMass = Xf.TransformRotation(LevelSet->BoundingBox().GetRotationOfMass());
+			MP.CenterOfMass = ToChaosVector(Xf.TransformPositionNoScale(ToEngineVector(LevelSet->BoundingBox().Center())));
+			MP.RotationOfMass = ToChaosRotation(Xf.TransformRotation(ToEngineRotation(LevelSet->BoundingBox().GetRotationOfMass())));
 		}
 
 		// Find overlap and adjust volumes accordingly.  We do this by determining 
@@ -362,7 +364,14 @@ public:
 			if(!Xf.Equals(FTransform::Identity))
 			{
 				for (Chaos::FVec3& Pt : PtArray)
-					Pt = Xf.TransformPosition(Pt);
+				{
+					const FVector3d EnginePoint(Pt.X, Pt.Y, Pt.Z);
+					const FVector3d TransformedPoint = Xf.TransformPosition(EnginePoint);
+					Pt = Chaos::FVec3(
+						static_cast<Chaos::FReal>(TransformedPoint.X),
+						static_cast<Chaos::FReal>(TransformedPoint.Y),
+						static_cast<Chaos::FReal>(TransformedPoint.Z));
+				}
 			}
 			if (Num == 1)
 			{
@@ -500,7 +509,12 @@ protected:
 			const FTransform InvXf = Xf.Inverse();
 			for (int32 i = Points.Num(); i--; )
 			{
-				const Chaos::FVec3 LocalPoint = InvXf.TransformPosition(Points[i]);
+				const FVector3d EnginePoint(Points[i].X, Points[i].Y, Points[i].Z);
+				const FVector3d TransformedPoint = InvXf.TransformPosition(EnginePoint);
+				const Chaos::FVec3 LocalPoint(
+					static_cast<Chaos::FReal>(TransformedPoint.X),
+					static_cast<Chaos::FReal>(TransformedPoint.Y),
+					static_cast<Chaos::FReal>(TransformedPoint.Z));
 				const Chaos::FReal Phi = Shape.SignedDistance(LocalPoint);
 				if (Phi < Tolerance)
 				{

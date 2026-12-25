@@ -181,7 +181,8 @@ void FMLLevelSet::GetZeroIsosurfaceGridCellFaces(TArray<FVector3f>& Vertices, TA
 				const double SignNextJ = FMath::Sign(DebugPhi(i, j + 1, k));
 				const double SignNextK = FMath::Sign(DebugPhi(i, j, k + 1));
 
-				const FVector3d CellMin = DebugGrid.MinCorner() + Dx * FVector3d(i, j, k);
+				const FVec3 GridMin = DebugGrid.MinCorner();
+				const FVector3d CellMin = FVector3d(GridMin.X, GridMin.Y, GridMin.Z) + Dx * FVector3d(i, j, k);
 
 				if (Sign > SignNextI)
 				{
@@ -272,7 +273,7 @@ void FMLLevelSet::GetInteriorCells(TArray<TVec3<int32>>& InteriorCells, const FR
 FReal FMLLevelSet::SignedDistance(const FVec3& x) const
 {
 	UE_LOGF(LogChaos, Error, "FMLLevelSet::PhiWithNormal cannot be used for single queries. Use FMLLevelSet::BatchPhiWithNormal() instead.");
-	return UE_DOUBLE_BIG_NUMBER;
+	return FReal(UE_DOUBLE_BIG_NUMBER);
 }
 
 void FMLLevelSet::CreatePhiFromMLModel()
@@ -496,7 +497,7 @@ const bool FMLLevelSet::IsFTransformArraysDifferent(TArray<FTransform>& FTransfo
 FReal FMLLevelSet::PhiWithNormal(const FVec3& x, FVec3& Normal) const
 {
 	UE_LOGF(LogChaos, Error, "FMLLevelSet::PhiWithNormal() cannot be used for single queries. Use FMLLevelSet::BatchPhiWithNormal() instead.");
-	return UE_DOUBLE_BIG_NUMBER;
+	return FReal(UE_DOUBLE_BIG_NUMBER);
 }
 
 void FMLLevelSet::ComputeSignedDistanceNetworkWeightsInput(TArray<TArray<float, TAlignedHeapAllocator<64>>>& NetworkWeightsInput) const
@@ -746,7 +747,7 @@ void FMLLevelSet::BatchPhiWithNormal(const TConstArrayView<Softs::FPAndInvM> PAn
 			Normal[i] = (SignedDistanceScaling * MLOutputForNormals[CorrectZoneIndex * ModelInputShapeSize * ModelOutputShapeSize + ModelOutputShapeSize * i] - Phis[Index]) / DeltaForFiniteDifferenceForNormalCalc;
 		}
 
-		constexpr FReal EpsilonForSafeNormalization = 1.0e-8;
+		constexpr FReal EpsilonForSafeNormalization = FReal(1.0e-8);
 		Normal.SafeNormalize(EpsilonForSafeNormalization);
 		NormalsOut[Index] = (Softs::FSolverVec3)Normal;
 	}	

@@ -428,7 +428,7 @@ namespace Chaos
 	{
 		return Chaos::Utilities::CastHelper(B, BTM,
 			[&A, &ATM, &Dir, &Length, &OutTime, &OutPosition, &OutNormal, &OutFaceIndex, &OutFaceNormal, &Thickness, &bComputeMTD]
-			(const auto& BInner, const FTransform& BInnerTM) -> bool
+			(const auto& BInner, const FRigidTransform3& BInnerTM) -> bool
 			{
 				return SweepQuery(A, ATM, BInner, BInnerTM, Dir, Length, OutTime, OutPosition, OutNormal, OutFaceIndex, OutFaceNormal, Thickness, bComputeMTD);
 			});

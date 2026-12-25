@@ -142,12 +142,12 @@ namespace Chaos
 	};
 
 	template<>
-	class PMatrix<FReal, 2, 2>
+	class PMatrix<FRealDouble, 2, 2>
 	{
 	public:
-		FReal M[4];
+		FRealDouble M[4];
 
-		PMatrix(const FReal x00, const FReal x10, const FReal x01, const FReal x11)
+		PMatrix(const FRealDouble x00, const FRealDouble x10, const FRealDouble x01, const FRealDouble x11)
 		{
 			M[0] = x00;
 			M[1] = x10;
@@ -155,7 +155,7 @@ namespace Chaos
 			M[3] = x11;
 		}
 
-		PMatrix(const FReal x00, const FReal x10, const FReal x11)
+		PMatrix(const FRealDouble x00, const FRealDouble x10, const FRealDouble x11)
 		{
 			M[0] = x00;
 			M[1] = x10;
@@ -163,35 +163,35 @@ namespace Chaos
 			M[3] = x11;
 		}
 
-		PMatrix<FReal, 2, 2> SubtractDiagonal(const FReal Scalar) const
+		PMatrix<FRealDouble, 2, 2> SubtractDiagonal(const FRealDouble Scalar) const
 		{
-			return PMatrix<FReal, 2, 2>(
+			return PMatrix<FRealDouble, 2, 2>(
 			    M[0] - Scalar,
 			    M[1],
 			    M[2],
 			    M[3] - Scalar);
 		}
 
-		TVector<FReal, 2> TransformPosition(const TVector<FReal, 2>& Other) const
+		TVector<FRealDouble, 2> TransformPosition(const TVector<FRealDouble, 2>& Other) const
 		{
-			return TVector<FReal, 2>(
+			return TVector<FRealDouble, 2>(
 			    M[0] * Other.X + M[2] * Other.Y,
 			    M[1] * Other.X + M[3] * Other.Y);
 		}
 
-		PMatrix<FReal, 2, 2> Inverse() const
+		PMatrix<FRealDouble, 2, 2> Inverse() const
 		{
-			const FReal OneOverDeterminant = static_cast<FReal>(1.0) / (M[0] * M[3] - M[1] * M[2]);
-			return PMatrix<FReal, 2, 2>(
+			const FRealDouble OneOverDeterminant = static_cast<FRealDouble>(1.0) / (M[0] * M[3] - M[1] * M[2]);
+			return PMatrix<FRealDouble, 2, 2>(
 			    OneOverDeterminant * M[3],
 			    -OneOverDeterminant * M[1],
 			    -OneOverDeterminant * M[2],
 			    OneOverDeterminant * M[0]);
 		}
 
-		PMatrix<FReal, 2, 2> GetTransposed() const
+		PMatrix<FRealDouble, 2, 2> GetTransposed() const
 		{
-			return PMatrix<FReal, 2, 2>(M[0], M[2], M[1], M[3]);
+			return PMatrix<FRealDouble, 2, 2>(M[0], M[2], M[1], M[3]);
 		}
 	};
 

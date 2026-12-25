@@ -202,7 +202,7 @@ namespace Chaos
 		// Build the feature set from the full list of contacts before pruning
 		BuildContactFeatureSets();
 
-		DebugDrawContactPoints(FColor::White, 0.2);
+		DebugDrawContactPoints(FColor::White, FReal(0.2));
 
 		// Remove edge contacts that should not be possible because we are also colliding with a face that used the edge.
 		if ((TriangleContactPoints.Num() > 1))
@@ -212,7 +212,7 @@ namespace Chaos
 			PruneEdgeAndVertexContactPoints(bPruneEdges, bPruneVertices);
 		}
 
-		DebugDrawContactPoints(FColor::Cyan, 0.3);
+		DebugDrawContactPoints(FColor::Cyan, FReal(0.3));
 
 		// Remove contacts that should not be able to occur if we are a one-sided mesh
 		// NOTE: does not require sorted contacts, and does not maintain array order
@@ -221,7 +221,7 @@ namespace Chaos
 			PruneInfacingContactPoints();
 		}
 
-		DebugDrawContactPoints(FColor::Purple, 0.5);
+		DebugDrawContactPoints(FColor::Purple, FReal(0.5));
 
 		// Remove close contacts
 		if (TriangleContactPoints.Num() > 1)
@@ -229,7 +229,7 @@ namespace Chaos
 			PruneUnnecessaryContactPoints();
 		}
 
-		DebugDrawContactPoints(FColor::Yellow, 0.7);
+		DebugDrawContactPoints(FColor::Yellow, FReal(0.7));
 
 		if (!bChaos_Collision_EnableLargeMeshManifolds)
 		{
@@ -237,7 +237,7 @@ namespace Chaos
 			ReduceManifoldContactPointsTriangeMesh();
 		}
 
-		DebugDrawContactPoints(FColor::Green, 0.9);
+		DebugDrawContactPoints(FColor::Green, FReal(0.9));
 
 		// Fix contact normals for edge and vertex collisions
 		if (TriangleContactPoints.Num() > 0)

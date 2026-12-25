@@ -48,11 +48,11 @@ struct TEPAEntry
 	{
 		if (sizeof(T) <= sizeof(float))
 		{
-			return FloatEpsilon;
+			return static_cast<T>(FloatEpsilon);
 		}
 		else
 		{
-			return DoubleEpsilon;
+			return static_cast<T>(DoubleEpsilon);
 		}
 	}
 

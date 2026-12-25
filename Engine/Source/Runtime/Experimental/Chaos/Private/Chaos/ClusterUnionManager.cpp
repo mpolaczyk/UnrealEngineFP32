@@ -6,6 +6,7 @@
 #include "Chaos/CastingUtilities.h"
 #include "Chaos/GeometryQueries.h"
 #include "Chaos/ImplicitObjectUnion.h"
+#include "Chaos/EngineConversions.h"
 #include "Chaos/PBDRigidClustering.h"
 #include "Chaos/PBDRigidClusteringAlgo.h"
 #include "Chaos/PBDRigidsEvolution.h"
@@ -18,6 +19,8 @@ namespace Chaos
 {
 	namespace
 	{
+		using namespace EngineConversions;
+
 		bool bChaosClusterUnionGenerateInterclusterEdges = true;
 		FAutoConsoleVariableRef CVarChaosClusterUnionGenerateInterclusterEdges(
 			TEXT("p.Chaos.ClusterUnion.GenerateInterclusterEdges"),
@@ -1475,7 +1478,7 @@ namespace Chaos
 							continue;
 						}
 
-						const FRigidTransform3 ChildToParent = Update->ChildToParent;
+						const FRigidTransform3 ChildToParent = ToChaosRigidTransform(Update->ChildToParent);
 						ClusteredParticle->SetChildToParent(ChildToParent);
 
 						if (!Update->bLock && !ClusteredParticle->IsChildToParentLocked())

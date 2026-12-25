@@ -50,8 +50,8 @@ namespace Chaos::VisualDebugger::TraceHelpers
 
 		if (CurData)
 		{
-			InOutVisitData.QueryFastData.Dir = CurData->Dir;
-			InOutVisitData.QueryFastData.InvDir = CurData->InvDir;
+			InOutVisitData.QueryFastData.Dir = FVector(CurData->Dir.X, CurData->Dir.Y, CurData->Dir.Z);
+			InOutVisitData.QueryFastData.InvDir = FVector(CurData->InvDir.X, CurData->InvDir.Y, CurData->InvDir.Z);
 			InOutVisitData.QueryFastData.CurrentLength = CurData->CurrentLength;
 			InOutVisitData.QueryFastData.InvCurrentLength = CurData->InvCurrentLength;
 			InOutVisitData.QueryFastData.bParallel0 = CurData->bParallel[0];

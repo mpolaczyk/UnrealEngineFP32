@@ -222,6 +222,10 @@ namespace Chaos
 
 	private:
 
+#if INTEL_ISPC && UE_FP32_CHAOS_REAL
+		friend struct FPBDJointSolverISPCAdapter;
+#endif
+
 		// Initialize state dependent on particle positions
 		void InitDerivedState();
 

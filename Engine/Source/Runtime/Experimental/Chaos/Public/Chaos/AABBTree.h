@@ -2978,71 +2978,36 @@ private:
 			if (DirtyElements.Num() > 0)
 			{
 				bool bUseGrid = false;
-				const FVec3 GridStart(Start);
-				const FVec3 GridDir(CurData.Dir);
-				const FVec3 GridHalfExtents(QueryHalfExtents);
-				const FReal GridLength = CurData.CurrentLength;
+				FVec3 GridStart(0);
+				FVec3 GridDir(0);
+				FVec3 GridHalfExtents(0);
+				FReal GridLength = FReal(0);
 
-				if (std::is_same_v<Q, FReal> && DirtyElementGridEnabled() && CellHashToFlatArray.Num() > 0)
+				if constexpr (std::is_same_v<Q, FReal> && std::is_same_v<T, FReal>)
 				{
-					if constexpr (Query == EAABBQueryType::Overlap)
+					GridStart = FVec3(Start);
+					GridDir = FVec3(CurData.Dir);
+					GridHalfExtents = FVec3(QueryHalfExtents);
+					GridLength = CurData.CurrentLength;
+
+					if (DirtyElementGridEnabled() && CellHashToFlatArray.Num() > 0)
 					{
-						bUseGrid = !TooManyOverlapQueryCells(QueryBounds, DirtyElementGridCellSizeInv, DirtyElementMaxGridCellQueryCount);
-					}
-					else if constexpr (Query == EAABBQueryType::Raycast)
-					{
-						bUseGrid = !TooManyRaycastQueryCells(GridStart, GridDir, GridLength, DirtyElementGridCellSizeInv, DirtyElementMaxGridCellQueryCount);
-					}
-					else if constexpr (Query == EAABBQueryType::Sweep)
-					{
-						bUseGrid = !TooManySweepQueryCells(GridHalfExtents, GridStart, GridDir, GridLength, DirtyElementGridCellSizeInv, DirtyElementMaxGridCellQueryCount);
+						if constexpr (Query == EAABBQueryType::Overlap)
+						{
+							bUseGrid = !TooManyOverlapQueryCells(QueryBounds, DirtyElementGridCellSizeInv, DirtyElementMaxGridCellQueryCount);
+						}
+						else if constexpr (Query == EAABBQueryType::Raycast)
+						{
+							bUseGrid = !TooManyRaycastQueryCells(GridStart, GridDir, GridLength, DirtyElementGridCellSizeInv, DirtyElementMaxGridCellQueryCount);
+						}
+						else if constexpr (Query == EAABBQueryType::Sweep)
+						{
+							bUseGrid = !TooManySweepQueryCells(GridHalfExtents, GridStart, GridDir, GridLength, DirtyElementGridCellSizeInv, DirtyElementMaxGridCellQueryCount);
+						}
 					}
 				}
 
-				if (bUseGrid)
-				{
-					PHYSICS_CSV_SCOPED_VERY_EXPENSIVE(PhysicsVerbose, QueryImp_DirtyElementsGrid);
-					TArray<DirtyGridHashEntry> HashEntryForOverlappedCells;
-
-					auto AddHashEntry = [&](int32 QueryCellHash)
-					{
-						const DirtyGridHashEntry* HashEntry = CellHashToFlatArray.Find(QueryCellHash);
-						if (HashEntry)
-						{
-							HashEntryForOverlappedCells.Add(*HashEntry);
-						}
-						return true;
-					};
-
-					if constexpr (Query == EAABBQueryType::Overlap)
-					{
-						DoForOverlappedCells(QueryBounds, DirtyElementGridCellSize, DirtyElementGridCellSizeInv, AddHashEntry);
-					}
-					else if constexpr (Query == EAABBQueryType::Raycast)
-					{
-						DoForRaycastIntersectCells(GridStart, GridDir, GridLength, DirtyElementGridCellSize, DirtyElementGridCellSizeInv, AddHashEntry);
-					}
-					else if constexpr (Query == EAABBQueryType::Sweep)
-					{
-						DoForSweepIntersectCells(GridHalfExtents, GridStart, GridDir, GridLength, DirtyElementGridCellSize, DirtyElementGridCellSizeInv,
-							[&](FReal X, FReal Y)
-							{
-								int32 QueryCellHash = HashCoordinates(X, Y, DirtyElementGridCellSizeInv);
-								const DirtyGridHashEntry* HashEntry = CellHashToFlatArray.Find(QueryCellHash);
-								if (HashEntry)
-								{
-									HashEntryForOverlappedCells.Add(*HashEntry);
-								}
-							});
-					}
-
-					if (!DoForHitGridCellsAndOverflow(HashEntryForOverlappedCells, IntersectAndVisit))
-					{
-						return false;
-					}
-				}  // end overlap
-
-				else
+				auto VisitAllDirtyElements = [&]()
 				{
 					PHYSICS_CSV_SCOPED_VERY_EXPENSIVE(PhysicsVerbose, QueryImp_DirtyElements);
 					for (const auto& Elem : DirtyElements)
@@ -3052,6 +3017,61 @@ private:
 							return false;
 						}
 					}
+					return true;
+				};
+
+				if constexpr (std::is_same_v<Q, FReal> && std::is_same_v<T, FReal>)
+				{
+					if (bUseGrid)
+					{
+						PHYSICS_CSV_SCOPED_VERY_EXPENSIVE(PhysicsVerbose, QueryImp_DirtyElementsGrid);
+						TArray<DirtyGridHashEntry> HashEntryForOverlappedCells;
+
+						auto AddHashEntry = [&](int32 QueryCellHash)
+						{
+							const DirtyGridHashEntry* HashEntry = CellHashToFlatArray.Find(QueryCellHash);
+							if (HashEntry)
+							{
+								HashEntryForOverlappedCells.Add(*HashEntry);
+							}
+							return true;
+						};
+
+						if constexpr (Query == EAABBQueryType::Overlap)
+						{
+							DoForOverlappedCells(QueryBounds, DirtyElementGridCellSize, DirtyElementGridCellSizeInv, AddHashEntry);
+						}
+						else if constexpr (Query == EAABBQueryType::Raycast)
+						{
+							DoForRaycastIntersectCells(GridStart, GridDir, GridLength, DirtyElementGridCellSize, DirtyElementGridCellSizeInv, AddHashEntry);
+						}
+						else if constexpr (Query == EAABBQueryType::Sweep)
+						{
+							DoForSweepIntersectCells(GridHalfExtents, GridStart, GridDir, GridLength, DirtyElementGridCellSize, DirtyElementGridCellSizeInv,
+								[&](FReal X, FReal Y)
+								{
+									int32 QueryCellHash = HashCoordinates(X, Y, DirtyElementGridCellSizeInv);
+									const DirtyGridHashEntry* HashEntry = CellHashToFlatArray.Find(QueryCellHash);
+									if (HashEntry)
+									{
+										HashEntryForOverlappedCells.Add(*HashEntry);
+									}
+								});
+						}
+
+						if (!DoForHitGridCellsAndOverflow(HashEntryForOverlappedCells, IntersectAndVisit))
+						{
+							return false;
+						}
+					}
+					else if (!VisitAllDirtyElements())
+					{
+						return false;
+					}
+				}
+				else if (!VisitAllDirtyElements())
+				{
+					return false;
 				}
 			}
 		}
@@ -3104,7 +3124,7 @@ private:
 		VectorRegister4Double Parallel;
 		VectorRegister4Double InvDirSimd;
 		VectorRegister4Double LengthSimd;
-		if constexpr (Query == EAABBQueryType::Raycast && std::is_same_v<Q, FReal>)
+		if constexpr (Query == EAABBQueryType::Raycast && std::is_same_v<Q, FRealDouble>)
 		{
 			StartSimd = VectorLoadDouble3(&Start.X);
 			DirSimd = VectorLoadDouble3(&Dir.X);
@@ -3144,7 +3164,7 @@ private:
 						return false;
 					}
 				}
-				else if constexpr (std::is_same_v<Q, FReal>)
+				else if constexpr (std::is_same_v<Q, FRealDouble>)
 				{
 					if (Leaf.RaycastFastSimd(StartSimd, CurData, Visitor, DirSimd, InvDirSimd, Parallel, LengthSimd) == false)
 					{
@@ -3165,7 +3185,7 @@ private:
 				{
 					bool bIntersect0, bIntersect1;
 					Q TOI0, TOI1;
-					if constexpr (Query == EAABBQueryType::Raycast && std::is_same_v<Q, FReal>)
+					if constexpr (Query == EAABBQueryType::Raycast && std::is_same_v<Q, FRealDouble>)
 					{
 						FAABBVectorizedDouble AABBVectorized(Node.ChildrenBounds[0]);
 						VectorRegister4Double TOISimd;

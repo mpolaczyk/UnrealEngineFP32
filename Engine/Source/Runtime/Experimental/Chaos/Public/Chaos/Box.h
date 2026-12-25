@@ -150,13 +150,17 @@ namespace Chaos
 		FORCEINLINE const TAABB<FReal, 3> BoundingBox() const
 		{
 			// LWC - necessary if T is different from FReal
-			return TAABB<FReal, 3>(AABB);
+			const TVector<T, 3>& Min = AABB.Min();
+			const TVector<T, 3>& Max = AABB.Max();
+			return TAABB<FReal, 3>(
+				TVector<FReal, 3>(static_cast<FReal>(Min.X), static_cast<FReal>(Min.Y), static_cast<FReal>(Min.Z)),
+				TVector<FReal, 3>(static_cast<FReal>(Max.X), static_cast<FReal>(Max.Y), static_cast<FReal>(Max.Z)));
 		}
 
 		// Apply a limit to the specified margin that prevents the box inverting
 		FORCEINLINE FReal ClampedMargin(FReal InMargin) const
 		{
-			FReal MaxMargin = 0.5f * AABB.Extents().Min();
+			FReal MaxMargin = static_cast<FReal>(0.5 * AABB.Extents().Min());
 			return FMath::Min(InMargin, MaxMargin);
 		}
 
@@ -389,7 +393,7 @@ namespace Chaos
 			VectorStoreFloat3(Direction, &DirectionVec3);
 			int32 VertexIndex = INDEX_NONE;
 			FVec3 SupportVert = AABB.SupportCore(DirectionVec3, InMargin, nullptr, VertexIndex);
-			return MakeVectorRegisterFloatFromDouble(MakeVectorRegister(SupportVert.X, SupportVert.Y, SupportVert.Z, 0.0));
+			return MakeVectorRegisterFloatFromDouble(MakeVectorRegisterDouble(SupportVert.X, SupportVert.Y, SupportVert.Z, 0.0));
 		}
 
 		FORCEINLINE_DEBUGGABLE TVector<T, d> SupportCoreScaled(const TVector<T, d>& Direction, const FReal InMargin, const TVector<T, d>& Scale, T* OutSupportDelta, int32& VertexIndex) const

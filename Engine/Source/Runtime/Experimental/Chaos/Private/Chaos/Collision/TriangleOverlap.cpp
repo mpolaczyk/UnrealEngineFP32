@@ -334,7 +334,7 @@ namespace Chaos
 		ZAxis = VectorLoadFloat3(Matrix.M[2]);
 
 		FVec3 Translation = Transform.GetTranslation();
-		Position = MakeVectorRegisterFloatFromDouble(VectorLoadDouble3(&Translation.X));
+		Position = MakeVectorRegisterFloatFromDouble(MakeVectorRegisterDouble(Translation.X, Translation.Y, Translation.Z, 0.0));
 
 		const VectorRegister4Float HalfExtents = VectorLoadFloat3(&HalfExtentsf.X);
 		XHalfExtent = VectorReplicate(HalfExtents, 0);
@@ -548,7 +548,7 @@ namespace Chaos
 
 	FORCEINLINE void FAABBSimd::Initialize(const FVec3& Translation, const FVec3f& HalfExtentsf)
 	{
-		Position = MakeVectorRegisterFloatFromDouble(VectorLoadDouble3(&Translation.X));
+		Position = MakeVectorRegisterFloatFromDouble(MakeVectorRegisterDouble(Translation.X, Translation.Y, Translation.Z, 0.0));
 		HalfExtents = VectorLoadFloat3(&HalfExtentsf.X);
 	}
 

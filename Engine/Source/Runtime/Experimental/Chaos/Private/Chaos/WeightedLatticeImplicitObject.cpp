@@ -22,16 +22,16 @@ FWeightedLatticeImplicitObject::FEmbeddingCoordinate::FEmbeddingCoordinate(const
 	{
 		static const FVec4 EvenPlaneTests[4] =
 		{
-			FVec4(-1., 1., -1., 0.),
-			FVec4(1., 1., 1., -2.),
-			FVec4(1., -1., -1., 0.),
-			FVec4(-1., -1., 1., 0.)
+			FVec4(FReal(-1), FReal(1), FReal(-1), FReal(0)),
+			FVec4(FReal(1), FReal(1), FReal(1), FReal(-2)),
+			FVec4(FReal(1), FReal(-1), FReal(-1), FReal(0)),
+			FVec4(FReal(-1), FReal(-1), FReal(1), FReal(0))
 		};
 
-		FReal PlaneTestValue = 0.;
+		FReal PlaneTestValue = FReal(0);
 		for (LocalTetrahedron = 0; LocalTetrahedron < 4; ++LocalTetrahedron)
 		{
-			PlaneTestValue = Dot4(EvenPlaneTests[LocalTetrahedron], Coord4);
+			PlaneTestValue = static_cast<FReal>(Dot4(EvenPlaneTests[LocalTetrahedron], Coord4));
 			if (PlaneTestValue >= 0.)
 			{
 				break;
@@ -40,19 +40,19 @@ FWeightedLatticeImplicitObject::FEmbeddingCoordinate::FEmbeddingCoordinate(const
 		switch (LocalTetrahedron)
 		{
 		case 0:
-			BarycentricCoordinate = FVec3(PlaneTestValue, 1. - Coord4[1], Coord4[0]);
+			BarycentricCoordinate = FVec3(PlaneTestValue, FReal(1) - Coord4[1], Coord4[0]);
 			break;
 		case 1:
-			BarycentricCoordinate = FVec3(PlaneTestValue, 1. - Coord4[2], 1. - Coord4[1]);
+			BarycentricCoordinate = FVec3(PlaneTestValue, FReal(1) - Coord4[2], FReal(1) - Coord4[1]);
 			break;
 		case 2:
 			BarycentricCoordinate = FVec3(PlaneTestValue, Coord4[2], Coord4[1]);
 			break;
 		case 3:
-			BarycentricCoordinate = FVec3(PlaneTestValue, 1. - Coord4[2], Coord4[1]);
+			BarycentricCoordinate = FVec3(PlaneTestValue, FReal(1) - Coord4[2], Coord4[1]);
 			break;
 		case 4:
-			BarycentricCoordinate = FVec3(-.5 * Dot4(EvenPlaneTests[3], Coord4), -.5 * Dot4(EvenPlaneTests[2], Coord4), -.5 * Dot4(EvenPlaneTests[1], Coord4));
+			BarycentricCoordinate = FVec3(FReal(-0.5) * static_cast<FReal>(Dot4(EvenPlaneTests[3], Coord4)), FReal(-0.5) * static_cast<FReal>(Dot4(EvenPlaneTests[2], Coord4)), FReal(-0.5) * static_cast<FReal>(Dot4(EvenPlaneTests[1], Coord4)));
 			break;
 		default:
 			check(false);
@@ -62,15 +62,15 @@ FWeightedLatticeImplicitObject::FEmbeddingCoordinate::FEmbeddingCoordinate(const
 	{
 		static const FVec4 OddPlaneTests[4] =
 		{
-			FVec4(-1., -1., -1., 1.),
-			FVec4(-1., 1., 1., -1.),
-			FVec4(1., -1., 1., -1.),
-			FVec4(1., 1., -1., -1.)
+			FVec4(FReal(-1), FReal(-1), FReal(-1), FReal(1)),
+			FVec4(FReal(-1), FReal(1), FReal(1), FReal(-1)),
+			FVec4(FReal(1), FReal(-1), FReal(1), FReal(-1)),
+			FVec4(FReal(1), FReal(1), FReal(-1), FReal(-1))
 		};
-		FReal PlaneTestValue = 0.;
+		FReal PlaneTestValue = FReal(0);
 		for (LocalTetrahedron = 0; LocalTetrahedron < 4; ++LocalTetrahedron)
 		{
-			PlaneTestValue = Dot4(OddPlaneTests[LocalTetrahedron], Coord4);
+			PlaneTestValue = static_cast<FReal>(Dot4(OddPlaneTests[LocalTetrahedron], Coord4));
 			if (PlaneTestValue >= 0.)
 			{
 				break;
@@ -82,16 +82,16 @@ FWeightedLatticeImplicitObject::FEmbeddingCoordinate::FEmbeddingCoordinate(const
 			BarycentricCoordinate = FVec3(PlaneTestValue, Coord4[0], Coord4[1]);
 			break;
 		case 1:
-			BarycentricCoordinate = FVec3(PlaneTestValue, 1. - Coord4[2], Coord4[0]);
+			BarycentricCoordinate = FVec3(PlaneTestValue, FReal(1) - Coord4[2], Coord4[0]);
 			break;
 		case 2:
-			BarycentricCoordinate = FVec3(PlaneTestValue, Coord4[1], 1. - Coord4[2]);
+			BarycentricCoordinate = FVec3(PlaneTestValue, Coord4[1], FReal(1) - Coord4[2]);
 			break;
 		case 3:
-			BarycentricCoordinate = FVec3(PlaneTestValue, 1. - Coord4[0], 1. - Coord4[1]);
+			BarycentricCoordinate = FVec3(PlaneTestValue, FReal(1) - Coord4[0], FReal(1) - Coord4[1]);
 			break;
 		case 4:
-			BarycentricCoordinate = FVec3(-.5 * Dot4(OddPlaneTests[1], Coord4), -.5 * Dot4(OddPlaneTests[0], Coord4), -.5 * Dot4(OddPlaneTests[2], Coord4));
+			BarycentricCoordinate = FVec3(FReal(-0.5) * static_cast<FReal>(Dot4(OddPlaneTests[1], Coord4)), FReal(-0.5) * static_cast<FReal>(Dot4(OddPlaneTests[0], Coord4)), FReal(-0.5) * static_cast<FReal>(Dot4(OddPlaneTests[2], Coord4)));
 			break;
 		default:
 			check(false);
@@ -102,15 +102,19 @@ FWeightedLatticeImplicitObject::FEmbeddingCoordinate::FEmbeddingCoordinate(const
 FMatrix FWeightedLatticeImplicitObject::FEmbeddingCoordinate::DeformationTransform(const TArrayND<FVec3, 3>& InDeformedPoints, const TUniformGrid<FReal, 3>& InGrid) const
 {
 	const TVec4<TVec3<int32>>& TetOffsets = TetrahedronOffsets();
-	auto TestOffsets = [this, &TetOffsets, &InGrid, &InDeformedPoints](const FMatrix& Transform)
+	auto ToVector3d = [](const FVec3& Value)
 	{
-		constexpr FReal Tolerance = 1e-3;
+		return FVector3d(Value.X, Value.Y, Value.Z);
+	};
+	auto TestOffsets = [this, &TetOffsets, &InGrid, &InDeformedPoints, &ToVector3d](const FMatrix& Transform)
+	{
+		constexpr FReal Tolerance = FReal(1e-3);
 		for (int32 VertId = 0; VertId < 4; ++VertId)
 		{
-			const FVec3 Node = InGrid.Node(CellIndex + TetOffsets[VertId]);
-			const FVec3 TransformedPoint = Transform.TransformPosition(Node);
-			const FVec3 DeformedPoint = InDeformedPoints(CellIndex + TetOffsets[VertId]);
-			const FReal DiffSq = (TransformedPoint - DeformedPoint).SquaredLength();
+			const FVector3d Node = ToVector3d(InGrid.Node(CellIndex + TetOffsets[VertId]));
+			const FVector3d TransformedPoint = Transform.TransformPosition(Node);
+			const FVector3d DeformedPoint = ToVector3d(InDeformedPoints(CellIndex + TetOffsets[VertId]));
+			const double DiffSq = (TransformedPoint - DeformedPoint).SquaredLength();
 			check(DiffSq < Tolerance);
 		}
 
@@ -119,10 +123,10 @@ FMatrix FWeightedLatticeImplicitObject::FEmbeddingCoordinate::DeformationTransfo
 	if (LocalTetrahedron < 4)
 	{
 		// These are the trirectangular tetrahedra (angles at corner are right angles)
-		const FVec3 Corner = InDeformedPoints(CellIndex + TetOffsets[0]);
-		const FVec3 Axis1 = InDeformedPoints(CellIndex + TetOffsets[1]) - Corner;
-		const FVec3 Axis2 = InDeformedPoints(CellIndex + TetOffsets[2]) - Corner;
-		const FVec3 Axis3 = InDeformedPoints(CellIndex + TetOffsets[3]) - Corner;
+		const FVector3d Corner = ToVector3d(InDeformedPoints(CellIndex + TetOffsets[0]));
+		const FVector3d Axis1 = ToVector3d(InDeformedPoints(CellIndex + TetOffsets[1])) - Corner;
+		const FVector3d Axis2 = ToVector3d(InDeformedPoints(CellIndex + TetOffsets[2])) - Corner;
+		const FVector3d Axis3 = ToVector3d(InDeformedPoints(CellIndex + TetOffsets[3])) - Corner;
 
 		FMatrix Result;
 
@@ -131,16 +135,16 @@ FMatrix FWeightedLatticeImplicitObject::FEmbeddingCoordinate::DeformationTransfo
 			switch (LocalTetrahedron)
 			{
 			case 0:
-				Result = FMatrix(Axis2 / InGrid.Dx().X, -Axis1 / InGrid.Dx().Y, Axis3 / InGrid.Dx().Z, FVec3(0, 0, 0));
+				Result = FMatrix(Axis2 / InGrid.Dx().X, -Axis1 / InGrid.Dx().Y, Axis3 / InGrid.Dx().Z, FVector3d::ZeroVector);
 				break;
 			case 1:
-				Result = FMatrix(-Axis3 / InGrid.Dx().X, -Axis2 / InGrid.Dx().Y, -Axis1 / InGrid.Dx().Z, FVec3(0, 0, 0));
+				Result = FMatrix(-Axis3 / InGrid.Dx().X, -Axis2 / InGrid.Dx().Y, -Axis1 / InGrid.Dx().Z, FVector3d::ZeroVector);
 				break;
 			case 2:
-				Result = FMatrix(-Axis3 / InGrid.Dx().X, Axis2 / InGrid.Dx().Y, Axis1 / InGrid.Dx().Z, FVec3(0, 0, 0));
+				Result = FMatrix(-Axis3 / InGrid.Dx().X, Axis2 / InGrid.Dx().Y, Axis1 / InGrid.Dx().Z, FVector3d::ZeroVector);
 				break;
 			case 3:
-				Result = FMatrix(Axis3 / InGrid.Dx().X, Axis2 / InGrid.Dx().Y, -Axis1 / InGrid.Dx().Z, FVec3(0, 0, 0));
+				Result = FMatrix(Axis3 / InGrid.Dx().X, Axis2 / InGrid.Dx().Y, -Axis1 / InGrid.Dx().Z, FVector3d::ZeroVector);
 				break;
 			default:
 				check(0);
@@ -151,44 +155,44 @@ FMatrix FWeightedLatticeImplicitObject::FEmbeddingCoordinate::DeformationTransfo
 			switch (LocalTetrahedron)
 			{
 			case 0:
-				Result = FMatrix(Axis1 / InGrid.Dx().X, Axis2 / InGrid.Dx().Y, Axis3 / InGrid.Dx().Z, FVec3(0, 0, 0));
+				Result = FMatrix(Axis1 / InGrid.Dx().X, Axis2 / InGrid.Dx().Y, Axis3 / InGrid.Dx().Z, FVector3d::ZeroVector);
 				break;
 			case 1:
-				Result = FMatrix(Axis2 / InGrid.Dx().X, -Axis3 / InGrid.Dx().Y, -Axis1 / InGrid.Dx().Z, FVec3(0, 0, 0));
+				Result = FMatrix(Axis2 / InGrid.Dx().X, -Axis3 / InGrid.Dx().Y, -Axis1 / InGrid.Dx().Z, FVector3d::ZeroVector);
 				break;
 			case 2:
-				Result = FMatrix(-Axis3 / InGrid.Dx().X, Axis1 / InGrid.Dx().Y, -Axis2 / InGrid.Dx().Z, FVec3(0, 0, 0));
+				Result = FMatrix(-Axis3 / InGrid.Dx().X, Axis1 / InGrid.Dx().Y, -Axis2 / InGrid.Dx().Z, FVector3d::ZeroVector);
 				break;
 			case 3:
-				Result = FMatrix(-Axis1 / InGrid.Dx().X, -Axis2 / InGrid.Dx().Y, Axis3 / InGrid.Dx().Z, FVec3(0, 0, 0));
+				Result = FMatrix(-Axis1 / InGrid.Dx().X, -Axis2 / InGrid.Dx().Y, Axis3 / InGrid.Dx().Z, FVector3d::ZeroVector);
 				break;
 			default:
 				check(0);
 			}
 		}
-		Result.SetOrigin(Corner - Result.TransformVector(InGrid.Node(CellIndex + TetOffsets[0])));
+		Result.SetOrigin(Corner - Result.TransformVector(ToVector3d(InGrid.Node(CellIndex + TetOffsets[0]))));
 		TestOffsets(Result);
 		return Result;
 	}
 	else
 	{
-		const FVec3& P0 = InDeformedPoints(CellIndex + TetOffsets[0]);
-		const FVec3& P1 = InDeformedPoints(CellIndex + TetOffsets[1]);
-		const FVec3& P2 = InDeformedPoints(CellIndex + TetOffsets[2]);
-		const FVec3& P3 = InDeformedPoints(CellIndex + TetOffsets[3]);
+		const FVector3d P0 = ToVector3d(InDeformedPoints(CellIndex + TetOffsets[0]));
+		const FVector3d P1 = ToVector3d(InDeformedPoints(CellIndex + TetOffsets[1]));
+		const FVector3d P2 = ToVector3d(InDeformedPoints(CellIndex + TetOffsets[2]));
+		const FVector3d P3 = ToVector3d(InDeformedPoints(CellIndex + TetOffsets[3]));
 
 		// These are the regular tetrahedra. 
 		if (((CellIndex.X + CellIndex.Y + CellIndex.Z) & 1) == 0)
 		{
-			FMatrix Result(.5 * (P0 + P3 - P1 - P2) / InGrid.Dx().X, .5 * (P0 + P1 - P2 - P3) / InGrid.Dx().Y, .5 * (P1 + P3 - P0 - P2) / InGrid.Dx().Z, FVec3(0, 0, 0));
-			Result.SetOrigin(P2 - Result.TransformVector(InGrid.Node(CellIndex + TetOffsets[2])));
+			FMatrix Result(.5 * (P0 + P3 - P1 - P2) / InGrid.Dx().X, .5 * (P0 + P1 - P2 - P3) / InGrid.Dx().Y, .5 * (P1 + P3 - P0 - P2) / InGrid.Dx().Z, FVector3d::ZeroVector);
+			Result.SetOrigin(P2 - Result.TransformVector(ToVector3d(InGrid.Node(CellIndex + TetOffsets[2]))));
 			TestOffsets(Result);
 			return Result;
 		}
 		else
 		{
-			FMatrix Result(.5 * (P0 + P1 - P2 - P3) / InGrid.Dx().X, .5 * (P1 + P2 - P0 - P3) / InGrid.Dx().Y, .5 * (P1 + P3 - P0 - P2) / InGrid.Dx().Z, FVec3(0, 0, 0));
-			Result.SetOrigin(P1 - Result.TransformVector(InGrid.Node(CellIndex + TetOffsets[1])));
+			FMatrix Result(.5 * (P0 + P1 - P2 - P3) / InGrid.Dx().X, .5 * (P1 + P2 - P0 - P3) / InGrid.Dx().Y, .5 * (P1 + P3 - P0 - P2) / InGrid.Dx().Z, FVector3d::ZeroVector);
+			Result.SetOrigin(P1 - Result.TransformVector(ToVector3d(InGrid.Node(CellIndex + TetOffsets[1]))));
 			TestOffsets(Result);
 			return Result;
 		}
@@ -289,7 +293,9 @@ void FWeightedLatticeImplicitObject::DeformPoints(const TArray<FTransform>& Rela
 					const FVec3 UndeformedPos = Grid.Node(Index);
 					for (int32 InfluenceIdx = 0; InfluenceIdx < InfluenceData.NumInfluences; ++InfluenceIdx)
 					{
-						NewPos += InfluenceData.BoneWeights[InfluenceIdx] * BoneTransforms[InfluenceData.BoneIndices[InfluenceIdx]].TransformPosition(UndeformedPos);
+						const FVector3d EnginePosition = BoneTransforms[InfluenceData.BoneIndices[InfluenceIdx]].TransformPosition(FVector3d(UndeformedPos.X, UndeformedPos.Y, UndeformedPos.Z));
+						const FVec3 TransformedPosition(static_cast<FReal>(EnginePosition.X), static_cast<FReal>(EnginePosition.Y), static_cast<FReal>(EnginePosition.Z));
+						NewPos += InfluenceData.BoneWeights[InfluenceIdx] * TransformedPosition;
 					}
 					bSpatialDirty = FVec3::DistSquared(DeformedPoints(Index), NewPos) > UE_SMALL_NUMBER * UE_SMALL_NUMBER;
 					DeformedPoints(Index) = NewPos;
@@ -432,7 +438,7 @@ bool FWeightedLatticeImplicitObject::GetEmbeddingCoordinates(const FVec3& Deform
 	FReal IntersectionTestRadius = 0.;
 	
 	// Keep increasing intersection test radius until find something.
-	const FReal IntersectionTestRadiusBase = bInLocalBoundingBox ? 0. : LocalBoundingBox.SignedDistance(DeformedPoint);
+	const FReal IntersectionTestRadiusBase = bInLocalBoundingBox ? FReal(0) : static_cast<FReal>(LocalBoundingBox.SignedDistance(DeformedPoint));
 	FReal IntersectionTestRadiusExpand= Grid.Dx().GetMax();
 	constexpr int32 MaxIterativeQueries = 5;
 	int32 IterativeQueryCount = 0;
@@ -691,7 +697,12 @@ FReal TWeightedLatticeImplicitObject<TConcrete>::PhiWithNormalAndSurfacePoint(co
 		if (NormalLen < UE_SMALL_NUMBER)
 		{
 			const FMatrix Transform = Coordinate.DeformationTransform(DeformedPoints, Grid);
-			Normal = Transform.TransformVector(MinNormalUndeformed.GetSafeNormal());
+			const FVector3d EngineNormal = Transform.TransformVector(FVector3d(
+				MinNormalUndeformed.X, MinNormalUndeformed.Y, MinNormalUndeformed.Z).GetSafeNormal());
+			Normal = FVec3(
+				static_cast<FReal>(EngineNormal.X),
+				static_cast<FReal>(EngineNormal.Y),
+				static_cast<FReal>(EngineNormal.Z));
 			Normal.SafeNormalize();
 		}
 		else
@@ -789,8 +800,8 @@ void FWeightedLatticeImplicitObjectBuilder::GenerateGrid(const int32 GridResolut
 	const FReal Dx = Extents.GetMax() / DesiredGridResolutionNoPad;
 	TVec3<int32> Cells(FMath::CeilToInt32(Extents.X / Dx), FMath::CeilToInt32(Extents.Y / Dx), FMath::CeilToInt32(Extents.Z / Dx));
 	Cells = Cells.ComponentwiseMax(TVec3<int32>(1, 1, 1));
-	const FVec3 MinCornerAdjusted = ObjectBBox.Min() - Dx * FVec3(1.) * .5; // Want bbox corners to be at cell centers.
-	const FVec3 MaxCornerAdjusted = ObjectBBox.Min() + FVec3((FReal)Cells.X + .5, (FReal)Cells.Y, (FReal)Cells.Z) * Dx;
+	const FVec3 MinCornerAdjusted = ObjectBBox.Min() - Dx * FVec3(FReal(1)) * FReal(0.5); // Want bbox corners to be at cell centers.
+	const FVec3 MaxCornerAdjusted = ObjectBBox.Min() + FVec3(FReal(Cells.X) + FReal(0.5), FReal(Cells.Y), FReal(Cells.Z)) * Dx;
 	Grid = TUniformGrid<FReal, 3>(ObjectBBox.Min(), MaxCornerAdjusted, Cells, NumGhostCells);
 
 	BoneData.Reset();

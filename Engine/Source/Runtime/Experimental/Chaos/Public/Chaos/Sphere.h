@@ -128,8 +128,9 @@ namespace Chaos
 				}
 				return MakePair(TVector<T, d>(-DistanceProjected * Direction + StartPoint), true);
 			}
-			T Root1 = -DistanceProjected + sqrt(UnderRoot);
-			T Root2 = -DistanceProjected - sqrt(UnderRoot);
+			const T Root = static_cast<T>(sqrt(UnderRoot));
+			T Root1 = -DistanceProjected + Root;
+			T Root2 = -DistanceProjected - Root;
 			if (Root1 < 0 || Root1 > Length)
 			{
 				if (Root2 < 0 || Root2 > Length)
@@ -159,9 +160,10 @@ namespace Chaos
 			{
 				return Center;
 			}
-			const TVector<T,d> Normalized = Direction / sqrt(SizeSqr);
+			const T Size = static_cast<T>(sqrt(SizeSqr));
+			const TVector<T,d> Normalized = Direction / Size;
 
-			return Center + Normalized * (GetRadiusf() + Thickness);
+			return Center + Normalized * (static_cast<T>(GetRadiusf()) + Thickness);
 		}
 
 		FORCEINLINE const TVector<T, d> SupportCore(const TVector<T, d>& Direction, const FReal InMargin, FReal* OutSupportDelta, int32& VertexIndex) const

@@ -336,8 +336,9 @@ public:
 	template <typename SQVisitor>
 	bool RaycastFastSimd(const VectorRegister4Double& Start, FQueryFastData& CurData, SQVisitor& Visitor, const VectorRegister4Double& Dir, const VectorRegister4Double& InvDir, const VectorRegister4Double& Parallel, const VectorRegister4Double& Length) const
 	{
-		FVec3 StartReal;
-		VectorStoreDouble3(Start, &StartReal[0]);
+		TVector<FRealDouble, 3> StartDouble;
+		VectorStoreDouble3(Start, &StartDouble[0]);
+		const TVector<T, d> StartReal(StartDouble);
 		return RaycastImp(StartReal, CurData, Visitor, CurData.Dir, CurData.InvDir, CurData.bParallel);
 	}
 

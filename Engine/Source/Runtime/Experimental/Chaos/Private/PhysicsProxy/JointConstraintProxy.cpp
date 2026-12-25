@@ -53,8 +53,10 @@ void FJointConstraintPhysicsProxy::BufferPhysicsResults(FDirtyJointConstraintDat
 		Buffer.OutputData.bIsBroken = !Constraint_PT->IsConstraintEnabled();
 		Buffer.OutputData.bIsViolating = Constraint_PT->IsConstraintViolating();
 		Buffer.OutputData.bDriveTargetChanged = Constraint_PT->IsDriveTargetChanged();
-		Buffer.OutputData.Force = Constraint_PT->GetLinearImpulse();
-		Buffer.OutputData.Torque = Constraint_PT->GetAngularImpulse();
+		const FVec3 LinearImpulse = Constraint_PT->GetLinearImpulse();
+		const FVec3 AngularImpulse = Constraint_PT->GetAngularImpulse();
+		Buffer.OutputData.Force = FVector(LinearImpulse.X, LinearImpulse.Y, LinearImpulse.Z);
+		Buffer.OutputData.Torque = FVector(AngularImpulse.X, AngularImpulse.Y, AngularImpulse.Z);
 		Buffer.OutputData.LinearViolation = Constraint_PT->GetLinearViolation();
 		Buffer.OutputData.AngularViolation = Constraint_PT->GetAngularViolation();
 
@@ -93,7 +95,7 @@ static void FixConnectorTransformsForRoot(const FParticlePair& OriginalHandles, 
 	{
 		if (OriginalHandles[Index] && RootHandles[Index] && RootHandles[Index] != OriginalHandles[Index])
 		{
-			const FTransform TransformOffset = OriginalHandles[Index]->GetTransformXR().GetRelativeTransform(RootHandles[Index]->GetTransformXR());
+			const auto TransformOffset = OriginalHandles[Index]->GetTransformXR().GetRelativeTransform(RootHandles[Index]->GetTransformXR());
 			InOutTransformsToFix[Index] *= TransformOffset;
 		}
 	}

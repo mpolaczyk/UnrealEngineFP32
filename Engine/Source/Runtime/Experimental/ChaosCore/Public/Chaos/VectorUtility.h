@@ -215,9 +215,9 @@ namespace Chaos::Private
 		const VectorRegister4Float VecY = VectorReplicate(Vec, 1);
 		const VectorRegister4Float VecZ = VectorReplicate(Vec, 2);
 
-		const VectorRegister4Float R0 = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(M.M[0][0], M.M[0][1], M.M[0][2], 0.0));
-		const VectorRegister4Float R1 = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(M.M[1][0], M.M[1][1], M.M[1][2], 0.0));
-		const VectorRegister4Float R2 = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(M.M[2][0], M.M[2][1], M.M[2][2], 0.0));
+		const VectorRegister4Float R0 = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(static_cast<double>(M.M[0][0]), static_cast<double>(M.M[0][1]), static_cast<double>(M.M[0][2]), 0.0));
+		const VectorRegister4Float R1 = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(static_cast<double>(M.M[1][0]), static_cast<double>(M.M[1][1]), static_cast<double>(M.M[1][2]), 0.0));
+		const VectorRegister4Float R2 = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(static_cast<double>(M.M[2][0]), static_cast<double>(M.M[2][1]), static_cast<double>(M.M[2][2]), 0.0));
 		return VectorMultiplyAdd(R0, VecX, VectorMultiplyAdd(R1, VecY, VectorMultiply(R2, VecZ)));
 	}
 

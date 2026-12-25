@@ -450,6 +450,7 @@ namespace Utilities
 			return nullptr;
 		}
 
+		const TRigidTransform<FReal, 3> ChaosTransform(NewTransform);
 		const EImplicitObjectType OuterType = InObject->GetType();
 
 		if(GetInnerType(OuterType) == ImplicitObjectType::Transformed)
@@ -459,7 +460,7 @@ namespace Utilities
 			// Likely need to expand the copy functions to handle deep copy wrappers but not concrete geoms
 			Chaos::FImplicitObjectPtr NewTransformed = InObject->DeepCopyGeometry();
 			TImplicitObjectTransformed<FReal, 3>* InnerTransformed = static_cast<TImplicitObjectTransformed<FReal, 3>*>(NewTransformed.GetReference());
-			InnerTransformed->SetTransform(NewTransform);
+			InnerTransformed->SetTransform(ChaosTransform);
 
 			return MoveTemp(NewTransformed);
 		}
@@ -467,7 +468,7 @@ namespace Utilities
 		{
 			// Shallow copy the inner object and wrap it in a new transformed
 			Chaos::FImplicitObjectPtr NewInnerObject = InObject->CopyGeometry();
-			return MakeImplicitObjectPtr<TImplicitObjectTransformed<FReal, 3>>(MoveTemp(NewInnerObject), NewTransform);
+			return MakeImplicitObjectPtr<TImplicitObjectTransformed<FReal, 3>>(MoveTemp(NewInnerObject), ChaosTransform);
 		}
 	}
 }

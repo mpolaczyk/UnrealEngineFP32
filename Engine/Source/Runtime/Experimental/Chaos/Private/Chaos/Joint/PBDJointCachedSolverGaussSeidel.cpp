@@ -1245,9 +1245,9 @@ void FPBDJointCachedSolver::InitRotationConstraintsSimd(
 	FPBDJointUtilities::DecomposeSwingTwistLocal(ConnectorRs[0], ConnectorRs[1], R01Swing, R01Twist);
 	const FRotation3 R0Swing = ConnectorRs[0] * R01Swing;
 	Axes[2] = R0Swing * FJointConstants::Swing1Axis();
-	Angles[2] = 4.0 * FMath::Atan2(R01Swing.Z, (FReal)(1. + R01Swing.W));
+	Angles[2] = static_cast<FReal>(4.0 * FMath::Atan2(R01Swing.Z, (FReal)(1. + R01Swing.W)));
 	Axes[1] = R0Swing * FJointConstants::Swing2Axis();
-	Angles[1] = 4.0 * FMath::Atan2(R01Swing.Y, (FReal)(1. + R01Swing.W));
+	Angles[1] = static_cast<FReal>(4.0 * FMath::Atan2(R01Swing.Y, (FReal)(1. + R01Swing.W)));
 
 	RotationConstraints.ConstraintRestitution = FVec3(JointSettings.TwistRestitution, JointSettings.SwingRestitution, JointSettings.SwingRestitution);
 
@@ -1384,13 +1384,13 @@ void FPBDJointCachedSolver::InitPyramidSwingConstraint(
 	if (bApplySwing1)
 	{
 		const FVec3 SwingAxis = R0Swing * FJointConstants::Swing1Axis();
-		const FReal SwingAngle = 4.0 * FMath::Atan2(R01Swing.Z, (FReal)(1. + R01Swing.W));
+		const FReal SwingAngle = static_cast<FReal>(4.0 * FMath::Atan2(R01Swing.Z, (FReal)(1. + R01Swing.W)));
 		InitRotationConstraintDatas(JointSettings, (int32)EJointAngularConstraintIndex::Swing1, SwingAxis, SwingAngle, JointSettings.SwingRestitution, Dt, true);
 	}
 	if (bApplySwing2)
 	{
 		const FVec3 SwingAxis = R0Swing * FJointConstants::Swing2Axis();
-		const FReal SwingAngle = 4.0 * FMath::Atan2(R01Swing.Y, (FReal)(1. + R01Swing.W));
+		const FReal SwingAngle = static_cast<FReal>(4.0 * FMath::Atan2(R01Swing.Y, (FReal)(1. + R01Swing.W)));
 		InitRotationConstraintDatas(JointSettings, (int32)EJointAngularConstraintIndex::Swing2, SwingAxis, SwingAngle, JointSettings.SwingRestitution, Dt, true);
 	}
 }
@@ -2087,7 +2087,11 @@ void FPBDJointCachedSolver::ApplyRotationProjectionSimd(
 				}
 				else
 				{
-					PositionConstraintsArms1 = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(PositionConstraints.Data.ConstraintArms[CIndex][1][0], PositionConstraints.Data.ConstraintArms[CIndex][1][1], PositionConstraints.Data.ConstraintArms[CIndex][1][2], 0.0));
+					PositionConstraintsArms1 = MakeVectorRegisterFloat(
+						static_cast<float>(PositionConstraints.Data.ConstraintArms[CIndex][1][0]),
+						static_cast<float>(PositionConstraints.Data.ConstraintArms[CIndex][1][1]),
+						static_cast<float>(PositionConstraints.Data.ConstraintArms[CIndex][1][2]),
+						0.0f);
 				}
 				DP1 = VectorMultiplyAdd(AngularProjection, VectorCross(DR1, PositionConstraintsArms1), DP1);
 			}

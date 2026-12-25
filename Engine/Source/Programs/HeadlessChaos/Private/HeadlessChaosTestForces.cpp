@@ -6,14 +6,38 @@
 #include "HeadlessChaos.h"
 #include "HeadlessChaosTestUtility.h"
 #include "Modules/ModuleManager.h"
+#include "Chaos/AABB.h"
+#include "Chaos/Evolution/SolverBody.h"
 #include "Chaos/PBDRigidsEvolution.h"
 #include "Chaos/PBDRigidParticles.h"
 #include "Chaos/PBDRigidsEvolutionGBF.h"
 #include "Chaos/Sphere.h"
 #include "Chaos/Utilities.h"
 
+#include <type_traits>
+#include <utility>
+
 namespace ChaosTest
 {
+	using FExpectedChaosReal = std::conditional_t<UE_FP32_CHAOS_REAL == 1, Chaos::FRealSingle, Chaos::FRealDouble>;
+	using FParticlePositionArray = decltype(std::declval<Chaos::TPBDRigidParticles<Chaos::FReal, 3>&>().AllX());
+
+	static_assert(std::is_same_v<Chaos::FReal, FExpectedChaosReal>);
+	static_assert(std::is_same_v<Chaos::FRealDouble, double>);
+	static_assert(std::is_same_v<Chaos::FRealSingle, float>);
+	static_assert(std::is_same_v<Chaos::FVec3, Chaos::TVector<Chaos::FReal, 3>>);
+	static_assert(std::is_same_v<Chaos::FAABB3, Chaos::TAABB<Chaos::FReal, 3>>);
+	static_assert(std::is_same_v<FParticlePositionArray, TArray<Chaos::TVector<Chaos::FReal, 3>>&>);
+	static_assert(std::is_same_v<Chaos::FSolverVec3, Chaos::TVector<Chaos::FSolverReal, 3>>);
+	static_assert(std::is_same_v<Chaos::FVec3f, Chaos::TVector<float, 3>>);
+	static_assert(std::is_same_v<Chaos::FRotation3f, Chaos::TRotation<float, 3>>);
+	static_assert(std::is_same_v<Chaos::FRigidTransform3f, Chaos::TRigidTransform<float, 3>>);
+	static_assert(std::is_same_v<Chaos::FAABB3f, Chaos::TAABB<float, 3>>);
+	static_assert(std::is_same_v<FVector, FVector3d>);
+#if !CHAOS_CONSTRAINTSOLVER_LOWPRECISION
+	static_assert(std::is_same_v<Chaos::FSolverReal, Chaos::FReal>);
+#endif
+
 	template<typename T>
 	TVector<T, 3> IntegrateBoundaryVelocity(const TVector<T, 3>& V, const TVector<T, 3>& Acceleration,
 		const TVector<T, 3>& Impulse, T LinearMultiplier, T Dt)

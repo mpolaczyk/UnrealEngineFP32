@@ -105,7 +105,7 @@ namespace Chaos
 		{
 			FLatentDrawCommand Command;
 			Command.LineStart = Center;
-			Command.Radius = Radius;
+			Command.Radius = static_cast<FReal>(Radius);
 			Command.Color = Color;
 			Command.Segments = Segments;
 			Command.bPersistentLines = bPersistentLines;

@@ -131,7 +131,7 @@ namespace Chaos::Raycasts
 					for (int CurIdx = 0; CurIdx < 3; ++CurIdx)
 					{
 						TVector<FReal, d> End = GeomStart;
-						End[CurIdx] = End[CurIdx] == AabbMin[CurIdx] ? AabbMax[CurIdx] : AabbMin[CurIdx];
+						End[CurIdx] = End[CurIdx] == static_cast<FReal>(AabbMin[CurIdx]) ? static_cast<FReal>(AabbMax[CurIdx]) : static_cast<FReal>(AabbMin[CurIdx]);
 						FCoreCapsule Capsule(GeomStart, End, FRealSingle(RayThickness));
 						if (Capsule.Raycast(RayStart, RayDir, RayLength, 0, CornerTimes[CurIdx], CornerPositions[CurIdx], CornerNormals[CurIdx]))
 						{
@@ -399,5 +399,5 @@ namespace Chaos::Raycasts
 
 	// These methods are in the cpp because of cycles. Explicitly instantiate the used ones (taken from explicit instantiations of AABB)
 	template bool RayAabb<Chaos::FRealSingle, 3>(const TVector<FReal, 3>&, const TVector<FReal, 3>&, const FReal, const FReal, const TVector<FRealSingle, 3>&, const TVector<FRealSingle, 3>&, FReal&, TVector<FReal, 3>&, TVector<FReal, 3>&, int32&);
-	template bool RayAabb<Chaos::FReal, 3>(const TVector<FReal, 3>&, const TVector<FReal, 3>&, const FReal, const FReal, const TVector<FReal, 3>&, const TVector<FReal, 3>&, FReal&, TVector<FReal, 3>&, TVector<FReal, 3>&, int32&);
+	template bool RayAabb<Chaos::FRealDouble, 3>(const TVector<FReal, 3>&, const TVector<FReal, 3>&, const FReal, const FReal, const TVector<FRealDouble, 3>&, const TVector<FRealDouble, 3>&, FReal&, TVector<FReal, 3>&, TVector<FReal, 3>&, int32&);
 } // Chaos::Raycasts

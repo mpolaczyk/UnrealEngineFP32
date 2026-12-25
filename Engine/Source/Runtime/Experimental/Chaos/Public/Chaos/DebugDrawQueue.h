@@ -5,6 +5,7 @@
 #include "Chaos/ChaosDebugDrawDeclares.h"
 #include "Chaos/AABB.h"
 #include "Chaos/DebugDrawCommand.h"
+#include "Chaos/EngineConversions.h"
 #include "Containers/List.h"
 #include "Math/Vector.h"
 #include "Math/Color.h"
@@ -231,6 +232,60 @@ public:
 		}
 	}
 
+	template<typename T>
+	void DrawDebugPoint(const TVector<T, 3>& Position, const FColor& Color, bool bPersistentLines, float LifeTime, uint8 DepthPriority, float Thickness)
+	{
+		DrawDebugPoint(EngineConversions::ToEngineVector(Position), Color, bPersistentLines, LifeTime, DepthPriority, Thickness);
+	}
+
+	template<typename T>
+	void DrawDebugLine(const TVector<T, 3>& LineStart, const TVector<T, 3>& LineEnd, const FColor& Color, bool bPersistentLines = false, float LifeTime = -1.f, uint8 DepthPriority = 0, float Thickness = 0.f)
+	{
+		DrawDebugLine(EngineConversions::ToEngineVector(LineStart), EngineConversions::ToEngineVector(LineEnd), Color, bPersistentLines, LifeTime, DepthPriority, Thickness);
+	}
+
+	template<typename T>
+	void DrawDebugDirectionalArrow(const TVector<T, 3>& LineStart, const TVector<T, 3>& LineEnd, float ArrowSize, const FColor& Color, bool bPersistentLines = false, float LifeTime = -1.f, uint8 DepthPriority = 0, float Thickness = 0.f)
+	{
+		DrawDebugDirectionalArrow(EngineConversions::ToEngineVector(LineStart), EngineConversions::ToEngineVector(LineEnd), ArrowSize, Color, bPersistentLines, LifeTime, DepthPriority, Thickness);
+	}
+
+	template<typename T>
+	void DrawDebugCoordinateSystem(const TVector<T, 3>& Position, const FRotator& AxisRot, FReal Scale, bool bPersistentLines = false, float LifeTime = -1.f, uint8 DepthPriority = 0, float Thickness = 0.f)
+	{
+		DrawDebugCoordinateSystem(EngineConversions::ToEngineVector(Position), AxisRot, Scale, bPersistentLines, LifeTime, DepthPriority, Thickness);
+	}
+
+	template<typename T>
+	void DrawDebugSphere(const TVector<T, 3>& Center, FReal Radius, int32 Segments, const FColor& Color, bool bPersistentLines = false, float LifeTime = -1.f, uint8 DepthPriority = 0, float Thickness = 0.f)
+	{
+		DrawDebugSphere(EngineConversions::ToEngineVector(Center), Radius, Segments, Color, bPersistentLines, LifeTime, DepthPriority, Thickness);
+	}
+
+	template<typename T, typename RotationType>
+	void DrawDebugBox(const TVector<T, 3>& Center, const TVector<T, 3>& Extent, const RotationType& Rotation, const FColor& Color, bool bPersistentLines, float LifeTime, uint8 DepthPriority, float Thickness)
+	{
+		DrawDebugBox(EngineConversions::ToEngineVector(Center), EngineConversions::ToEngineVector(Extent), EngineConversions::ToEngineRotation(Rotation), Color, bPersistentLines, LifeTime, DepthPriority, Thickness);
+	}
+
+	template<typename T>
+	void DrawDebugString(const TVector<T, 3>& TextLocation, const FString& Text, class AActor* TestBaseActor, const FColor& Color, float Duration, bool bDrawShadow, float FontScale)
+	{
+		DrawDebugString(EngineConversions::ToEngineVector(TextLocation), Text, TestBaseActor, Color, Duration, bDrawShadow, FontScale);
+	}
+
+	template<typename T, typename YAxisType, typename ZAxisType>
+	void DrawDebugCircle(const TVector<T, 3>& Center, FReal Radius, int32 Segments, const FColor& Color, bool bPersistentLines, float LifeTime, uint8 DepthPriority, float Thickness, const YAxisType& YAxis, const ZAxisType& ZAxis, bool bDrawAxis)
+	{
+		DrawDebugCircle(EngineConversions::ToEngineVector(Center), Radius, Segments, Color, bPersistentLines, LifeTime, DepthPriority, Thickness, EngineConversions::ToEngineVector(YAxis), EngineConversions::ToEngineVector(ZAxis), bDrawAxis);
+	}
+
+	template<typename T, typename RotationType>
+	void DrawDebugCapsule(const TVector<T, 3>& Center, FReal HalfHeight, FReal Radius, const RotationType& Rotation, const FColor& Color, bool bPersistentLines, float LifeTime, uint8 DepthPriority, float Thickness)
+	{
+		DrawDebugCapsule(EngineConversions::ToEngineVector(Center), HalfHeight, Radius, EngineConversions::ToEngineRotation(Rotation), Color, bPersistentLines, LifeTime, DepthPriority, Thickness);
+	}
+
 	void SetEnabled(bool bInEnabled)
 	{
 		FScopeLock Lock(&CommandQueueCS);
@@ -311,7 +366,7 @@ private:
 		if (bChaosDebugDraw_UseNewQueue)
 		{
 			ChaosDD::Private::FChaosDDFrameWriter DDWriter = ChaosDD::Private::FChaosDDContext::Get().GetWriter();
-			return DDWriter.GetDrawRegion().W;
+			return static_cast<FReal>(DDWriter.GetDrawRegion().W);
 		}
 
 		return RadiusOfInterest;
@@ -344,7 +399,9 @@ private:
 		if (bChaosDebugDraw_UseNewQueue)
 		{
 			ChaosDD::Private::FChaosDDFrameWriter DDWriter = ChaosDD::Private::FChaosDDContext::Get().GetWriter();
-			return DDWriter.IsInDrawRegion(FBox3d(Bounds.Min(), Bounds.Max()));
+			const FVec3& Min = Bounds.Min();
+			const FVec3& Max = Bounds.Max();
+			return DDWriter.IsInDrawRegion(FBox3d(FVector3d(Min.X, Min.Y, Min.Z), FVector3d(Max.X, Max.Y, Max.Z)));
 		}
 		return Bounds.ThickenSymmetrically(FVec3(RadiusOfInterest)).Contains(CenterOfInterest);
 	}
@@ -354,7 +411,7 @@ private:
 		if (bChaosDebugDraw_UseNewQueue)
 		{
 			ChaosDD::Private::FChaosDDFrameWriter DDWriter = ChaosDD::Private::FChaosDDContext::Get().GetWriter();
-			if (DDWriter.IsInDrawRegion(Position))
+			if (DDWriter.IsInDrawRegion(FVector(Position.X, Position.Y, Position.Z)))
 			{
 				return DDWriter.AddToCost(Cost);
 			}
@@ -366,7 +423,7 @@ private:
 		// way that has issues with timing in async mode.
 		if (bChaosDebugDraw_UseLegacyQueue)
 		{
-			if (IsInRegionOfInterest(Position))
+			if (IsInRegionOfInterest(FVector(Position.X, Position.Y, Position.Z)))
 			{
 				RequestedCommandCost += Cost;
 				return IsInBudget();

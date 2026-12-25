@@ -164,7 +164,7 @@ inline TV RowMaj3x3Multiply(const T* A, const TV& x)
 	{
 		for (int32 j = 0; j < 3; j++) 
 		{
-			Result[i] += A[3 * i + j] * x[j];
+			Result[i] += static_cast<decltype(Result[i] + 0)>(A[3 * i + j] * x[j]);
 		}
 	}
 	return Result;

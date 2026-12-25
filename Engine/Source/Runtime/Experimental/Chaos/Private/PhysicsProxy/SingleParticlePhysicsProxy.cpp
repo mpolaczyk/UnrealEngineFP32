@@ -18,9 +18,14 @@
 #include "Chaos/PullPhysicsDataImp.h"
 #include "RewindData.h"
 #include "Chaos/DebugDrawQueue.h"
+#include "Chaos/EngineConversions.h"
 
 namespace Chaos
 {
+	namespace
+	{
+		using namespace EngineConversions;
+	}
 
 // This allows forcing the game thread/actor to get or not get transform updates from the simulation result for
 // kinematics - noting that they may already have been set in the SetKinematicTransform function.
@@ -278,7 +283,7 @@ template <typename T>
 void BufferPhysicsResultsImp(Chaos::FDirtyRigidParticleData& PullData, T* Particle)
 {
 	PullData.X = Particle->GetX();
-	PullData.R = Particle->GetR();
+	PullData.R = ToEngineRotation(Particle->GetR());
 	PullData.V = Particle->GetV();
 	PullData.W = Particle->GetW();
 	PullData.ObjectState = Particle->ObjectState();
@@ -443,9 +448,9 @@ bool FSingleParticlePhysicsProxy::PullFromPhysicsState(const Chaos::FDirtyRigidP
 							if (RenderInterpolationCVars::bRenderInterpDebugDraw)
 							{
 								const FVector ZOffset = FVector(0,0, RenderInterpolationCVars::RenderInterpDebugDrawZOffset);
-								Chaos::FDebugDrawQueue::GetInstance().DrawDebugDirectionalArrow(ZOffset + (Target - InterpData->GetErrorX(LerpAlpha)), ZOffset + Target, 1, FColor::Blue, false, 5.0f, 0, 0.5f);
-								Chaos::FDebugDrawQueue::GetInstance().DrawDebugDirectionalArrow(ZOffset + InterpData->GetErrorVelocitySmoothingX(LerpAlpha), ZOffset + Target, 1, FColor::Blue, false, 5.0f, 0, 0.5f);
-								Chaos::FDebugDrawQueue::GetInstance().DrawDebugBox(ZOffset + Target, FVector(2, 1, 1), Rigid->R(), FColor::Cyan, false, 5.f, 0, 0.25f);
+												Chaos::FDebugDrawQueue::GetInstance().DrawDebugDirectionalArrow(ZOffset + ToEngineVector(Target - InterpData->GetErrorX(LerpAlpha)), ZOffset + ToEngineVector(Target), 1, FColor::Blue, false, 5.0f, 0, 0.5f);
+												Chaos::FDebugDrawQueue::GetInstance().DrawDebugDirectionalArrow(ZOffset + ToEngineVector(InterpData->GetErrorVelocitySmoothingX(LerpAlpha)), ZOffset + ToEngineVector(Target), 1, FColor::Blue, false, 5.0f, 0, 0.5f);
+												Chaos::FDebugDrawQueue::GetInstance().DrawDebugBox(ZOffset + ToEngineVector(Target), FVector(2, 1, 1), ToEngineRotation(Rigid->R()), FColor::Cyan, false, 5.f, 0, 0.25f);
 							}
 #endif // CHAOS_DEBUG_DRAW
 
@@ -458,14 +463,20 @@ bool FSingleParticlePhysicsProxy::PullFromPhysicsState(const Chaos::FDirtyRigidP
 					bNeedUpdateShapeBounds = true;
 				}
 
-				if (const FQuat* Prev = LerpHelper(PullData.R, ProxyTimestamp->OverWriteR))
+				const FRotation3& OverwriteRotation = ProxyTimestamp->OverWriteR.Value;
+				const FQuat OverwriteR(OverwriteRotation.X, OverwriteRotation.Y, OverwriteRotation.Z, OverwriteRotation.W);
+				const int32 OverwriteRTimestamp = ProxyTimestamp->OverWriteR.Timestamp;
+				const FQuat* PrevR = OverwriteRTimestamp <= SolverSyncTimestamp
+					? (OverwriteRTimestamp < SolverSyncTimestamp ? &PullData.R : &OverwriteR)
+					: nullptr;
+				if (const FQuat* Prev = PrevR)
 				{
 					FQuat Target = FMath::Lerp(*Prev, NextPullData->R, LerpAlpha);
 					if (bIsReplicationErrorSmoothing)
 					{
 						Target = Target * InterpData->GetErrorR(LerpAlpha); // Add rotational error offset in local space
 					}
-					Rigid->SetR(Target, false);
+					Rigid->SetR(ToChaosRotation(Target), false);
 					bNeedUpdateShapeBounds = true;
 				}
 				
@@ -473,25 +484,25 @@ bool FSingleParticlePhysicsProxy::PullFromPhysicsState(const Chaos::FDirtyRigidP
 				if (RenderInterpolationCVars::bRenderInterpDebugDraw)
 				{
 					const FVector ZOffset = FVector(0, 0, RenderInterpolationCVars::RenderInterpDebugDrawZOffset);
-					Chaos::FDebugDrawQueue::GetInstance().DrawDebugBox(ZOffset + NextPullData->X, FVector(2, 1, 1), NextPullData->R, FColor::Yellow, false, 5.f, 0, 0.5f);
-					Chaos::FDebugDrawQueue::GetInstance().DrawDebugDirectionalArrow(ZOffset + PullData.X, ZOffset + NextPullData->X, 0.5f, FColor::Yellow, false, 5.0f, 0, 0.5f);
-					Chaos::FDebugDrawQueue::GetInstance().DrawDebugBox(ZOffset + Rigid->X(), FVector(2, 1, 1), Rigid->R(), DirectionalDecayPerformed ? FColor::Cyan : FColor::Green, false, 5.f, 0, 0.5f);
+					Chaos::FDebugDrawQueue::GetInstance().DrawDebugBox(ZOffset + ToEngineVector(NextPullData->X), FVector(2, 1, 1), NextPullData->R, FColor::Yellow, false, 5.f, 0, 0.5f);
+					Chaos::FDebugDrawQueue::GetInstance().DrawDebugDirectionalArrow(ZOffset + ToEngineVector(PullData.X), ZOffset + ToEngineVector(NextPullData->X), 0.5f, FColor::Yellow, false, 5.0f, 0, 0.5f);
+					Chaos::FDebugDrawQueue::GetInstance().DrawDebugBox(ZOffset + ToEngineVector(Rigid->X()), FVector(2, 1, 1), ToEngineRotation(Rigid->R()), DirectionalDecayPerformed ? FColor::Cyan : FColor::Green, false, 5.f, 0, 0.5f);
 
 					if (bIsReplicationErrorSmoothing)
 					{
 						if (Error)
 						{
-							Chaos::FDebugDrawQueue::GetInstance().DrawDebugBox(ZOffset + PullData.X, FVector(4, 2, 2), PullData.R, FColor::Red, false, 5.f, 0, 0.5f);
-							Chaos::FDebugDrawQueue::GetInstance().DrawDebugDirectionalArrow(ZOffset + (PullData.X + Error->ErrorX), ZOffset + PullData.X, 1, FColor::Red, false, 5.0f, 0, 0.5f);
+							Chaos::FDebugDrawQueue::GetInstance().DrawDebugBox(ZOffset + ToEngineVector(PullData.X), FVector(4, 2, 2), PullData.R, FColor::Red, false, 5.f, 0, 0.5f);
+							Chaos::FDebugDrawQueue::GetInstance().DrawDebugDirectionalArrow(ZOffset + ToEngineVector(PullData.X + Error->ErrorX), ZOffset + ToEngineVector(PullData.X), 1, FColor::Red, false, 5.0f, 0, 0.5f);
 						}
 
 						if (InterpData->IsErrorVelocitySmoothing())
 						{
-							Chaos::FDebugDrawQueue::GetInstance().DrawDebugBox(ZOffset + InterpData->GetErrorVelocitySmoothingX(LerpAlpha), FVector(2, 2, 2), Rigid->R(), FColor::Purple, false, 5.f, 0, 0.5f);
+							Chaos::FDebugDrawQueue::GetInstance().DrawDebugBox(ZOffset + ToEngineVector(InterpData->GetErrorVelocitySmoothingX(LerpAlpha)), FVector(2, 2, 2), ToEngineRotation(Rigid->R()), FColor::Purple, false, 5.f, 0, 0.5f);
 						}
 						else
 						{
-							Chaos::FDebugDrawQueue::GetInstance().DrawDebugDirectionalArrow(ZOffset + (Rigid->X() - InterpData->GetErrorX(LerpAlpha)), ZOffset + Rigid->X(), 1, FColor::Blue, false, 5.0f, 0, 0.5f);
+							Chaos::FDebugDrawQueue::GetInstance().DrawDebugDirectionalArrow(ZOffset + ToEngineVector(Rigid->X() - InterpData->GetErrorX(LerpAlpha)), ZOffset + ToEngineVector(Rigid->X()), 1, FColor::Blue, false, 5.0f, 0, 0.5f);
 						}
 					}
 				}

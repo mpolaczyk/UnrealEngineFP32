@@ -340,7 +340,7 @@ namespace Chaos
 			else if (CVars::CCDAxisThresholdMode == 1)
 			{
 				// Use thinnest object extents as all axis CCD thresholds
-				MCCDAxisThreshold[Index] = FVec3(MLocalBounds[Index].Extents().GetMin());
+				MCCDAxisThreshold[Index] = FVec3(static_cast<FReal>(MLocalBounds[Index].Extents().GetMin()));
 			}
 			else
 			{
@@ -360,7 +360,7 @@ namespace Chaos
 							TVector<T, d>& CCDAxisThreshold = MCCDAxisThreshold[Index];
 							for (int32 AxisIndex = 0; AxisIndex < d; ++AxisIndex)
 							{
-								ThinnestBoundsPerAxis[AxisIndex] = FMath::Min(ShapeExtents[AxisIndex], ThinnestBoundsPerAxis[AxisIndex]);
+								ThinnestBoundsPerAxis[AxisIndex] = FMath::Min(static_cast<FReal>(ShapeExtents[AxisIndex]), ThinnestBoundsPerAxis[AxisIndex]);
 							}
 						}
 					}

@@ -86,7 +86,7 @@ FCollisionStructureManager::NewSimplicial(
 				Bounds += FVector(Vertices.GetX(IndicesArray[Idx]));
 				OutsideVertices[Idx] = Vertices.GetX(IndicesArray[Idx]);
 			}
-			Extent = Bounds.GetExtent().Size();
+			Extent = static_cast<Chaos::FReal>(Bounds.GetExtent().Size());
 		}
 
 		//
@@ -229,7 +229,7 @@ FCollisionStructureManager::NewImplicitBox(
 	// @todo(chaos): pass margin settings into the collision manager?
 	float CollisionMarginFraction = 0.1f;// FMath::Max(0.0f, UPhysicsSettingsCore::Get()->SolverOptions.CollisionMarginFraction);
 	float CollisionMarginMax = 10.0f;// FMath::Max(0.0f, UPhysicsSettingsCore::Get()->SolverOptions.CollisionMarginMax);
-	const Chaos::FReal Margin = FMath::Min(CollisionMarginFraction * 0.5f * HalfExtents.GetMin(), CollisionMarginMax);
+	const Chaos::FReal Margin = static_cast<Chaos::FReal>(FMath::Min(CollisionMarginFraction * 0.5f * HalfExtents.GetMin(), CollisionMarginMax));
 
 	Chaos::FImplicitObjectRef Implicit = new Chaos::TBox<Chaos::FReal, 3>(Center - HalfExtents, Center + HalfExtents, Margin);
 	UpdateImplicitFlags(Implicit, CollisionType);
@@ -266,7 +266,13 @@ FCollisionStructureManager::NewImplicitConvex(
 			if((*ConvexGeometry)[Index])
 			{
 				TArray<FConvexVec3> ConvexVertices = (*ConvexGeometry)[Index]->GetVertices();
-				FConvexVec3 COM = MassTransform.InverseTransformPosition((*ConvexGeometry)[Index]->GetCenterOfMass());
+				const auto& ConvexCenterOfMass = (*ConvexGeometry)[Index]->GetCenterOfMass();
+				const FVector CenterOfMass(ConvexCenterOfMass.X, ConvexCenterOfMass.Y, ConvexCenterOfMass.Z);
+				const FVector LocalCenterOfMass = MassTransform.InverseTransformPosition(CenterOfMass);
+				FConvexVec3 COM(
+					static_cast<FConvexVec3::FReal>(LocalCenterOfMass.X),
+					static_cast<FConvexVec3::FReal>(LocalCenterOfMass.Y),
+					static_cast<FConvexVec3::FReal>(LocalCenterOfMass.Z));
 				FConvexVec3::FReal ScaleFactor = 1 - CollisionObjectReduction / 100.f;
 				for (int32 Idx = 0; Idx < ConvexVertices.Num(); Idx++)
 				{
@@ -337,9 +343,9 @@ FCollisionStructureManager::NewImplicitCapsule(
 {
 	const FVector BBoxCenter = CollisionBounds.GetCenter(); 
 	const FVector BBoxExtent = CollisionBounds.GetExtent(); // FBox's extents are 1/2 (Max - Min)
-	const Chaos::FReal XExtent = FMath::Abs(BBoxExtent.X);
-	const Chaos::FReal YExtent = FMath::Abs(BBoxExtent.Y);
-	const Chaos::FReal ZExtent = FMath::Abs(BBoxExtent.Z);
+	const Chaos::FReal XExtent = static_cast<Chaos::FReal>(FMath::Abs(BBoxExtent.X));
+	const Chaos::FReal YExtent = static_cast<Chaos::FReal>(FMath::Abs(BBoxExtent.Y));
+	const Chaos::FReal ZExtent = static_cast<Chaos::FReal>(FMath::Abs(BBoxExtent.Z));
 	Chaos::FVec3 HalfLengthVector;
 
 	Chaos::FReal Radius = 0;
@@ -365,8 +371,12 @@ FCollisionStructureManager::NewImplicitCapsule(
 		return FCollisionStructureManager::NewImplicitSphere(Radius, CollisionObjectReduction, CollisionType);
 	}
 
-	Chaos::FVec3 X1 = BBoxCenter - HalfLengthVector;
-	Chaos::FVec3 X2 = BBoxCenter + HalfLengthVector;
+	const Chaos::FVec3 ChaosCenter(
+		static_cast<Chaos::FReal>(BBoxCenter.X),
+		static_cast<Chaos::FReal>(BBoxCenter.Y),
+		static_cast<Chaos::FReal>(BBoxCenter.Z));
+	Chaos::FVec3 X1 = ChaosCenter - HalfLengthVector;
+	Chaos::FVec3 X2 = ChaosCenter + HalfLengthVector;
 
 	Chaos::FImplicitObjectRef Implicit = new Chaos::FCapsule(X1, X2, Radius * (1 - CollisionObjectReduction / 100.f));
 	UpdateImplicitFlags(Implicit, CollisionType);
@@ -406,7 +416,7 @@ FCollisionStructureManager::NewImplicitLevelset(
 					Extent[0], Extent[1], Extent[2], DomainVolume, FilledVolume, FilledVolume / DomainVolume * 100.0));
 		}
 		HalfExtents *= CollisionObjectReduction / 100.f;
-		const Chaos::FReal MinExtent = FMath::Min(HalfExtents[0], FMath::Min(HalfExtents[1], HalfExtents[2]));
+		const Chaos::FReal MinExtent = static_cast<Chaos::FReal>(FMath::Min(HalfExtents[0], FMath::Min(HalfExtents[1], HalfExtents[2])));
 		if (MinExtent > 0)
 		{
 			LevelSet->Shrink(MinExtent);
@@ -511,7 +521,7 @@ FCollisionStructureManager::CalculateVolume(
 	Chaos::FReal Volume = (Chaos::FReal)1.;
 	if (ImplicitType == EImplicitTypeEnum::Chaos_Implicit_Box)
 	{
-		Volume = Bounds.GetVolume();
+		Volume = static_cast<Chaos::FReal>(Bounds.GetVolume());
 	}
 	else if (ImplicitType == EImplicitTypeEnum::Chaos_Implicit_Sphere)
 	{

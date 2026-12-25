@@ -757,7 +757,7 @@ namespace Chaos
 			if (SupportVertexIndex != INDEX_NONE)
 			{
 				FVec3 SupportVert =  GetMarginAdjustedVertex(SupportVertexIndex, InMargin, nullptr);
-				return MakeVectorRegisterFloatFromDouble(MakeVectorRegister(SupportVert.X, SupportVert.Y, SupportVert.Z, 0.0));
+				return MakeVectorRegisterFloatFromDouble(MakeVectorRegister(static_cast<double>(SupportVert.X), static_cast<double>(SupportVert.Y), static_cast<double>(SupportVert.Z), 0.0));
 			}
 			return VectorZeroFloat();
 		}

@@ -5,6 +5,7 @@
 #include "HeadlessChaosTestUtility.h"
 
 #include "Chaos/CollisionResolutionTypes.h"
+#include "Chaos/Evolution/SolverBody.h"
 #include "Chaos/Evolution/SolverBodyContainer.h"
 #include "Chaos/GJK.h"
 #include "Chaos/Pair.h"
@@ -39,6 +40,43 @@ namespace ChaosTest
 		EXPECT_NEAR(SolverBody0.V().X, V0.X, KINDA_SMALL_NUMBER);
 		EXPECT_NEAR(SolverBody0.V().Y, V0.Y, KINDA_SMALL_NUMBER);
 		EXPECT_NEAR(SolverBody0.V().Z, V0.Z, KINDA_SMALL_NUMBER);
+	}
+
+	TEST(FSolverBodyTests, TestQuaternionNormalizeApproxMatchesScalar)
+	{
+		const FReal Tolerance = FReal(0.001);
+		const auto ScalarNormalize = [Tolerance](const FRotation3& Q)
+		{
+			const FReal QSq = Q.SizeSquared();
+			FReal Scale;
+			if (FMath::Abs(FReal(1) - QSq) < Tolerance)
+			{
+				Scale = FReal(2) / (FReal(1) + QSq);
+			}
+			else
+			{
+				Scale = FMath::InvSqrt(QSq);
+			}
+			return FRotation3::FromElements(Q.X * Scale, Q.Y * Scale, Q.Z * Scale, Q.W * Scale);
+		};
+
+		const FRotation3 Inputs[] =
+		{
+			FRotation3::FromElements(FReal(0.2), FReal(-0.3), FReal(0.4), FReal(0.843)),
+			FRotation3::FromElements(FReal(1), FReal(2), FReal(3), FReal(4))
+		};
+
+		for (const FRotation3& Input : Inputs)
+		{
+			FRotation3 Actual = Input;
+			const FRotation3 Expected = ScalarNormalize(Input);
+			SolverQuaternionNormalizeApprox(Actual);
+
+			EXPECT_NEAR(Actual.X, Expected.X, 1e-6);
+			EXPECT_NEAR(Actual.Y, Expected.Y, 1e-6);
+			EXPECT_NEAR(Actual.Z, Expected.Z, 1e-6);
+			EXPECT_NEAR(Actual.W, Expected.W, 1e-6);
+		}
 	}
 
 	// Test that correction does not affect the implicit velocity

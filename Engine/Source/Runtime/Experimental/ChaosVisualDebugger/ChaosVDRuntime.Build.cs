@@ -14,6 +14,7 @@ namespace UnrealBuildTool.Rules
 				new string[] {
 					"Core",
 					"CoreUObject",
+					"ChaosCore",
 					"TraceLog",
 					"TraceBasedDebuggers",
 				}

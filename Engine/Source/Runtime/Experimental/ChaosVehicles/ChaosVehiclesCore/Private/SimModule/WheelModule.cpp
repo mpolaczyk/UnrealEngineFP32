@@ -4,8 +4,14 @@
 #include "SimModule/WheelModule.h"
 #include "SimModule/SimModuleTree.h"
 #include "Chaos/DebugDrawQueue.h"
+#include "Chaos/EngineConversions.h"
 #include "Chaos/Particle/ParticleUtilities.h"
 #include "VehicleUtility.h"
+
+namespace
+{
+	using namespace Chaos::EngineConversions;
+}
 
 #if VEHICLE_DEBUGGING_ENABLED
 UE_DISABLE_OPTIMIZATION_SHIP
@@ -206,10 +212,10 @@ namespace Chaos
 				FTransform WheelRelativeTransform = GetParentRelativeTransform();
 
 				AppliedWorldForce = SteeringRotator.RotateVector(AppliedWorldForce);
-				Chaos::FVec3 WorldForce = WheelRelativeTransform.TransformVector(AppliedWorldForce);
-				WorldForce = VehicleTransform.TransformVector(WorldForce);
+				Chaos::FVec3 WorldForce = ToChaosVector(WheelRelativeTransform.TransformVector(AppliedWorldForce));
+				WorldForce = ToChaosVector(VehicleTransform.TransformVector(ToEngineVector(WorldForce)));
 				WorldForce *= bModularVehicle_WheelForceToGroundBodyScaling;
-				Chaos::FVec3 Arm = ImpactPoint - WorldCOM;
+				Chaos::FVec3 Arm = ToChaosVector(ImpactPoint) - WorldCOM;
 				Chaos::FVec3 WorldTorque = Chaos::FVec3::CrossProduct(Arm, WorldForce);
 
 				GroundBody->AddForce(WorldForce);

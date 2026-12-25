@@ -473,7 +473,7 @@ void BuildProximityFromConvexHulls(FGeometryCollection* Collection, const UE::Ge
 		{
 			const Chaos::FConvex& Hull = *HullData.Hulls[HullIdx];
 			Chaos::FAABB3 ChaosHullBounds = Hull.BoundingBox();
-			ChaosHullBounds.Thicken(DistanceThreshold * .5);
+			ChaosHullBounds.Thicken(static_cast<Chaos::FReal>(DistanceThreshold * .5));
 			UE::Geometry::FAxisAlignedBox3d GeoBounds((FVector3d)ChaosHullBounds.Min(), (FVector3d)ChaosHullBounds.Max());
 			GeoOctree.RangeQuery(GeoBounds, HullIndices);
 			for (int32 CandidateHullIdx : HullIndices)
@@ -510,7 +510,7 @@ void BuildProximityFromConvexHulls(FGeometryCollection* Collection, const UE::Ge
 		{
 			const Chaos::FConvex& Hull = *HullData.Hulls[HullIdx];
 			Chaos::FAABB3 ChaosHullBounds = Hull.BoundingBox();
-			ChaosHullBounds.Thicken(DistanceThreshold * .5);
+			ChaosHullBounds.Thicken(static_cast<Chaos::FReal>(DistanceThreshold * .5));
 			UE::Geometry::FAxisAlignedBox3d GeoBounds((FVector3d)ChaosHullBounds.Min(), (FVector3d)ChaosHullBounds.Max());
 			GeoOctree.InsertObject(HullIdx, GeoBounds);
 		}

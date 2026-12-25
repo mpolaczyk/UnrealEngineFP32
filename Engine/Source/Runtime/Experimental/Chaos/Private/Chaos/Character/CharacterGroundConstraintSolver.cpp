@@ -128,7 +128,7 @@ namespace Chaos
 			FVec3 InitialError = FVec3(PC_Init - PG_Init);
 			FVec3 ProjectedError = InitialError + CharacterLinearDisplacement;
 
-			FReal TwoBodyEffectiveMass = 1.0 / CharacterInvM;
+			FReal TwoBodyEffectiveMass = FReal(1) / CharacterInvM;
 			
 			FMatrix33 GroundInvI(0.0);
 			FVec3 GroundNormal = Data.GroundNormal;
@@ -174,7 +174,7 @@ namespace Chaos
 
 			if (CurrentlyOverlapping)
 			{
-				FReal DampingFactor = FMath::Clamp(Settings.DampingFactor, 0.0, 1.0);
+				FReal DampingFactor = FMath::Clamp(Settings.DampingFactor, FReal(0), FReal(1));
 				FVec3 Diff = DampingFactor * InitialOverlap * GroundNormal;
 				InitialError += Diff;
 				ProjectedError += Diff;
@@ -195,7 +195,7 @@ namespace Chaos
 			const Chaos::FMatrix33 CharacterInvInertia = Utilities::ComputeWorldSpaceInertia(Character_Q, CharacterInvILocal);
 			ConstraintData.CharacterInvI = FSolverMatrix33(CharacterInvInertia);
 			ConstraintData.VerticalAxis = FSolverVec3(Settings.VerticalAxis);
-			ConstraintData.CharacterVerticalAxis = FSolverVec3(Character_Q.RotateVector(FVector::UpVector));
+			ConstraintData.CharacterVerticalAxis = FSolverVec3(Character_Q.RotateVector(FVec3(0, 0, 1)));
 
 			//////////////////////////////////////////////////////////////////////////
 			// Motion Target
@@ -253,12 +253,12 @@ namespace Chaos
 
 			ConstraintData.MassBiasT = FSolverReal(Settings.MotionTargetMassBias);
 
-			FReal EffectiveMassT = 1.0 / CharacterInvM;
-			FReal EffectiveInertiaT = 1.0 / Settings.VerticalAxis.Dot(CharacterInvInertia * Settings.VerticalAxis);
+			FReal EffectiveMassT = FReal(1) / CharacterInvM;
+			FReal EffectiveInertiaT = FReal(1) / Settings.VerticalAxis.Dot(CharacterInvInertia * Settings.VerticalAxis);
 			if (bTwoBody)
 			{
 				const FVec3 R_Cross_T = GroundOffset.Cross(MotionTargetDir);
-				EffectiveMassT = 1.0 / (CharacterInvM + ConstraintData.MassBiasT * (GroundInvM + R_Cross_T.Dot(GroundInvI * R_Cross_T)));
+				EffectiveMassT = FReal(1) / (CharacterInvM + ConstraintData.MassBiasT * (GroundInvM + R_Cross_T.Dot(GroundInvI * R_Cross_T)));
 			}
 
 			// Scale radial force limit to hit the motion target
@@ -288,7 +288,7 @@ namespace Chaos
 		{
 			if (Dt > UE_SMALL_NUMBER)
 			{
-				FReal FreqSq = 1.0 / (Dt * Dt);
+				FReal FreqSq = FReal(1) / (Dt * Dt);
 				OutSolverAppliedForce = FVec3(ImpulseData.LinearPositionImpulse + ImpulseData.LinearCorrectionImpulse * ConstraintData.Normal) * FreqSq;
 				OutSolverAppliedTorque = FVec3(ImpulseData.AngularImpulse * ConstraintData.VerticalAxis + ImpulseData.AngularSwingImpulse) * FreqSq;
 			}

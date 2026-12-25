@@ -119,6 +119,30 @@ namespace Chaos
 		return TRotation<FRealDouble, 3>::FromElements(V, static_cast<FRealDouble>(sqrt(SSquared)));
 	}
 
+	TRotation<FRealSingle, 3> TRotation<FRealSingle, 3>::FromRotatedVector(
+		const ::Chaos::TVector<FRealSingle, 3>& InitialVector,
+		const ::Chaos::TVector<FRealSingle, 3>& FinalVector)
+	{
+		typedef Chaos::TVector<FRealSingle, 3> TV;
+		checkSlow(FMath::Abs(InitialVector.Size() - 1.0f) < UE_KINDA_SMALL_NUMBER);
+		checkSlow(FMath::Abs(FinalVector.Size() - 1.0f) < UE_KINDA_SMALL_NUMBER);
+
+		const FRealSingle CosTheta = FMath::Clamp<FRealSingle>(TV::DotProduct(InitialVector, FinalVector), -1.f, 1.f);
+
+		TV V = TV::CrossProduct(InitialVector, FinalVector);
+		const FRealSingle VMagnitude = V.Size();
+		if (VMagnitude == 0)
+		{
+			return TRotation<FRealSingle, 3>::FromElements(InitialVector, 0.f);
+		}
+
+		const FRealSingle SSquared = .5f * (1.f + CosTheta); // Uses the half angle formula
+		const FRealSingle VMagnitudeDesired = static_cast<FRealSingle>(sqrt(1.f - SSquared));
+		V *= static_cast<FRealSingle>(VMagnitudeDesired / VMagnitude);
+
+		return TRotation<FRealSingle, 3>::FromElements(V, static_cast<FRealSingle>(sqrt(SSquared)));
+	}
+
 	//PRAGMA_DISABLE_OPTIMIZATION
 
 	/**

@@ -1325,7 +1325,20 @@ void FChaosVisualDebuggerTrace::TraceDebugDrawImplicitObject(const Chaos::FImpli
 
 	if (SessionState.TraceRelevancyVolume.IsValid)
 	{
-		if (Implicit->HasBoundingBox() && !IsInRelevancyVolume(Implicit->CalculateTransformedBounds(InParentTransform)))
+		const FVector3d& Translation = InParentTransform.GetTranslation();
+		const FQuat4d& Rotation = InParentTransform.GetRotation();
+		const Chaos::FRigidTransform3 ParentChaosTransform(
+			Chaos::FVec3(
+				static_cast<Chaos::FReal>(Translation.X),
+				static_cast<Chaos::FReal>(Translation.Y),
+				static_cast<Chaos::FReal>(Translation.Z)),
+			Chaos::FRotation3::FromElements(
+				Chaos::FVec3(
+					static_cast<Chaos::FReal>(Rotation.X),
+					static_cast<Chaos::FReal>(Rotation.Y),
+					static_cast<Chaos::FReal>(Rotation.Z)),
+				static_cast<Chaos::FReal>(Rotation.W)));
+		if (Implicit->HasBoundingBox() && !IsInRelevancyVolume(Implicit->CalculateTransformedBounds(ParentChaosTransform)))
 		{
 			return;
 		}

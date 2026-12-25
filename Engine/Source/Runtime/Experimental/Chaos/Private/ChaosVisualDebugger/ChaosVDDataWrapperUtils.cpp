@@ -263,7 +263,7 @@ FChaosVDParticlePairMidPhase FChaosVDDataWrapperUtils::BuildMidPhaseDataWrapperF
 
 #ifndef CVD_COPY_FIELD_TO_WRAPPER
 	#define CVD_COPY_FIELD_TO_WRAPPER(Source,Target, Field) \
-	Target.Field = Source.Field;
+	Target.Field = static_cast<decltype(Target.Field)>(Source.Field);
 #endif
 
 #ifndef CVD_COPY_FIELD_TO_WRAPPER_WITH_CAST
@@ -274,6 +274,11 @@ FChaosVDParticlePairMidPhase FChaosVDDataWrapperUtils::BuildMidPhaseDataWrapperF
 #ifndef CVD_COPY_VECTOR_FIELD_TO_WRAPPER
 	#define CVD_COPY_VECTOR_FIELD_TO_WRAPPER(Source,Target, Field) \
 	Target.Field = FChaosVDDataWrapperUtils::ConvertToFVector(Source.Field);
+#endif
+
+#ifndef CVD_COPY_VECTOR_FIELD_FROM_WRAPPER
+	#define CVD_COPY_VECTOR_FIELD_FROM_WRAPPER(Source,Target, Field) \
+	Target.Field = FChaosVDDataWrapperUtils::ConvertToChaosVector(Source.Field);
 #endif
 
 void FChaosVDDataWrapperUtils::CopyJointConstraintSettingsToWrapper(const Chaos::FPBDJointSettings& InSettings, FChaosVDJointSettingsDataWrapper& InOutWrappedJointSettingsData)
@@ -307,7 +312,7 @@ void FChaosVDDataWrapperUtils::CopyJointConstraintSettingsToWrapper(const Chaos:
 	InOutWrappedJointSettingsData.AngularMotionTypes[1] = static_cast<EChaosVDJointMotionType>(InSettings.AngularMotionTypes[1]);
 	InOutWrappedJointSettingsData.AngularMotionTypes[2] = static_cast<EChaosVDJointMotionType>(InSettings.AngularMotionTypes[2]);
 
-	CVD_COPY_FIELD_TO_WRAPPER(InSettings, InOutWrappedJointSettingsData, AngularLimits);
+	CVD_COPY_VECTOR_FIELD_TO_WRAPPER(InSettings, InOutWrappedJointSettingsData, AngularLimits);
 	CVD_COPY_FIELD_TO_WRAPPER_WITH_CAST(InSettings, InOutWrappedJointSettingsData, LinearSoftForceMode, EChaosVDJointForceMode);
 	CVD_COPY_FIELD_TO_WRAPPER_WITH_CAST(InSettings, InOutWrappedJointSettingsData, AngularSoftForceMode, EChaosVDJointForceMode);
 	CVD_COPY_FIELD_TO_WRAPPER(InSettings, InOutWrappedJointSettingsData, SoftLinearStiffness);
@@ -340,7 +345,7 @@ void FChaosVDDataWrapperUtils::CopyJointConstraintSettingsToWrapper(const Chaos:
 	CVD_COPY_VECTOR_FIELD_TO_WRAPPER(InSettings, InOutWrappedJointSettingsData, LinearDriveStiffness);
 	CVD_COPY_VECTOR_FIELD_TO_WRAPPER(InSettings, InOutWrappedJointSettingsData, LinearDriveDamping);
 	CVD_COPY_VECTOR_FIELD_TO_WRAPPER(InSettings, InOutWrappedJointSettingsData, LinearDriveMaxForce);
-	CVD_COPY_FIELD_TO_WRAPPER(InSettings, InOutWrappedJointSettingsData, AngularDrivePositionTarget);
+	InOutWrappedJointSettingsData.AngularDrivePositionTarget = FChaosVDDataWrapperUtils::ConvertToFQuat(InSettings.AngularDrivePositionTarget);
 	CVD_COPY_VECTOR_FIELD_TO_WRAPPER(InSettings, InOutWrappedJointSettingsData, AngularDriveVelocityTarget);
 	CVD_COPY_FIELD_TO_WRAPPER_WITH_CAST(InSettings, InOutWrappedJointSettingsData, AngularDriveForceMode, EChaosVDJointForceMode);
 	CVD_COPY_VECTOR_FIELD_TO_WRAPPER(InSettings, InOutWrappedJointSettingsData, AngularDriveStiffness);
@@ -357,8 +362,8 @@ void FChaosVDDataWrapperUtils::CopyJointConstraintSettingsToWrapper(const Chaos:
 	CVD_COPY_FIELD_TO_WRAPPER(InSettings, InOutWrappedJointSettingsData, AngularPlasticityLimit);
 	CVD_COPY_FIELD_TO_WRAPPER(InSettings, InOutWrappedJointSettingsData, ContactTransferScale);
 		
-	InOutWrappedJointSettingsData.ConnectorTransforms[0] = InSettings.ConnectorTransforms[0];
-	InOutWrappedJointSettingsData.ConnectorTransforms[1] = InSettings.ConnectorTransforms[1];
+	InOutWrappedJointSettingsData.ConnectorTransforms[0] = Chaos::VisualDebugger::Utils::ConvertToFTransform(InSettings.ConnectorTransforms[0]);
+	InOutWrappedJointSettingsData.ConnectorTransforms[1] = Chaos::VisualDebugger::Utils::ConvertToFTransform(InSettings.ConnectorTransforms[1]);
 	
 	InOutWrappedJointSettingsData.MarkAsValid();
 }
@@ -391,8 +396,8 @@ FChaosVDJointConstraint FChaosVDDataWrapperUtils::BuildJointDataWrapper(const Ch
 		//WrappedJointData.JointState.IslandSize = ConstaintHanlde->GetConstraintIsland();
 		
 		WrappedJointData.PhysicsThreadJointState.bEnabledDuringResim = ConstaintHanlde->IsEnabledDuringResim();
-		WrappedJointData.PhysicsThreadJointState.AngularImpulse = ConstaintHanlde->GetAngularImpulse();
-		WrappedJointData.PhysicsThreadJointState.LinearImpulse = ConstaintHanlde->GetLinearImpulse();
+		WrappedJointData.PhysicsThreadJointState.AngularImpulse = FChaosVDDataWrapperUtils::ConvertToFVector(ConstaintHanlde->GetAngularImpulse());
+		WrappedJointData.PhysicsThreadJointState.LinearImpulse = FChaosVDDataWrapperUtils::ConvertToFVector(ConstaintHanlde->GetLinearImpulse());
 
 		switch(ConstaintHanlde->ResimType())
 		{
@@ -483,7 +488,7 @@ void FChaosVDDataWrapperUtils::CopyJointSettingsFromWrapper(const FChaosVDJointS
 	NewSettings.AngularMotionTypes[1] = static_cast<Chaos::EJointMotionType>(InWrappedJointSettingsData.AngularMotionTypes[1]);
 	NewSettings.AngularMotionTypes[2] = static_cast<Chaos::EJointMotionType>(InWrappedJointSettingsData.AngularMotionTypes[2]);
 
-	CVD_COPY_FIELD_TO_WRAPPER(InWrappedJointSettingsData, NewSettings, AngularLimits);
+	NewSettings.AngularLimits = FChaosVDDataWrapperUtils::ConvertToChaosVector(InWrappedJointSettingsData.AngularLimits);
 	CVD_COPY_FIELD_TO_WRAPPER_WITH_CAST(InWrappedJointSettingsData, NewSettings, LinearSoftForceMode, Chaos::EJointForceMode);
 	CVD_COPY_FIELD_TO_WRAPPER_WITH_CAST(InWrappedJointSettingsData, NewSettings, AngularSoftForceMode, Chaos::EJointForceMode);
 	CVD_COPY_FIELD_TO_WRAPPER(InWrappedJointSettingsData, NewSettings, SoftLinearStiffness);
@@ -500,8 +505,8 @@ void FChaosVDDataWrapperUtils::CopyJointSettingsFromWrapper(const FChaosVDJointS
 	CVD_COPY_FIELD_TO_WRAPPER(InWrappedJointSettingsData, NewSettings, TwistContactDistance);
 	CVD_COPY_FIELD_TO_WRAPPER(InWrappedJointSettingsData, NewSettings, SwingContactDistance);
 
-	CVD_COPY_VECTOR_FIELD_TO_WRAPPER(InWrappedJointSettingsData, NewSettings, LinearDrivePositionTarget);
-	CVD_COPY_VECTOR_FIELD_TO_WRAPPER(InWrappedJointSettingsData, NewSettings, LinearDriveVelocityTarget);
+	CVD_COPY_VECTOR_FIELD_FROM_WRAPPER(InWrappedJointSettingsData, NewSettings, LinearDrivePositionTarget);
+	CVD_COPY_VECTOR_FIELD_FROM_WRAPPER(InWrappedJointSettingsData, NewSettings, LinearDriveVelocityTarget);
 	
 	NewSettings.bLinearPositionDriveEnabled[0] = InWrappedJointSettingsData.bLinearPositionDriveEnabled0;
 	NewSettings.bLinearPositionDriveEnabled[1] = InWrappedJointSettingsData.bLinearPositionDriveEnabled1;
@@ -513,15 +518,15 @@ void FChaosVDDataWrapperUtils::CopyJointSettingsFromWrapper(const FChaosVDJointS
 
 	CVD_COPY_FIELD_TO_WRAPPER_WITH_CAST(InWrappedJointSettingsData, NewSettings, LinearDriveForceMode, Chaos::EJointForceMode);
 
-	CVD_COPY_VECTOR_FIELD_TO_WRAPPER(InWrappedJointSettingsData, NewSettings, LinearDriveStiffness);
-	CVD_COPY_VECTOR_FIELD_TO_WRAPPER(InWrappedJointSettingsData, NewSettings, LinearDriveDamping);
-	CVD_COPY_VECTOR_FIELD_TO_WRAPPER(InWrappedJointSettingsData, NewSettings, LinearDriveMaxForce);
-	CVD_COPY_FIELD_TO_WRAPPER(InWrappedJointSettingsData, NewSettings, AngularDrivePositionTarget);
-	CVD_COPY_VECTOR_FIELD_TO_WRAPPER(InWrappedJointSettingsData, NewSettings, AngularDriveVelocityTarget);
+	CVD_COPY_VECTOR_FIELD_FROM_WRAPPER(InWrappedJointSettingsData, NewSettings, LinearDriveStiffness);
+	CVD_COPY_VECTOR_FIELD_FROM_WRAPPER(InWrappedJointSettingsData, NewSettings, LinearDriveDamping);
+	CVD_COPY_VECTOR_FIELD_FROM_WRAPPER(InWrappedJointSettingsData, NewSettings, LinearDriveMaxForce);
+	NewSettings.AngularDrivePositionTarget = FChaosVDDataWrapperUtils::ConvertToChaosRotation(InWrappedJointSettingsData.AngularDrivePositionTarget);
+	CVD_COPY_VECTOR_FIELD_FROM_WRAPPER(InWrappedJointSettingsData, NewSettings, AngularDriveVelocityTarget);
 	CVD_COPY_FIELD_TO_WRAPPER_WITH_CAST(InWrappedJointSettingsData, NewSettings, AngularDriveForceMode, Chaos::EJointForceMode);
-	CVD_COPY_VECTOR_FIELD_TO_WRAPPER(InWrappedJointSettingsData, NewSettings, AngularDriveStiffness);
-	CVD_COPY_VECTOR_FIELD_TO_WRAPPER(InWrappedJointSettingsData, NewSettings, AngularDriveDamping);
-	CVD_COPY_VECTOR_FIELD_TO_WRAPPER(InWrappedJointSettingsData, NewSettings, AngularDriveMaxTorque);
+	CVD_COPY_VECTOR_FIELD_FROM_WRAPPER(InWrappedJointSettingsData, NewSettings, AngularDriveStiffness);
+	CVD_COPY_VECTOR_FIELD_FROM_WRAPPER(InWrappedJointSettingsData, NewSettings, AngularDriveDamping);
+	CVD_COPY_VECTOR_FIELD_FROM_WRAPPER(InWrappedJointSettingsData, NewSettings, AngularDriveMaxTorque);
 
 	CVD_COPY_FIELD_TO_WRAPPER(InWrappedJointSettingsData, NewSettings, LinearBreakForce);
 	CVD_COPY_FIELD_TO_WRAPPER(InWrappedJointSettingsData, NewSettings, LinearPlasticityLimit);
@@ -533,8 +538,8 @@ void FChaosVDDataWrapperUtils::CopyJointSettingsFromWrapper(const FChaosVDJointS
 	CVD_COPY_FIELD_TO_WRAPPER(InWrappedJointSettingsData, NewSettings, AngularPlasticityLimit);
 	CVD_COPY_FIELD_TO_WRAPPER(InWrappedJointSettingsData, NewSettings, ContactTransferScale);
 	
-	NewSettings.ConnectorTransforms[0] = InWrappedJointSettingsData.ConnectorTransforms[0];
-	NewSettings.ConnectorTransforms[1] = InWrappedJointSettingsData.ConnectorTransforms[1];
+	NewSettings.ConnectorTransforms[0] = Chaos::VisualDebugger::Utils::ConvertToChaosTransform(InWrappedJointSettingsData.ConnectorTransforms[0]);
+	NewSettings.ConnectorTransforms[1] = Chaos::VisualDebugger::Utils::ConvertToChaosTransform(InWrappedJointSettingsData.ConnectorTransforms[1]);
 }
 
 
@@ -624,8 +629,10 @@ FChaosVDCharacterGroundConstraint FChaosVDDataWrapperUtils::BuildCharacterGround
 		//WrappedConstraintData.State.Island = ConstraintHandle->GetConstraintIsland();
 		//WrappedConstraintData.State.IslandSize = ConstraintHandle->GetConstraintIsland();
 
-		WrappedConstraintData.State.SolverAppliedForce = ConstraintHandle->GetSolverAppliedForce();
-		WrappedConstraintData.State.SolverAppliedTorque = ConstraintHandle->GetSolverAppliedTorque();
+		const Chaos::FVec3 SolverAppliedForce = ConstraintHandle->GetSolverAppliedForce();
+		const Chaos::FVec3 SolverAppliedTorque = ConstraintHandle->GetSolverAppliedTorque();
+		WrappedConstraintData.State.SolverAppliedForce = FVector3d(SolverAppliedForce.X, SolverAppliedForce.Y, SolverAppliedForce.Z);
+		WrappedConstraintData.State.SolverAppliedTorque = FVector3d(SolverAppliedTorque.X, SolverAppliedTorque.Y, SolverAppliedTorque.Z);
 
 		WrappedConstraintData.State.SolverAppliedForce.X = FUnitConversion::Convert(ConstraintHandle->GetSolverAppliedForce().X, EUnit::KilogramCentimetersPerSecondSquared, EUnit::Newtons);
 		WrappedConstraintData.State.SolverAppliedForce.Y = FUnitConversion::Convert(ConstraintHandle->GetSolverAppliedForce().Y, EUnit::KilogramCentimetersPerSecondSquared, EUnit::Newtons);

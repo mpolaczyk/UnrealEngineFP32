@@ -163,10 +163,11 @@ namespace Chaos
 			return MSegment.Support(Direction, GetRadiusf() + Thickness, VertexIndex);
 		}
 
-		FORCEINLINE FVec3 SupportCore(const FVec3& Direction, const FReal InMargin, FReal* OutSupportDelta, int32& VertexIndex) const
+		FORCEINLINE TVector<FRealDouble, 3> SupportCore(const TVector<FRealDouble, 3>& Direction, const FRealDouble InMargin, FRealDouble* OutSupportDelta, int32& VertexIndex) const
 		{
 			// NOTE: Ignores InMargin, assumes Radius
-			return MSegment.SupportCore(FVec3f(Direction), VertexIndex);
+			const FVec3f SupportVertex = MSegment.SupportCore(FVec3f(Direction), VertexIndex);
+			return TVector<FRealDouble, 3>(SupportVertex.X, SupportVertex.Y, SupportVertex.Z);
 		}
 
 		FORCEINLINE FVec3f SupportCore(const FVec3f& Direction, const FRealSingle InMargin, FRealSingle* OutSupportDelta, int32& VertexIndex) const
@@ -182,7 +183,7 @@ namespace Chaos
 			VectorStoreFloat3(Direction, &DirectionVec3);
 			int32 VertexIndex = INDEX_NONE;
 			FVec3 SupportVert =  MSegment.SupportCore(DirectionVec3, VertexIndex);
-			return MakeVectorRegisterFloatFromDouble(MakeVectorRegister(SupportVert.X, SupportVert.Y, SupportVert.Z, 0.0));
+			return MakeVectorRegisterFloatFromDouble(MakeVectorRegister(static_cast<double>(SupportVert.X), static_cast<double>(SupportVert.Y), static_cast<double>(SupportVert.Z), 0.0));
 		}
 
 

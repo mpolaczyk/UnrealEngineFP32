@@ -1176,7 +1176,18 @@ public:
 	void SetIgnoreAnalyticCollisions(bool bIgnoreAnalyticCollisions) { VerifyContext(); GetParticle_LowLevel()->SetIgnoreAnalyticCollisions(bIgnoreAnalyticCollisions); }
 	void UpdateShapeBounds() { VerifyContext(); GetParticle_LowLevel()->UpdateShapeBounds(); }
 
-	void UpdateShapeBounds(const FTransform& Transform) { VerifyContext(); GetParticle_LowLevel()->UpdateShapeBounds(Transform); }
+	void UpdateShapeBounds(const FTransform& Transform)
+	{
+		VerifyContext();
+		const FVector3d& Translation = Transform.GetTranslation();
+		const FQuat4d& Rotation = Transform.GetRotation();
+		const Chaos::FRigidTransform3 ChaosTransform(
+			Chaos::FVec3(static_cast<Chaos::FReal>(Translation.X), static_cast<Chaos::FReal>(Translation.Y), static_cast<Chaos::FReal>(Translation.Z)),
+			Chaos::FRotation3::FromElements(
+				Chaos::FVec3(static_cast<Chaos::FReal>(Rotation.X), static_cast<Chaos::FReal>(Rotation.Y), static_cast<Chaos::FReal>(Rotation.Z)),
+				static_cast<Chaos::FReal>(Rotation.W)));
+		GetParticle_LowLevel()->UpdateShapeBounds(ChaosTransform);
+	}
 
 	void SetShapeCollisionTraceType(int32 InShapeIndex, EChaosCollisionTraceFlag TraceType) { VerifyContext(); GetParticle_LowLevel()->SetShapeCollisionTraceType(InShapeIndex, TraceType); }
 

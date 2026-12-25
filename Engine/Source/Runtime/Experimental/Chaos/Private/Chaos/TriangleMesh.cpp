@@ -1627,7 +1627,7 @@ bool FTriangleMesh::PointProximityQuery(const TBVHType<T>& BVH, const TConstArra
 {
 	const T TotalThickness = ThisThickness + PointThickness;
 	const T TotalThicknessSq = TotalThickness * TotalThickness;
-	FAABB3 QueryBounds(PointPosition, PointPosition);
+	TAABB<T, 3> QueryBounds(PointPosition, PointPosition);
 	QueryBounds.Thicken(TotalThickness);
 
 	const TArray<int32> PotentialIntersections = BVH.FindAllIntersections(QueryBounds);
@@ -1735,7 +1735,8 @@ bool FTriangleMesh::SmoothProject(
 	do {
 		TArray<int32> CandidateTris;
 		do {
-			FAABB3 Box(Pos - FVec3(.5 * Iter), Pos + FVec3(.5 * Iter));
+			const FReal SearchHalfExtent = FReal(0.5) * FReal(Iter);
+			FAABB3 Box(Pos - FVec3(SearchHalfExtent), Pos + FVec3(SearchHalfExtent));
 			CandidateTris = BVH.FindAllIntersections(Box);
 			// Remove candidates we've already considered
 			for (int32 i = CandidateTris.Num() - 1; i >= 0; i--)

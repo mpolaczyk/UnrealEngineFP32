@@ -245,7 +245,14 @@ namespace Chaos
 		FVector Hit;
 		FVector Normal;
 		FRealSingle Time;
-		return FMath::LineExtentBoxIntersection(VolumeBox, Ray.Start, Ray.End, FVector::ZeroVector, Hit, Normal, Time);
+		return FMath::LineExtentBoxIntersection(
+			VolumeBox,
+			FVector(Ray.Start.X, Ray.Start.Y, Ray.Start.Z),
+			FVector(Ray.End.X, Ray.End.Y, Ray.End.Z),
+			FVector::ZeroVector,
+			Hit,
+			Normal,
+			Time);
 
 		//return WorldSpaceBox.FindClosestIntersection(Ray.Start, Ray.End, 0).Second;
 	}

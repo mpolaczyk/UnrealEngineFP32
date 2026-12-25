@@ -11,15 +11,131 @@
 #if INTEL_ISPC
 #include "PBDJointSolverGaussSeidel.ispc.generated.h"
 
+#if UE_FP32_CHAOS_REAL
+static_assert(sizeof(ispc::FVector3f) == sizeof(Chaos::FVec3), "sizeof(ispc::FVector3f) != sizeof(Chaos::FVec3)");
+static_assert(alignof(ispc::FVector3f) == alignof(Chaos::FVec3), "alignof(ispc::FVector3f) != alignof(Chaos::FVec3)");
+static_assert(sizeof(ispc::FVector4f) == sizeof(Chaos::FRotation3), "sizeof(ispc::FVector4f) != sizeof(Chaos::FRotation3)");
+static_assert(sizeof(ispc::FMatrix44f) == sizeof(Chaos::FMatrix33), "sizeof(ispc::FMatrix44f) != sizeof(Chaos::FMatrix33)");
+static_assert(sizeof(ispc::FJointSolverStateFP32) == 400, "Unexpected FP32 ISPC joint solver state size");
+static_assert(alignof(ispc::FJointSolverStateFP32) == 16, "Unexpected FP32 ISPC joint solver state alignment");
+static_assert(offsetof(ispc::FJointSolverStateFP32, Qs) == 32, "Unexpected FP32 ISPC joint solver quaternion offset");
+static_assert(offsetof(ispc::FJointSolverStateFP32, InvIs) == 256, "Unexpected FP32 ISPC joint solver inertia offset");
+static_assert(offsetof(ispc::FJointSolverStateFP32, InvMs) == 384, "Unexpected FP32 ISPC joint solver mass offset");
+static_assert(offsetof(ispc::FJointSolverStateFP32, bUpdateDerived) == 396, "Unexpected FP32 ISPC joint solver flag offset");
+static_assert(sizeof(ispc::FJointSolverResultFP32) == 144, "Unexpected FP32 ISPC joint solver result size");
+static_assert(offsetof(ispc::FJointSolverResultFP32, Rs) == 96, "Unexpected FP32 ISPC joint solver result rotation offset");
+static_assert(offsetof(ispc::FJointSolverResultFP32, DLambda) == 128, "Unexpected FP32 ISPC joint solver result lambda offset");
+#else
 static_assert(sizeof(ispc::FVector) == sizeof(Chaos::FVec3), "sizeof(ispc::FVector) != sizeof(Chaos::FVec3)");
 static_assert(sizeof(ispc::FTransform) == sizeof(Chaos::FRigidTransform3), "sizeof(ispc::FTransform) != sizeof(Chaos::FRigidTransform3)");
 static_assert(sizeof(ispc::FVector4) == sizeof(Chaos::FRotation3), "sizeof(ispc::FVector4) != sizeof(Chaos::FRotation3)");
 static_assert(sizeof(ispc::FMatrix) == sizeof(Chaos::FMatrix33), "sizeof(ispc::FMatrix) != sizeof(Chaos::FMatrix33)");
 #endif
+#endif
 
 
 namespace Chaos
 {
+
+#if INTEL_ISPC && UE_FP32_CHAOS_REAL
+namespace
+{
+	ispc::FVector3f ToISPCVector(const FVec3& Vector)
+	{
+		ispc::FVector3f Result{};
+		Result.V[0] = static_cast<float>(Vector.X);
+		Result.V[1] = static_cast<float>(Vector.Y);
+		Result.V[2] = static_cast<float>(Vector.Z);
+		return Result;
+	}
+
+	ispc::FVector4f ToISPCQuaternion(const FRotation3& Rotation)
+	{
+		ispc::FVector4f Result{};
+		Result.V.v[0] = static_cast<float>(Rotation.X);
+		Result.V.v[1] = static_cast<float>(Rotation.Y);
+		Result.V.v[2] = static_cast<float>(Rotation.Z);
+		Result.V.v[3] = static_cast<float>(Rotation.W);
+		return Result;
+	}
+
+	FVec3 FromISPCVector(const ispc::FVector3f& Vector)
+	{
+		return FVec3(
+			static_cast<FReal>(Vector.V[0]),
+			static_cast<FReal>(Vector.V[1]),
+			static_cast<FReal>(Vector.V[2]));
+	}
+
+	FRotation3 FromISPCQuaternion(const ispc::FVector4f& Quaternion)
+	{
+		FRotation3 Result;
+		Result.X = static_cast<FReal>(Quaternion.V.v[0]);
+		Result.Y = static_cast<FReal>(Quaternion.V.v[1]);
+		Result.Z = static_cast<FReal>(Quaternion.V.v[2]);
+		Result.W = static_cast<FReal>(Quaternion.V.v[3]);
+		return Result;
+	}
+
+	ispc::FMatrix44f ToISPCMatrix(const FMatrix33& Matrix)
+	{
+		ispc::FMatrix44f Result{};
+		for (int32 Row = 0; Row < 4; ++Row)
+		{
+			for (int32 Column = 0; Column < 4; ++Column)
+			{
+				Result.M[Row * 4 + Column] = static_cast<float>(Matrix.M[Row][Column]);
+			}
+		}
+		return Result;
+	}
+}
+
+struct FPBDJointSolverISPCAdapter
+{
+	static ispc::FJointSolverStateFP32 MakeState(const FPBDJointSolver& Solver)
+	{
+		ispc::FJointSolverStateFP32 State{};
+		for (int32 BodyIndex = 0; BodyIndex < FPBDJointSolver::MaxConstrainedBodies; ++BodyIndex)
+		{
+			State.Ps[BodyIndex] = ToISPCVector(Solver.P(BodyIndex));
+			State.Qs[BodyIndex] = ToISPCQuaternion(Solver.Q(BodyIndex));
+			State.Xs[BodyIndex] = ToISPCVector(Solver.ConnectorXs[BodyIndex]);
+			State.Rs[BodyIndex] = ToISPCQuaternion(Solver.ConnectorRs[BodyIndex]);
+			State.InitXs[BodyIndex] = ToISPCVector(Solver.InitConnectorXs[BodyIndex]);
+			State.InitRs[BodyIndex] = ToISPCQuaternion(Solver.InitConnectorRs[BodyIndex]);
+			State.LocalXs[BodyIndex] = ToISPCVector(Solver.LocalConnectorXs[BodyIndex].GetTranslation());
+			State.LocalRs[BodyIndex] = ToISPCQuaternion(Solver.LocalConnectorXs[BodyIndex].GetRotation());
+			State.InvIs[BodyIndex] = ToISPCMatrix(Solver.InvIs[BodyIndex]);
+			State.InvMs[BodyIndex] = static_cast<float>(Solver.InvM(BodyIndex));
+			State.bUpdateDerived[BodyIndex] = Solver.InvM(BodyIndex) > UE_SMALL_NUMBER;
+		}
+		State.SolverStiffness = static_cast<float>(Solver.SolverStiffness);
+		return State;
+	}
+
+	static void ApplyRotationDelta(FPBDJointSolver& Solver, const FVec3& DR0, const FVec3& DR1)
+	{
+		if (Solver.IsDynamic(0))
+		{
+			Solver.Body(0).ApplyRotationDelta(DR0);
+		}
+		if (Solver.IsDynamic(1))
+		{
+			Solver.Body(1).ApplyRotationDelta(DR1);
+		}
+
+		const ispc::FJointSolverStateFP32 State = MakeState(Solver);
+		ispc::FJointSolverResultFP32 Result{};
+		ispc::UpdateJointDerivedStateFP32(State, Result);
+		for (int32 BodyIndex = 0; BodyIndex < FPBDJointSolver::MaxConstrainedBodies; ++BodyIndex)
+		{
+			Solver.ConnectorXs[BodyIndex] = FromISPCVector(Result.Xs[BodyIndex]);
+			Solver.ConnectorRs[BodyIndex] = FromISPCQuaternion(Result.Rs[BodyIndex]);
+		}
+	}
+};
+#endif
 
 
 	//
@@ -1159,13 +1275,17 @@ namespace Chaos
 		//UE_LOGF(LogChaosJoint, VeryVerbose, "      Apply DR%d %f %f %f", 0, DR0.X, DR0.Y, DR0.Z);
 		//UE_LOGF(LogChaosJoint, VeryVerbose, "      Apply DR%d %f %f %f", 1, DR1.X, DR1.Y, DR1.Z);
 
+#if INTEL_ISPC
 		if (bRealTypeCompatibleWithISPC && bChaos_Joint_ISPC_Enabled)
 		{
-#if INTEL_ISPC
+#if UE_FP32_CHAOS_REAL
+			FPBDJointSolverISPCAdapter::ApplyRotationDelta(*this, DR0, DR1);
+#else
 			ispc::ApplyRotationDelta2((ispc::FPBDJointSolver*)this, (ispc::FVector&)DR0, (ispc::FVector&)DR1);
 #endif
 		}
 		else
+#endif
 		{
 			if (IsDynamic(0))
 			{
@@ -1273,15 +1393,38 @@ namespace Chaos
 		const FReal LambdaLimit,
 		FReal& Lambda)
 	{
+#if INTEL_ISPC
 		if (bRealTypeCompatibleWithISPC && bChaos_Joint_ISPC_Enabled)
 		{
-#if INTEL_ISPC
+#if UE_FP32_CHAOS_REAL
+			const ispc::FJointSolverStateFP32 State = FPBDJointSolverISPCAdapter::MakeState(*this);
+			ispc::FJointSolverResultFP32 Result{};
+			ispc::ApplyPositionConstraintSoftFP32(
+				State,
+				ToISPCVector(Axis),
+				static_cast<float>(Dt),
+				static_cast<float>(JointStiffness),
+				static_cast<float>(JointDamping),
+				bAccelerationMode,
+				static_cast<float>(Delta),
+				static_cast<float>(TargetVel),
+				static_cast<float>(Lambda),
+				static_cast<float>(LambdaLimit),
+				JointDamping > UE_KINDA_SMALL_NUMBER,
+				LambdaLimit > SMALL_NUMBER,
+				Result);
+			ApplyPositionDelta(FromISPCVector(Result.DP[0]), FromISPCVector(Result.DP[1]));
+			ApplyRotationDelta(FromISPCVector(Result.DR[0]), FromISPCVector(Result.DR[1]));
+			Lambda += static_cast<FReal>(Result.DLambda);
+			NetLinearImpulse += static_cast<FReal>(Result.DLambda) * Axis;
+#else
 			FReal ReturnedLambda = Lambda;
 			ispc::ApplyPositionConstraintSoft((ispc::FPBDJointSolver*)this, Dt, JointStiffness, JointDamping, bAccelerationMode, (ispc::FVector&)Axis, Delta, TargetVel, ReturnedLambda);
 			Lambda = ReturnedLambda;
 #endif
 		}
 		else
+#endif
 		{
 			// Joint-space inverse mass
 			const FVec3 AngularAxis0 = FVec3::CrossProduct(ConnectorXs[0] - P(0), Axis);
@@ -1414,15 +1557,39 @@ namespace Chaos
 		check(!IsDynamic(KIndex));
 		check(IsDynamic(DIndex));
 
+#if INTEL_ISPC
 		if (bRealTypeCompatibleWithISPC && bChaos_Joint_ISPC_Enabled)
 		{
-#if INTEL_ISPC
+#if UE_FP32_CHAOS_REAL
+			const ispc::FJointSolverStateFP32 State = FPBDJointSolverISPCAdapter::MakeState(*this);
+			ispc::FJointSolverResultFP32 Result{};
+			ispc::ApplyRotationConstraintSoftKDFP32(
+				State,
+				KIndex,
+				DIndex,
+				ToISPCVector(Axis),
+				static_cast<float>(Dt),
+				static_cast<float>(JointStiffness),
+				static_cast<float>(JointDamping),
+				bAccelerationMode,
+				static_cast<float>(Angle),
+				static_cast<float>(AngVelTarget),
+				static_cast<float>(Lambda),
+				static_cast<float>(LambdaLimit),
+				JointDamping > UE_KINDA_SMALL_NUMBER,
+				LambdaLimit > SMALL_NUMBER,
+				Result);
+			ApplyRotationDelta(DIndex, FromISPCVector(Result.DR[DIndex]));
+			Lambda += static_cast<FReal>(Result.DLambda);
+			NetAngularImpulse += (KIndex == 0 ? 1 : -1) * static_cast<FReal>(Result.DLambda) * Axis;
+#else
 			FReal ReturnedLambda = Lambda;
 			ispc::ApplyRotationConstraintSoftKD((ispc::FPBDJointSolver*)this, KIndex, DIndex, Dt, JointStiffness, JointDamping, bAccelerationMode, (ispc::FVector&) Axis, Angle, AngVelTarget, ReturnedLambda);
 			Lambda = ReturnedLambda;
 #endif
 		}
 		else
+#endif
 		{
 			// World-space inverse mass
 			const FVec3 IA1 = Utilities::Multiply(InvI(DIndex), Axis);
@@ -1475,15 +1642,37 @@ namespace Chaos
 		check(IsDynamic(0));
 		check(IsDynamic(1));
 
+#if INTEL_ISPC
 		if (bRealTypeCompatibleWithISPC && bChaos_Joint_ISPC_Enabled)
 		{
-#if INTEL_ISPC
+#if UE_FP32_CHAOS_REAL
+			const ispc::FJointSolverStateFP32 State = FPBDJointSolverISPCAdapter::MakeState(*this);
+			ispc::FJointSolverResultFP32 Result{};
+			ispc::ApplyRotationConstraintSoftDDFP32(
+				State,
+				ToISPCVector(Axis),
+				static_cast<float>(Dt),
+				static_cast<float>(JointStiffness),
+				static_cast<float>(JointDamping),
+				bAccelerationMode,
+				static_cast<float>(Angle),
+				static_cast<float>(AngVelTarget),
+				static_cast<float>(Lambda),
+				static_cast<float>(LambdaLimit),
+				JointDamping > UE_KINDA_SMALL_NUMBER,
+				LambdaLimit > SMALL_NUMBER,
+				Result);
+			ApplyRotationDelta(FromISPCVector(Result.DR[0]), FromISPCVector(Result.DR[1]));
+			Lambda += static_cast<FReal>(Result.DLambda);
+			NetAngularImpulse += static_cast<FReal>(Result.DLambda) * Axis;
+#else
 			FReal ReturnedLambda = Lambda;
 			ispc::ApplyRotationConstraintSoftDD((ispc::FPBDJointSolver*)this, Dt, JointStiffness, JointDamping, bAccelerationMode, (ispc::FVector&) Axis, Angle, AngVelTarget, ReturnedLambda);
 			Lambda = ReturnedLambda;
 #endif
 		}
 		else
+#endif
 		{
 			// World-space inverse mass
 			const FVec3 IA0 = Utilities::Multiply(InvI(0), Axis);
@@ -1940,13 +2129,27 @@ namespace Chaos
 		const FReal PositionToleranceSquared = PositionTolerance * PositionTolerance;
 		if (CXSquared > PositionToleranceSquared)
 		{
+#if INTEL_ISPC
 			if (bRealTypeCompatibleWithISPC && bChaos_Joint_ISPC_Enabled)
 			{
-#if INTEL_ISPC
+#if UE_FP32_CHAOS_REAL
+				const ispc::FJointSolverStateFP32 State = FPBDJointSolverISPCAdapter::MakeState(*this);
+				ispc::FJointSolverResultFP32 Result{};
+				ispc::ApplyPointPositionConstraintKDFP32(
+					State,
+					KIndex,
+					DIndex,
+					ToISPCVector(CX),
+					static_cast<float>(Stiffness),
+					Result);
+				ApplyDelta(DIndex, FromISPCVector(Result.DP[DIndex]), FromISPCVector(Result.DR[DIndex]));
+				NetLinearImpulse += (KIndex == 0) ? FromISPCVector(Result.DX) : -FromISPCVector(Result.DX);
+#else
 				ispc::ApplyPointPositionConstraintKD((ispc::FPBDJointSolver*)this, KIndex, DIndex, (ispc::FVector&)CX, Stiffness);
 #endif
 			}
 			else
+#endif
 			{
 				// Calculate constraint correction
 				FMatrix33 M = Utilities::ComputeJointFactorMatrix(ConnectorXs[DIndex] - P(DIndex), InvI(DIndex), InvM(DIndex));
@@ -1988,13 +2191,22 @@ namespace Chaos
 		const FReal PositionToleranceSquared = PositionTolerance * PositionTolerance;
 		if (CXSquared > PositionToleranceSquared)
 		{
+#if INTEL_ISPC
 			if (bRealTypeCompatibleWithISPC && bChaos_Joint_ISPC_Enabled)
 			{
-#if INTEL_ISPC
+#if UE_FP32_CHAOS_REAL
+				const ispc::FJointSolverStateFP32 State = FPBDJointSolverISPCAdapter::MakeState(*this);
+				ispc::FJointSolverResultFP32 Result{};
+				ispc::ApplyPointPositionConstraintDDFP32(State, ToISPCVector(CX), static_cast<float>(Stiffness), Result);
+				ApplyPositionDelta(FromISPCVector(Result.DP[0]), FromISPCVector(Result.DP[1]));
+				ApplyRotationDelta(FromISPCVector(Result.DR[0]), FromISPCVector(Result.DR[1]));
+				NetLinearImpulse += FromISPCVector(Result.DX);
+#else
 				ispc::ApplyPointPositionConstraintDD((ispc::FPBDJointSolver*)this, (ispc::FVector&)CX, Stiffness);
 #endif
 			}
 			else
+#endif
 			{
 				// Calculate constraint correction
 				FMatrix33 M0 = Utilities::ComputeJointFactorMatrix(ConnectorXs[0] - P(0), InvI(0), InvM(0));

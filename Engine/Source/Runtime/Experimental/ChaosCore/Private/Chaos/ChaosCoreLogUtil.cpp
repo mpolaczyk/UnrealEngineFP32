@@ -5,7 +5,7 @@
 
 namespace Chaos
 {
-	FString ToString(const FRotation3& V)
+	FString ToString(const TRotation<FRealDouble, 3>& V)
 	{
 		return FString::Format(TEXT("{0}, {1}, {2}, {3}"), { V.X, V.Y, V.Z, V.W });
 	}
@@ -15,7 +15,7 @@ namespace Chaos
 		return FString::Format(TEXT("{0}, {1}, {2}, {3}"), { V.X, V.Y, V.Z, V.W });
 	}
 
-	FString ToString(const FVec3& V)
+	FString ToString(const TVector<FRealDouble, 3>& V)
 	{
 		return FString::Format(TEXT("{0}, {1}, {2}"), { V.X, V.Y, V.Z });
 	}

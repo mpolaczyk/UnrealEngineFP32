@@ -38,6 +38,7 @@
 #include "GeometryCollection/Facades/CollectionAnchoringFacade.h"
 #include "GeometryCollection/Facades/CollectionConnectionGraphFacade.h"
 #include "Chaos/DebugDrawQueue.h"
+#include "Chaos/EngineConversions.h"
 
 #define GC_PHYSICSPROXY_CHECK_FOR_NAN_ENABLED 0
 
@@ -49,6 +50,8 @@
 
 namespace
 {
+	using namespace Chaos::EngineConversions;
+
 	const FName MassToLocalAttributeName = "MassToLocal";
 	const FName MassAttributeName = "Mass";
 	const FName InertiaTensorAttributeName = "InertiaTensor";
@@ -988,7 +991,7 @@ void FGeometryCollectionPhysicsProxy::CreateGTParticles(TManagedArray<Chaos::FIm
 			{
 				if (Implicits[ParentToFixIndex] == nullptr)
 				{
-					const Chaos::FRigidTransform3 ParentShapeTransform = MassToLocal[ParentToFixIndex];
+					const Chaos::FRigidTransform3 ParentShapeTransform = ToChaosRigidTransform(MassToLocal[ParentToFixIndex]);
 
 					// let's make sure all our children have an implicit defined, other wise, postpone to next iteration 
 					bool bAllChildrenHaveCollision = true;
@@ -1013,7 +1016,7 @@ void FGeometryCollectionPhysicsProxy::CreateGTParticles(TManagedArray<Chaos::FIm
 								const Chaos::FImplicitObjectPtr& ChildImplicit = Implicits[ChildIndex];
 								if (ChildImplicit)
 								{
-									const Chaos::FRigidTransform3 ChildShapeTransform = MassToLocal[ChildIndex] * FTransform(GameThreadCollection.GetTransform(ChildIndex));
+									const Chaos::FRigidTransform3 ChildShapeTransform = ToChaosRigidTransform(MassToLocal[ChildIndex] * FTransform(GameThreadCollection.GetTransform(ChildIndex)));
 									const Chaos::FRigidTransform3 RelativeShapeTransform = ChildShapeTransform.GetRelativeTransform(ParentShapeTransform);
 
 									Chaos::FImplicitObjectPtr TransformedChildImplicit = MakeTransformImplicitObject(*ChildImplicit, RelativeShapeTransform);
@@ -2067,7 +2070,7 @@ Chaos::TPBDGeometryCollectionParticleHandle<Chaos::FReal, 3>* FGeometryCollectio
 
 	//If we are a root particle use the world transform, otherwise set the relative transform
 	const FTransform CollectionSpaceTransform = GeometryCollectionAlgo::Private::GlobalMatrix(DynamicCollection, CollectionClusterIndex);
-	const Chaos::TRigidTransform<Chaos::FReal, 3> ParticleTM = MassToLocal[CollectionClusterIndex] * CollectionSpaceTransform * Parameters.WorldTransform;
+	const Chaos::TRigidTransform<Chaos::FReal, 3> ParticleTM = ToChaosRigidTransform(MassToLocal[CollectionClusterIndex] * CollectionSpaceTransform * Parameters.WorldTransform);
 
 	// Gather unique indices from GT to pass into PT handle creation
 	TArray<Chaos::FUniqueIdx> UniqueIndices;
@@ -2119,7 +2122,7 @@ Chaos::TPBDGeometryCollectionParticleHandle<Chaos::FReal, 3>* FGeometryCollectio
 		ShapeInstanceData, 
 		Mass,
 		Inertia,
-		ParticleTM,
+		ToEngineTransform(ParticleTM),
 		static_cast<uint8>(DynamicState[CollectionClusterIndex]),
 		static_cast<int16>(Parameters.CollisionGroup),
 		CollisionParticlesPerObjectFraction);
@@ -2185,7 +2188,7 @@ FGeometryCollectionPhysicsProxy::BuildClusters_Internal(
 
 	//If we are a root particle use the world transform, otherwise set the relative transform
 	const FTransform CollectionSpaceTransform = GeometryCollectionAlgo::Private::GlobalMatrix(DynamicCollection, CollectionClusterIndex);
-	const Chaos::TRigidTransform<Chaos::FReal, 3> ParticleTM = MassToLocal[CollectionClusterIndex] * CollectionSpaceTransform * Parameters.WorldTransform;
+	const Chaos::TRigidTransform<Chaos::FReal, 3> ParticleTM = ToChaosRigidTransform(MassToLocal[CollectionClusterIndex] * CollectionSpaceTransform * Parameters.WorldTransform);
 
 	//create new cluster particle
 	//The reason we need to pass in a mass orientation override is as follows:
@@ -2257,7 +2260,7 @@ FGeometryCollectionPhysicsProxy::BuildClusters_Internal(
 		ShapeInstanceData, 
 		ScaledMass,
 		ScaledInertia,
-		ParticleTM, 
+		ToEngineTransform(ParticleTM),
 		(uint8)DynamicState[CollectionClusterIndex],
 		0, // static_cast<int16>(CollisionGroup[TransformGroupIndex])
 		CollisionParticlesPerObjectFraction); // CollisionGroup
@@ -2564,6 +2567,14 @@ void FGeometryCollectionPhysicsProxy::ApplyForceAt_External(FVector Force, FVect
 	{
 		RBDSolver->EnqueueCommandImmediate([this, Force, WorldLocation, RBDSolver]()
 			{
+				const Chaos::FVec3 ChaosForce(
+					static_cast<Chaos::FReal>(Force.X),
+					static_cast<Chaos::FReal>(Force.Y),
+					static_cast<Chaos::FReal>(Force.Z));
+				const Chaos::FVec3 ChaosWorldLocation(
+					static_cast<Chaos::FReal>(WorldLocation.X),
+					static_cast<Chaos::FReal>(WorldLocation.Y),
+					static_cast<Chaos::FReal>(WorldLocation.Z));
 				Chaos::FReal ClosestDistanceSquared = TNumericLimits<Chaos::FReal>::Max();
 				Chaos::FPBDRigidClusteredParticleHandle* ClosestHandle = nullptr;
 
@@ -2574,7 +2585,7 @@ void FGeometryCollectionPhysicsProxy::ApplyForceAt_External(FVector Force, FVect
 					{
 						if (ClusteredHandle->IsDynamic())
 						{
-							const Chaos::FReal DistanceSquared = (WorldLocation - ClusteredHandle->GetX()).SquaredLength();
+							const Chaos::FReal DistanceSquared = (ChaosWorldLocation - ClusteredHandle->GetX()).SquaredLength();
 							if (DistanceSquared < ClosestDistanceSquared)
 							{
 								ClosestDistanceSquared = DistanceSquared;
@@ -2591,8 +2602,8 @@ void FGeometryCollectionPhysicsProxy::ApplyForceAt_External(FVector Force, FVect
 					}
 
 					const Chaos::FVec3 WorldCOM = Chaos::FParticleUtilitiesXR::GetCoMWorldPosition(ClosestHandle);
-					const Chaos::FVec3 WorldTorque = Chaos::FVec3::CrossProduct(WorldLocation - WorldCOM, Force);
-					ClosestHandle->AddForce(Force);
+					const Chaos::FVec3 WorldTorque = Chaos::FVec3::CrossProduct(ChaosWorldLocation - WorldCOM, ChaosForce);
+					ClosestHandle->AddForce(ChaosForce);
 					ClosestHandle->AddTorque(WorldTorque);
 				}
 			});
@@ -2607,6 +2618,8 @@ void FGeometryCollectionPhysicsProxy::ApplyImpulseAt_External(FVector Impulse, F
 	{
 		RBDSolver->EnqueueCommandImmediate([this, Impulse, WorldLocation, RBDSolver]()
 			{
+				const Chaos::FVec3 ChaosImpulse = ToChaosVector(Impulse);
+				const Chaos::FVec3 ChaosWorldLocation = ToChaosVector(WorldLocation);
 				Chaos::FReal ClosestDistanceSquared = TNumericLimits<Chaos::FReal>::Max();
 				Chaos::FPBDRigidClusteredParticleHandle* ClosestHandle = nullptr;
 
@@ -2617,7 +2630,7 @@ void FGeometryCollectionPhysicsProxy::ApplyImpulseAt_External(FVector Impulse, F
 					{
 						if (ClusteredHandle->IsDynamic())
 						{
-							const Chaos::FReal DistanceSquared = (WorldLocation - ClusteredHandle->GetX()).SquaredLength();
+							const Chaos::FReal DistanceSquared = (ChaosWorldLocation - ClusteredHandle->GetX()).SquaredLength();
 							if (DistanceSquared < ClosestDistanceSquared)
 							{
 								ClosestDistanceSquared = DistanceSquared;
@@ -2634,10 +2647,10 @@ void FGeometryCollectionPhysicsProxy::ApplyImpulseAt_External(FVector Impulse, F
 					}
 
 					const Chaos::FVec3 WorldCOM = Chaos::FParticleUtilitiesXR::GetCoMWorldPosition(ClosestHandle);
-					ClosestHandle->SetLinearImpulseVelocity(ClosestHandle->LinearImpulseVelocity() + (Impulse * ClosestHandle->InvM()), false);
+					ClosestHandle->SetLinearImpulseVelocity(ClosestHandle->LinearImpulseVelocity() + (ChaosImpulse * ClosestHandle->InvM()), false);
 
 					const Chaos::FMatrix33 WorldInvI = Chaos::Utilities::ComputeWorldSpaceInertia(ClosestHandle->GetR() * ClosestHandle->RotationOfMass(), ClosestHandle->InvI());
-					const Chaos::FVec3 AngularImpulse = Chaos::FVec3::CrossProduct(WorldLocation - WorldCOM, Impulse);
+					const Chaos::FVec3 AngularImpulse = Chaos::FVec3::CrossProduct(ChaosWorldLocation - WorldCOM, ChaosImpulse);
 					ClosestHandle->SetAngularImpulseVelocity(ClosestHandle->AngularImpulseVelocity() + WorldInvI * AngularImpulse, false);
 				}
 			});
@@ -3513,7 +3526,7 @@ void FGeometryCollectionPhysicsProxy::SetWorldTransform_External(const FTransfor
 					const bool bActive = GameThreadCollection.Active[TransformIndex];
 					if (bActive || bAnimatingWhileDisabled)
 					{
-						const FTransform PreviousParticleTransform(GTParticlePtr->R(), GTParticlePtr->X());
+						const FTransform PreviousParticleTransform = ToEngineTransform(Chaos::FRigidTransform3(GTParticlePtr->X(), GTParticlePtr->R()));
 						const FTransform RelativeParticleTransform = PreviousParticleTransform.GetRelativeTransform(PreviousWorldTransform_External);
 						const FTransform NewParticleTransform = RelativeParticleTransform * WorldTransform_External;
 						GTParticlePtr->SetX(NewParticleTransform.GetTranslation());
@@ -3604,7 +3617,7 @@ void FGeometryCollectionPhysicsProxy::SetWorldTransform_Internal(const FTransfor
 
 				if (KinematicRootHandle)
 				{
-					const FTransform RootWorldTransform(KinematicRootHandle->GetR(), KinematicRootHandle->GetX());
+					const FTransform RootWorldTransform = ToEngineTransform(Chaos::FRigidTransform3(KinematicRootHandle->GetX(), KinematicRootHandle->GetR()));
 					const FTransform RootRelativeTransform = RootWorldTransform.GetRelativeTransform(Parameters.PrevWorldTransform);
 					const FTransform WorldTransform = RootRelativeTransform * ActorToWorld;
 
@@ -3620,7 +3633,7 @@ void FGeometryCollectionPhysicsProxy::SetWorldTransform_Internal(const FTransfor
 					if (ClusterUnionIndex != INDEX_NONE)
 					{
 						const int32 TransformGroupIndex = FromParticleToTransformIndex[ParticleIndex];
-						const FTransform ParentWorldTransform{ ParentHandle->GetR(), ParentHandle->GetX() };
+						const FTransform ParentWorldTransform = ToEngineTransform(Chaos::FRigidTransform3(ParentHandle->GetX(), ParentHandle->GetR()));
 						const FTransform NewWorldTransform = MassToLocal[TransformGroupIndex] * FTransform(PhysicsThreadCollection.GetTransform(TransformGroupIndex)) * Parameters.WorldTransform;
 						const FTransform RelativeTransform = NewWorldTransform.GetRelativeTransform(ParentWorldTransform);
 
@@ -4092,7 +4105,7 @@ void FGeometryCollectionPhysicsProxy::SetClusteredParticleKinematicTarget_Intern
 	if (ensure(ObjectState == Chaos::EObjectStateType::Kinematic))
 	{
 		Chaos::FKinematicTarget NewKinematicTarget;
-		NewKinematicTarget.SetTargetMode(NewWorldTransform);
+		NewKinematicTarget.SetTargetMode(ToChaosRigidTransform(NewWorldTransform));
 
 		if (Chaos::FPhysicsSolver* RBDSolver = GetSolver<Chaos::FPhysicsSolver>())
 		{
@@ -4337,7 +4350,7 @@ void FGeometryCollectionPhysicsProxy::BufferPhysicsResults_Internal(Chaos::FPBDR
 
 				// child of internal clusters may not have their position up to date 
 				// so we need to compute it from the ChildToParent transform 
-				const FTransform ParticleToWorld = Handle->ChildToParent() * FRigidTransform3(ClusterParent->GetX(), ClusterParent->GetR()); // aka ClusterChildToWorld
+				const FRigidTransform3 ParticleToWorld = Handle->ChildToParent() * FRigidTransform3(ClusterParent->GetX(), ClusterParent->GetR()); // aka ClusterChildToWorld
 				PositionData.ParticleX = ParticleToWorld.GetTranslation();
 				PositionData.ParticleR = ParticleToWorld.GetRotation();
 				
@@ -4379,7 +4392,7 @@ void FGeometryCollectionPhysicsProxy::BufferPhysicsResults_Internal(Chaos::FPBDR
 				{
 					const FRigidTransform3 ParticleToWorld(PositionData.ParticleX, PositionData.ParticleR);
 					const FTransform MassToLocal = MassToLocalArray[TransformGroupIndex];
-					ParentSpaceTransform = MassToLocal.GetRelativeTransformReverse(ParticleToWorld).GetRelativeTransform(ActorToWorld);
+					ParentSpaceTransform = MassToLocal.GetRelativeTransformReverse(ToEngineTransform(ParticleToWorld)).GetRelativeTransform(ActorToWorld);
 					ParentSpaceTransform.NormalizeRotation();
 					if (IsActorScaled)
 					{
@@ -4563,7 +4576,7 @@ public:
 			const FGeometryCollectionResults::FPositionData& Data = Results->GetPositions(EntryIndex);
 			const FGeometryCollectionResults::FPositionData& NextData = NextResults->GetPositions(NextEntryIndex);
 			PosOut = FMath::Lerp(Data.ParticleX, NextData.ParticleX, Alpha);
-			RotOut = FQuat::Slerp(Data.ParticleR, NextData.ParticleR, Alpha);
+			RotOut = FQuat4d::Slerp(ToEngineRotation(Data.ParticleR), ToEngineRotation(NextData.ParticleR), Alpha);
 		}
 	}
 
@@ -4913,7 +4926,7 @@ bool FGeometryCollectionPhysicsProxy::PullFromPhysicsState(const Chaos::FDirtyGe
 					if (bIsReplicationErrorSmoothing)
 					{
 						NewX = NewX + InterpData->GetErrorX(LerpAlpha);
-						NewR = NewR * InterpData->GetErrorR(LerpAlpha); // Add rotational error offset in local space
+						NewR = NewR * ToChaosRotation(InterpData->GetErrorR(LerpAlpha)); // Add rotational error offset in local space
 					}
 
 #if CHAOS_DEBUG_DRAW
@@ -4929,19 +4942,19 @@ bool FGeometryCollectionPhysicsProxy::PullFromPhysicsState(const Chaos::FDirtyGe
 
 							bool DirectionalDecayPerformed = false;
 							const FVector ZOffset = FVector(0, 0, RenderInterpolationCVars::RenderInterpDebugDrawZOffset);
-							Chaos::FDebugDrawQueue::GetInstance().DrawDebugBox(ZOffset + NextPullDataT.ParticleX, FVector(2, 1, 1), NextPullDataT.ParticleR, FColor::Yellow, false, 3.0f, 0, 0.5f);
-							Chaos::FDebugDrawQueue::GetInstance().DrawDebugDirectionalArrow(ZOffset + PullDataT.ParticleX, ZOffset + NextPullDataT.ParticleX, 0.5f, FColor::Yellow, false, 3.0f, 0, 0.5f);
-							Chaos::FDebugDrawQueue::GetInstance().DrawDebugBox(ZOffset + NewX, FVector(2, 1, 1), NewR, DirectionalDecayPerformed ? FColor::Cyan : FColor::Green, false, 3.0f, 0, 0.5f);
+							Chaos::FDebugDrawQueue::GetInstance().DrawDebugBox(ZOffset + ToEngineVector(NextPullDataT.ParticleX), FVector(2, 1, 1), ToEngineRotation(NextPullDataT.ParticleR), FColor::Yellow, false, 3.0f, 0, 0.5f);
+							Chaos::FDebugDrawQueue::GetInstance().DrawDebugDirectionalArrow(ZOffset + ToEngineVector(PullDataT.ParticleX), ZOffset + ToEngineVector(NextPullDataT.ParticleX), 0.5f, FColor::Yellow, false, 3.0f, 0, 0.5f);
+							Chaos::FDebugDrawQueue::GetInstance().DrawDebugBox(ZOffset + ToEngineVector(NewX), FVector(2, 1, 1), ToEngineRotation(NewR), DirectionalDecayPerformed ? FColor::Cyan : FColor::Green, false, 3.0f, 0, 0.5f);
 
 							if (bIsReplicationErrorSmoothing)
 							{
 								if (Error)
 								{
-									Chaos::FDebugDrawQueue::GetInstance().DrawDebugBox(ZOffset + PullDataT.ParticleX, FVector(4, 2, 2), PullDataT.ParticleR, FColor::Red, false, 3.0f, 0, 0.5f);
-									Chaos::FDebugDrawQueue::GetInstance().DrawDebugDirectionalArrow(ZOffset + PullDataT.ParticleX + Error->ErrorX, ZOffset + PullDataT.ParticleX, 1, FColor::Red, false, 3.0f, 0, 0.5f);
+									Chaos::FDebugDrawQueue::GetInstance().DrawDebugBox(ZOffset + ToEngineVector(PullDataT.ParticleX), FVector(4, 2, 2), ToEngineRotation(PullDataT.ParticleR), FColor::Red, false, 3.0f, 0, 0.5f);
+									Chaos::FDebugDrawQueue::GetInstance().DrawDebugDirectionalArrow(ZOffset + ToEngineVector(PullDataT.ParticleX + Error->ErrorX), ZOffset + ToEngineVector(PullDataT.ParticleX), 1, FColor::Red, false, 3.0f, 0, 0.5f);
 								}
 
-								Chaos::FDebugDrawQueue::GetInstance().DrawDebugDirectionalArrow(ZOffset + (NewX - InterpData->GetErrorX(LerpAlpha)), ZOffset + NewX, 1, FColor::Blue, false, 3.0f, 0, 0.5f);
+								Chaos::FDebugDrawQueue::GetInstance().DrawDebugDirectionalArrow(ZOffset + ToEngineVector(NewX - InterpData->GetErrorX(LerpAlpha)), ZOffset + ToEngineVector(NewX), 1, FColor::Blue, false, 3.0f, 0, 0.5f);
 							}
 						}
 					}
@@ -5236,7 +5249,7 @@ static Chaos::FImplicitObjectPtr CreateImplicitGeometry(
 				int32 MaxResolution = LevelSetData.MaxLevelSetResolution;
 				if (ClusterMaxChildBounds)
 				{
-					const Chaos::FVec3 Scale = 2. * InstanceBoundingBox.GetExtent() / (*ClusterMaxChildBounds); // FBox's extents are 1/2 (Max - Min)
+					const Chaos::FVec3 Scale = ToChaosVector(2. * InstanceBoundingBox.GetExtent()) / (*ClusterMaxChildBounds); // FBox's extents are 1/2 (Max - Min)
 					const Chaos::FReal ScaleMax = Scale.GetAbsMax();
 					const Chaos::FReal ScaleMin = Scale.GetAbsMin();
 
@@ -5367,7 +5380,11 @@ static void ComputeGeometryVolumeAndCenterOfMass(
 		
 		if (OutUncorrectedVolume == 0)
 		{
-			Chaos::CalculateVolumeAndCenterOfMass(BoundingBox, OutVolume, OutCenterOfMass);
+			double BoundingBoxVolume = OutVolume;
+			FVector3d BoundingBoxCenter = ToEngineVector(OutCenterOfMass);
+			Chaos::CalculateVolumeAndCenterOfMass(BoundingBox, BoundingBoxVolume, BoundingBoxCenter);
+			OutVolume = static_cast<Chaos::FReal>(BoundingBoxVolume);
+			OutCenterOfMass = ToChaosVector(BoundingBoxCenter);
 		}
 		if (OutUncorrectedVolume < MinVolume)
 		{
@@ -5447,7 +5464,7 @@ static void ComputeMassPropertyFromMesh(
 		// scale the inertia tensor accordingly to compensate for the volume adjustment
 		if (OutMassProperties.Volume != UncorrectedVolume)
 		{
-			const FVector::FReal InertiaScale = OutMassProperties.Volume / UncorrectedVolume;
+			const Chaos::FRealSingle InertiaScale = static_cast<Chaos::FRealSingle>(OutMassProperties.Volume / UncorrectedVolume);
 			OutMassProperties.InertiaTensor = OutMassProperties.InertiaTensor.ApplyScale(InertiaScale);
 		}
 	}
@@ -5706,7 +5723,7 @@ void FGeometryCollectionPhysicsProxy::InitializeSharedCollisionStructures(
 			const Chaos::FMatrix33& InertiaTensor = MassPropertiesArray[GeometryIndex].InertiaTensor;
 			CollectionInertiaTensor[TransformGroupIndex] = FVector3f((float)InertiaTensor.M[0][0], (float)InertiaTensor.M[1][1], (float)InertiaTensor.M[2][2]);
 
-			CollectionMassToLocal[TransformGroupIndex] = FTransform(MassProperties.RotationOfMass, MassProperties.CenterOfMass);
+			CollectionMassToLocal[TransformGroupIndex] = ToEngineTransform(FRigidTransform3(MassProperties.CenterOfMass, MassProperties.RotationOfMass));
 		}
 	});
 
@@ -5738,7 +5755,8 @@ void FGeometryCollectionPhysicsProxy::InitializeSharedCollisionStructures(
 				const int32 IdxEnd = IdxStart + VertexCount[GeometryIndex];
 				for (int32 Idx = IdxStart; Idx < IdxEnd; ++Idx)
 				{
-					MassSpaceParticles.SetX(Idx, MassToLocalTransform.InverseTransformPositionNoScale(MassSpaceParticles.GetX(Idx)));
+					const FVector3d EngineVertex = ToEngineVector(MassSpaceParticles.GetX(Idx));
+					MassSpaceParticles.SetX(Idx, ToChaosVector(MassToLocalTransform.InverseTransformPositionNoScale(EngineVertex)));
 				}
 			}
 
@@ -5750,7 +5768,7 @@ void FGeometryCollectionPhysicsProxy::InitializeSharedCollisionStructures(
 				const TSet<int32> MeshVertices = TriMesh->GetVertices();
 				for (const int32 Idx : MeshVertices)
 				{
-					InstanceBoundingBox += MassSpaceParticles.GetX(Idx);
+					InstanceBoundingBox += ToEngineVector(MassSpaceParticles.GetX(Idx));
 				}
 			}
 			else if(VertexCount[GeometryIndex])
@@ -5759,13 +5777,13 @@ void FGeometryCollectionPhysicsProxy::InitializeSharedCollisionStructures(
 				const int32 IdxEnd = IdxStart + VertexCount[GeometryIndex];
 				for (int32 Idx = IdxStart; Idx < IdxEnd; ++Idx)
 				{
-					InstanceBoundingBox += MassSpaceParticles.GetX(Idx);
+					InstanceBoundingBox += ToEngineVector(MassSpaceParticles.GetX(Idx));
 				}
 			}
 			else
 			{
 				const Chaos::FVec3 CenterOfMass = MassPropertiesArray[GeometryIndex].CenterOfMass;
-				InstanceBoundingBox = FBox(CenterOfMass, CenterOfMass);
+				InstanceBoundingBox = FBox(ToEngineVector(CenterOfMass), ToEngineVector(CenterOfMass));
 			}
 
 			const FSharedSimulationSizeSpecificData& SizeSpecificData = GetSizeSpecificData(SharedParams.SizeSpecificData, RestCollection, TransformGroupIndex, InstanceBoundingBox);
@@ -5802,7 +5820,7 @@ void FGeometryCollectionPhysicsProxy::InitializeSharedCollisionStructures(
 						{
 							// since we do not set the rotation of mass and center of mass properties on the particle and have a MasstoLocal managed property on the collection instead
 							// we need to reverse transform the external shapes 
-							CollectionImplicits[TransformGroupIndex] = MakeTransformImplicitObject(*ExternalCollisionImplicit, MassToLocalTransform.Inverse());
+							CollectionImplicits[TransformGroupIndex] = MakeTransformImplicitObject(*ExternalCollisionImplicit, ToChaosRigidTransform(MassToLocalTransform.Inverse()));
 						}
 						else
 						{
@@ -5942,7 +5960,7 @@ void FGeometryCollectionPhysicsProxy::InitializeSharedCollisionStructures(
 				// We have the individual mass properties for the children, but not for the parent
 				// yet, so MassToLocal is not available.
 				FPBDRigidClusteredParticleHandle* ClusterHandle = Handles[ClusterTransformIdx].Get();
-				const FRigidTransform3 OriginalXR = CollectionSpaceTransforms[ClusterTransformIdx];
+				const FRigidTransform3 OriginalXR = ToChaosRigidTransform(CollectionSpaceTransforms[ClusterTransformIdx]);
 				ClusterHandle->SetX(OriginalXR.GetTranslation());
 				ClusterHandle->SetR(OriginalXR.GetRotation());
 
@@ -5966,7 +5984,7 @@ void FGeometryCollectionPhysicsProxy::InitializeSharedCollisionStructures(
 				// Store the relative transform from the particle's configuration space to its
 				// MassToLocal because GeometryCollections assume that the particle's XR is at its
 				// CoM and RoM - MassToLocal accounts for this offset.
-				CollectionMassToLocal[ClusterTransformIdx] = MoveClusterToMassOffset(ClusterHandle, EMassOffsetType::Position | EMassOffsetType::Rotation);
+				CollectionMassToLocal[ClusterTransformIdx] = ToEngineTransform(MoveClusterToMassOffset(ClusterHandle, EMassOffsetType::Position | EMassOffsetType::Rotation));
 
 				//update geometry
 				//merge children meshes and move them into cluster's mass space
@@ -6007,9 +6025,9 @@ void FGeometryCollectionPhysicsProxy::InitializeSharedCollisionStructures(
 							for (const int32 VertIdx : VertsAdded)
 							{
 								//Update particles so they are in the cluster's mass space
-								MassSpaceParticles.SetX(VertIdx, 
-									ChildMassToClusterMass.TransformPosition(MassSpaceParticles.GetX(VertIdx)));
-								InstanceBoundingBox += MassSpaceParticles.GetX(VertIdx);
+								MassSpaceParticles.SetX(VertIdx, ToChaosVector(
+									ChildMassToClusterMass.TransformPosition(ToEngineVector(MassSpaceParticles.GetX(VertIdx)))));
+								InstanceBoundingBox += ToEngineVector(MassSpaceParticles.GetX(VertIdx));
 							}
 
 							// Reset vert set for next child so we don't repeatedly transform verts and over extend our calculated bounds
@@ -6050,7 +6068,7 @@ void FGeometryCollectionPhysicsProxy::InitializeSharedCollisionStructures(
 					{
 						// since we do not set the rotation of mass and center of mass properties on the particle and have a MasstoLocal managed property on the collection instead
 						// we need to reverse transform the external shapes 
-						CollectionImplicits[TransformGroupIndex] = MakeTransformImplicitObject(*ExternalCollisionImplicit, ClusterMassToLocal.Inverse());
+						CollectionImplicits[TransformGroupIndex] = MakeTransformImplicitObject(*ExternalCollisionImplicit, ToChaosRigidTransform(ClusterMassToLocal.Inverse()));
 					}
 					else
 					{
@@ -6066,7 +6084,7 @@ void FGeometryCollectionPhysicsProxy::InitializeSharedCollisionStructures(
 						MassSpaceParticles,
 						*UnionMesh,
 						InstanceBoundingBox,
-						InstanceBoundingBox.GetExtent().GetAbsMin(), // InnerRadius
+						static_cast<Chaos::FReal>(InstanceBoundingBox.GetExtent().GetAbsMin()), // InnerRadius
 						ErrorReporter,
 						&MaxChildBounds
 						);
@@ -6583,7 +6601,7 @@ bool FGeometryCollectionPhysicsProxy::RebaseParticleGameThreadCollectionTransfor
 	const FTransform& ParticleMassToLocal = MassToLocal[TransformIndex];
 	const int32 ParentTransformIndex = GameThreadCollection.GetParent(TransformIndex);
 
-	const FTransform& WorldTransform = ParticleMassToLocal.Inverse() * FTransform { GTParticle.R(), GTParticle.X() };
+	const FTransform WorldTransform = ParticleMassToLocal.Inverse() * ToEngineTransform(Chaos::FRigidTransform3(GTParticle.X(), GTParticle.R()));
 
 	// by default parent is the component's world transform 
 	FTransform ParentWorldTransform = WorldTransform_External;
@@ -6592,7 +6610,7 @@ bool FGeometryCollectionPhysicsProxy::RebaseParticleGameThreadCollectionTransfor
 		if (const FParticle* GTParentParticle = GTParticles[FromTransformToParticleIndex[ParentTransformIndex]].Get())
 		{
 			const FTransform& ParentMassToLocal = MassToLocal[TransformIndex];
-			ParentWorldTransform = ParentMassToLocal.Inverse() * FTransform { GTParentParticle->R(), GTParentParticle->X() };
+			ParentWorldTransform = ParentMassToLocal.Inverse() * ToEngineTransform(Chaos::FRigidTransform3(GTParentParticle->X(), GTParentParticle->R()));
 		}
 	}
 

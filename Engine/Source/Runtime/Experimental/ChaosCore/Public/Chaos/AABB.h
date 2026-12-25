@@ -320,9 +320,9 @@ namespace Chaos
 		}
 
 		// Support vertex in the specified direction, assuming each face has been moved inwards by InMargin
-		FORCEINLINE_DEBUGGABLE FVec3 SupportCore(const FVec3& Direction, const FReal InMargin, FReal* OutSupportDelta, int32& OutVertexIndex) const
+		FORCEINLINE_DEBUGGABLE TVector<T, d> SupportCore(const TVector<T, d>& Direction, const T InMargin, T* OutSupportDelta, int32& OutVertexIndex) const
 		{
-			FVec3 ChosenPt;
+			TVector<T, d> ChosenPt;
 			FIntVector ChosenAxis;
 			for (int Axis = 0; Axis < d; ++Axis)
 			{
@@ -341,7 +341,7 @@ namespace Chaos
 			OutVertexIndex = GetIndex(ChosenAxis);
 
 			// Maximum distance between the Core+Margin position and the original outer vertex
-			constexpr FReal RootThreeMinusOne = FReal(1.7320508075688772935274463415059 - 1.0);
+			constexpr T RootThreeMinusOne = static_cast<T>(1.7320508075688772935274463415059 - 1.0);
 			if (OutSupportDelta != nullptr)
 			{
 				*OutSupportDelta = RootThreeMinusOne * InMargin;
@@ -352,11 +352,20 @@ namespace Chaos
 
 		FORCEINLINE_DEBUGGABLE VectorRegister4Float SupportCoreSimd(const VectorRegister4Float& Direction, const FReal InMargin) const
 		{
-			FVec3 DirectionVec3;
-			VectorStoreFloat3(Direction, &DirectionVec3);
+			FVector3f DirectionFloat;
+			VectorStoreFloat3(Direction, &DirectionFloat);
+			const TVector<T, d> DirectionVec3(
+				static_cast<T>(DirectionFloat.X),
+				static_cast<T>(DirectionFloat.Y),
+				static_cast<T>(DirectionFloat.Z));
 			int32 VertexIndex = INDEX_NONE;
-			FVec3 SupportVert = SupportCore(DirectionVec3, InMargin, nullptr, VertexIndex);
-			return MakeVectorRegisterFloatFromDouble(MakeVectorRegister(SupportVert.X, SupportVert.Y, SupportVert.Z, 0.0));
+			const TVector<T, d> SupportVert = SupportCore(DirectionVec3, static_cast<T>(InMargin), nullptr, VertexIndex);
+			const VectorRegister4Double SupportVertDouble = MakeVectorRegister(
+				static_cast<double>(SupportVert.X),
+				static_cast<double>(SupportVert.Y),
+				static_cast<double>(SupportVert.Z),
+				0.0);
+			return MakeVectorRegisterFloatFromDouble(SupportVertDouble);
 		}
 
 		FORCEINLINE_DEBUGGABLE TVector<T, d> SupportCoreScaled(const TVector<T, d>& Direction, const T InMargin, const TVector<T, d>& Scale, T* OutSupportDelta, int32& OutVertexIndex) const

@@ -702,7 +702,10 @@ namespace Chaos
 					FDebugDrawQueue::GetInstance().DrawDebugPoint(XConvex, FColor::White, false, CVars::ChaosSolverDebugDebugDrawSettings.DrawDuration, (uint8)CVars::ChaosSolverDebugDebugDrawSettings.DrawPriority, 20.0f * CVars::ChaosSolverDebugDebugDrawSettings.LineThickness);
 
 					const FVec3 XCentroid = ConvexTransform.TransformPositionNoScale(TriangleCentroidX - ConvexRelativeMovement);
-					const FMatrix TriangleMat = FRotationMatrix::MakeFromZ(ConvexTransform.TransformVectorNoScale(TriangleNormal));
+					const FMatrix TriangleMat = FRotationMatrix::MakeFromZ(FVector(
+						ConvexTransform.TransformVectorNoScale(TriangleNormal).X,
+						ConvexTransform.TransformVectorNoScale(TriangleNormal).Y,
+						ConvexTransform.TransformVectorNoScale(TriangleNormal).Z));
 					FDebugDrawQueue::GetInstance().DrawDebugCircle(XCentroid, 2.0f, 8, FColor::Black, false, CVars::ChaosSolverDebugDebugDrawSettings.DrawDuration, (uint8)CVars::ChaosSolverDebugDebugDrawSettings.DrawPriority, 0.5f * CVars::ChaosSolverDebugDebugDrawSettings.LineThickness, TriangleMat.GetUnitAxis(EAxis::X), TriangleMat.GetUnitAxis(EAxis::Y), false);
 				}
 #endif
@@ -1023,7 +1026,7 @@ namespace Chaos
 			{
 				// New version uses a two-pass loop over triangles to avoid visiting triangles whose vertices are all colliding as a result of checking adjacent triangles
 				Private::FMeshContactGeneratorSettings ContactGeneratorSettings;
-				ContactGeneratorSettings.FaceNormalDotThreshold = 0.9999;	// ~0.8deg Normals must be accurate or rolling will not work correctly
+				ContactGeneratorSettings.FaceNormalDotThreshold = FReal(0.9999);	// ~0.8deg Normals must be accurate or rolling will not work correctly
 				ContactGeneratorSettings.bUseTwoPassLoop = false;			// two-pass loop is not helpful for capsules and spheres
 				ContactGeneratorSettings.bSortByPhi = bChaos_Collision_ConvexTriMeshSortByPhi;
 				ContactGeneratorSettings.bSortForSolverConvergence = bChaos_Collision_ConvexTriMeshSortByDistance && !bChaos_Collision_ConvexTriMeshSortByPhi;
@@ -1084,7 +1087,7 @@ namespace Chaos
 			{
 				// New version uses a two-pass loop over triangles to avoid visiting triangles whose vertices are all colliding as a result of checking adjacent triangles
 				Private::FMeshContactGeneratorSettings ContactGeneratorSettings;
-				ContactGeneratorSettings.FaceNormalDotThreshold = 0.9999;	// ~0.8deg Normals must be accurate or rolling will not work correctly
+				ContactGeneratorSettings.FaceNormalDotThreshold = FReal(0.9999);	// ~0.8deg Normals must be accurate or rolling will not work correctly
 				ContactGeneratorSettings.bUseTwoPassLoop = false;			// two-pass loop is not helpful for capsules and spheres
 				ContactGeneratorSettings.bSortByPhi = bChaos_Collision_ConvexTriMeshSortByPhi;
 				ContactGeneratorSettings.bSortForSolverConvergence = bChaos_Collision_ConvexTriMeshSortByDistance && !bChaos_Collision_ConvexTriMeshSortByPhi;

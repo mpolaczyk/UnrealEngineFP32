@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 // Use of this file is governed by the Unreal Engine End User License Agreement in LICENSE.txt (https://www.unrealengine.com/eula), unless a custom license from Epic governs your use.
 #include "Chaos/PhysicsObjectInterface.h"
+#include "Chaos/EngineConversions.h"
 
 #include "Chaos/CastingUtilities.h"
 #include "Chaos/ChaosUserEntity.h"
@@ -114,7 +115,7 @@ namespace
 				{
 					if (const FPBDRigidClusteredParticleHandle* ClusteredParent = ClusteredParticle->Parent())
 					{
-						const FTransform ParentTransform(ClusteredParent->GetR(), ClusteredParent->GetX());
+						const FRigidTransform3 ParentTransform(ClusteredParent->GetX(), ClusteredParent->GetR());
 						ParticleX = ParentTransform.TransformPosition(ClusteredParticle->ChildToParent().GetTranslation());
 					}
 				}
@@ -153,7 +154,7 @@ namespace
 				{
 					const FVec3 Normal = ParticleToOrigin.GetSafeNormal();
 					const FVec3 Impulse = Normal * FalloffAlpha * Strength;
-					const FReal InvMass = bVelChange ? 1.0 : ParticleHandle->InvM();
+					const FReal InvMass = bVelChange ? FReal(1) : ParticleHandle->InvM();
 					const FVec3 Velocity = Impulse * InvMass * VelocityRatio;
 
 					const FVec3 CurrentImpulseVelocity = ParticleHandle->LinearImpulseVelocity();
@@ -177,6 +178,11 @@ FName FClosestPhysicsObjectResult::HitName() const
 
 namespace Chaos
 {
+	namespace
+	{
+		using namespace EngineConversions;
+	}
+
 	template<EThreadContext Id>
 	FPhysicsObjectHandle FReadPhysicsObjectInterface<Id>::GetRootObject(const FConstPhysicsObjectHandle Object)
 	{
@@ -266,7 +272,7 @@ namespace Chaos
 
 		if (TThreadParticle<Id>* Particle = Object->GetParticle<Id>())
 		{
-			return Particle->GetX();
+			return ToEngineVector(Particle->GetX());
 		}
 
 		return FVector::Zero();
@@ -284,7 +290,7 @@ namespace Chaos
 		{
 			if (Chaos::TThreadRigidParticle<Id>* Rigid = Particle->CastToRigidParticle())
 			{
-				return Rigid->CenterOfMass();
+				return ToEngineVector(Rigid->CenterOfMass());
 			}
 		}
 
@@ -307,7 +313,7 @@ namespace Chaos
 
 		if (TThreadParticle<Id>* Particle = Object->GetParticle<Id>())
 		{
-			return Particle->GetR();
+			return ToEngineRotation(Particle->GetR());
 		}
 
 		return FQuat::Identity;
@@ -325,7 +331,7 @@ namespace Chaos
 		{
 			if (Chaos::TThreadRigidParticle<Id>* Rigid = Particle->CastToRigidParticle())
 			{
-				return Rigid->GetV();
+				return ToEngineVector(Rigid->GetV());
 			}
 		}
 
@@ -346,7 +352,7 @@ namespace Chaos
 			{
 				const FVector CenterOfMass = GetWorldCoM(Object);
 				const FVector Diff = Point - CenterOfMass;
-				return Kinematic->GetV() - FVector::CrossProduct(Diff, Kinematic->GetW());
+				return ToEngineVector(Kinematic->GetV()) - FVector::CrossProduct(Diff, ToEngineVector(Kinematic->GetW()));
 			}
 		}
 
@@ -364,7 +370,7 @@ namespace Chaos
 		{
 			if (Chaos::TThreadRigidParticle<Id>* Rigid = Particle->CastToRigidParticle())
 			{
-				return Rigid->GetW();
+				return ToEngineVector(Rigid->GetW());
 			}
 		}
 
@@ -792,7 +798,7 @@ namespace Chaos
 
 				Chaos::FVec3 Normal;
 				Result.ClosestDistance = static_cast<double>(Geometry->PhiWithNormal(LocalLocation, Normal));
-				Result.ClosestLocation = WorldTransform.TransformPosition(LocalLocation - Result.ClosestDistance * Normal);
+				Result.ClosestLocation = WorldTransform.TransformPosition(LocalLocation - Result.ClosestDistance * ToEngineVector(Normal));
 			}
 
 			if (!Result)
@@ -1053,10 +1059,10 @@ namespace Chaos
 
 					if (bAddToCurrent)
 					{
-						Final += Rigid->GetV();
+						Final += ToEngineVector(Rigid->GetV());
 					}
 
-					Rigid->SetV(Final, false);
+					Rigid->SetV(ToChaosVector(Final), false);
 				}
 			}
 		}
@@ -1098,10 +1104,10 @@ namespace Chaos
 
 					if (bAddToCurrent)
 					{
-						Final += Rigid->GetW();
+						Final += ToEngineVector(Rigid->GetW());
 					}
 
-					Rigid->SetW(Final, false);
+					Rigid->SetW(ToChaosVector(Final), false);
 				}
 			}
 		}

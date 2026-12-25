@@ -143,8 +143,10 @@ namespace Chaos
 		Buffer.SetProxy(*this);
 		if (Constraint_PT != nullptr && Constraint_PT->IsValid() && Constraint_PT->IsEnabled())
 		{
-			Buffer.Force = Constraint_PT->GetSolverAppliedForce();
-			Buffer.Torque = Constraint_PT->GetSolverAppliedTorque();
+			const FVec3 AppliedForce = Constraint_PT->GetSolverAppliedForce();
+			const FVec3 AppliedTorque = Constraint_PT->GetSolverAppliedTorque();
+			Buffer.Force = FVector(AppliedForce.X, AppliedForce.Y, AppliedForce.Z);
+			Buffer.Torque = FVector(AppliedTorque.X, AppliedTorque.Y, AppliedTorque.Z);
 
 			Buffer.bSettingsChanged = Constraint_PT->HaveSettingsChanged();
 			if (Buffer.bSettingsChanged)

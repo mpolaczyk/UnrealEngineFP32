@@ -20,12 +20,14 @@ namespace Chaos
 		return Intermediate;
 	}
 
-	FORCEINLINE_DEBUGGABLE int64 GetDirtyCellIndexFromWorldCoordinate(FReal Coordinate, FReal DirtyElementGridCellSizeInv)
+	template <typename TCoordinate, typename TGrid>
+	FORCEINLINE_DEBUGGABLE int64 GetDirtyCellIndexFromWorldCoordinate(TCoordinate Coordinate, TGrid DirtyElementGridCellSizeInv)
 	{
-		FReal CellIndex = Coordinate * DirtyElementGridCellSizeInv;
+		using T = std::common_type_t<TCoordinate, TGrid>;
+		const T CellIndex = static_cast<T>(Coordinate) * static_cast<T>(DirtyElementGridCellSizeInv);
 		// Bias values just enough to remove floating point integer inconsistencies
 		// Assume maximum of 1ULP error in DirtyElementGridCellSizeInv
-		FReal FloatingPointMaxCellIndexError = FMath::Abs(CellIndex) * std::numeric_limits<FReal>::epsilon();
+		T FloatingPointMaxCellIndexError = FMath::Abs(CellIndex) * std::numeric_limits<T>::epsilon();
 		return (int64)(FMath::Floor(CellIndex + FloatingPointMaxCellIndexError));
 	}
 
@@ -34,7 +36,8 @@ namespace Chaos
 		return (int32)(InterleaveWithZeros((uint16)XCell) | (InterleaveWithZeros((uint16)YCell) << 1));
 	}
 
-	FORCEINLINE_DEBUGGABLE int32 HashCoordinates(FReal Xcoordinate, FReal Ycoordinate, FReal DirtyElementGridCellSizeInv)
+	template <typename TCoordinate, typename TGrid>
+	FORCEINLINE_DEBUGGABLE int32 HashCoordinates(TCoordinate Xcoordinate, TCoordinate Ycoordinate, TGrid DirtyElementGridCellSizeInv)
 	{
 		// Requirement: Hash should change for adjacent cells
 		int64 X = GetDirtyCellIndexFromWorldCoordinate(Xcoordinate,DirtyElementGridCellSizeInv);
@@ -43,8 +46,8 @@ namespace Chaos
 		return HashCell(X, Y);
 	}
 
-	template <typename T>
-	FORCEINLINE_DEBUGGABLE bool TooManyOverlapQueryCells(const TAABB<T, 3>& AABB, FReal DirtyElementGridCellSizeInv, int32 MaximumOverlap)
+	template <typename T, typename TGrid>
+	FORCEINLINE_DEBUGGABLE bool TooManyOverlapQueryCells(const TAABB<T, 3>& AABB, TGrid DirtyElementGridCellSizeInv, int32 MaximumOverlap)
 	{
 		const int64 CellStartX = GetDirtyCellIndexFromWorldCoordinate(AABB.Min().X, DirtyElementGridCellSizeInv);
 		const int64 CellStartY = GetDirtyCellIndexFromWorldCoordinate(AABB.Min().Y, DirtyElementGridCellSizeInv);
@@ -66,8 +69,8 @@ namespace Chaos
 		return true;
 	}
 
-	template <typename T, typename FunctionType>
-	FORCEINLINE_DEBUGGABLE bool DoForOverlappedCells(const TAABB<T, 3>& AABB, FReal DirtyElementGridCellSize, FReal DirtyElementGridCellSizeInv, FunctionType Function)
+	template <typename T, typename TGrid, typename FunctionType>
+	FORCEINLINE_DEBUGGABLE bool DoForOverlappedCells(const TAABB<T, 3>& AABB, TGrid DirtyElementGridCellSize, TGrid DirtyElementGridCellSizeInv, FunctionType Function)
 	{
 		int64 CellStartX = GetDirtyCellIndexFromWorldCoordinate(AABB.Min().X, DirtyElementGridCellSizeInv);
 		int64 CellStartY = GetDirtyCellIndexFromWorldCoordinate(AABB.Min().Y, DirtyElementGridCellSizeInv);
@@ -89,21 +92,21 @@ namespace Chaos
 	}
 
 	// Only execute function for new Cells not covered in old (Set difference: {Cells spanned by AABB} - { Cells spanned by AABBExclude})
-	template <typename T, typename FunctionType>
-	FORCEINLINE_DEBUGGABLE bool DoForOverlappedCellsExclude(const TAABB<T, 3>& AABB, const TAABB<T, 3>& AABBExclude, FReal DirtyElementGridCellSize, FReal DirtyElementGridCellSizeInv, FunctionType Function)
+	template <typename T, typename TGrid, typename FunctionType>
+	FORCEINLINE_DEBUGGABLE bool DoForOverlappedCellsExclude(const TAABB<T, 3>& AABB, const TAABB<T, 3>& AABBExclude, TGrid DirtyElementGridCellSize, TGrid DirtyElementGridCellSizeInv, FunctionType Function)
 	{
 
-		int64 NewCellStartX = GetDirtyCellIndexFromWorldCoordinate((FReal)AABB.Min().X, DirtyElementGridCellSizeInv);
-		int64 NewCellStartY = GetDirtyCellIndexFromWorldCoordinate((FReal)AABB.Min().Y, DirtyElementGridCellSizeInv);
+		int64 NewCellStartX = GetDirtyCellIndexFromWorldCoordinate(AABB.Min().X, DirtyElementGridCellSizeInv);
+		int64 NewCellStartY = GetDirtyCellIndexFromWorldCoordinate(AABB.Min().Y, DirtyElementGridCellSizeInv);
 
-		int64 NewCellEndX = GetDirtyCellIndexFromWorldCoordinate((FReal)AABB.Max().X, DirtyElementGridCellSizeInv);
-		int64 NewCellEndY = GetDirtyCellIndexFromWorldCoordinate((FReal)AABB.Max().Y, DirtyElementGridCellSizeInv);
+		int64 NewCellEndX = GetDirtyCellIndexFromWorldCoordinate(AABB.Max().X, DirtyElementGridCellSizeInv);
+		int64 NewCellEndY = GetDirtyCellIndexFromWorldCoordinate(AABB.Max().Y, DirtyElementGridCellSizeInv);
 
-		int64 OldCellStartX = GetDirtyCellIndexFromWorldCoordinate((FReal)AABBExclude.Min().X, DirtyElementGridCellSizeInv);
-		int64 OldCellStartY = GetDirtyCellIndexFromWorldCoordinate((FReal)AABBExclude.Min().Y, DirtyElementGridCellSizeInv);
+		int64 OldCellStartX = GetDirtyCellIndexFromWorldCoordinate(AABBExclude.Min().X, DirtyElementGridCellSizeInv);
+		int64 OldCellStartY = GetDirtyCellIndexFromWorldCoordinate(AABBExclude.Min().Y, DirtyElementGridCellSizeInv);
 
-		int64 OldCellEndX = GetDirtyCellIndexFromWorldCoordinate((FReal)AABBExclude.Max().X, DirtyElementGridCellSizeInv);
-		int64 OldCellEndY = GetDirtyCellIndexFromWorldCoordinate((FReal)AABBExclude.Max().Y, DirtyElementGridCellSizeInv);
+		int64 OldCellEndX = GetDirtyCellIndexFromWorldCoordinate(AABBExclude.Max().X, DirtyElementGridCellSizeInv);
+		int64 OldCellEndY = GetDirtyCellIndexFromWorldCoordinate(AABBExclude.Max().Y, DirtyElementGridCellSizeInv);
 
 		// Early out here
 		if (OldCellStartX <= NewCellStartX &&

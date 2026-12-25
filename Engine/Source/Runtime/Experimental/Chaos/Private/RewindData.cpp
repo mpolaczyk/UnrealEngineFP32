@@ -8,6 +8,7 @@
 #include "PhysicsProxy/GeometryCollectionPhysicsProxy.h"
 #include "HAL/IConsoleManager.h"
 #include "Chaos/Island/IslandManager.h"
+#include "Chaos/EngineConversions.h"
 #include "Chaos/ResimConsoleVariables.h"
 #include "ChaosVisualDebugger/ChaosVisualDebuggerTrace.h"
 #include "Misc/FileHelper.h"
@@ -16,6 +17,11 @@
 
 namespace Chaos
 {
+	namespace
+	{
+		using namespace EngineConversions;
+	}
+
 	namespace ResimConsoleVars
 	{
 		bool bEnableRewindLogs = false;
@@ -514,7 +520,7 @@ const int32 FRewindData::CompareTargetsToLastFrame()
 
 					if (bCompareR && !ShouldTriggerResim)
 					{
-						ShouldTriggerResim |= FRewindData::CheckQuaternionThreshold(TargetState->GetR(), PastState->GetR(), FPhysicsSolverBase::GetResimulationErrorRotationThreshold()); // TODO: Take per actor settings into consideration via NetworkPhysicsSettingsComponent
+						ShouldTriggerResim |= FRewindData::CheckQuaternionThreshold(ToEngineRotation(TargetState->GetR()), ToEngineRotation(PastState->GetR()), FPhysicsSolverBase::GetResimulationErrorRotationThreshold()); // TODO: Take per actor settings into consideration via NetworkPhysicsSettingsComponent
 					}
 				}
 			}
@@ -551,7 +557,7 @@ const int32 FRewindData::CompareTargetsToLastFrame()
 
 bool FRewindData::CheckVectorThreshold(FVec3 A, FVec3 B, float Threshold)
 {
-	const FVector Delta = A - B;
+	const FVec3 Delta = A - B;
 	return Delta.SizeSquared() >= (Threshold * Threshold);
 }
 
@@ -596,31 +602,31 @@ FAABB3 FRewindData::GetParticleSweptAABB(const FGeometryParticleHandle* Particle
 			PositionRotation = PositionRotation ? PositionRotation : History.ParticlePositionRotation.Read(AtFrameAndPhase, PropertiesPool);
 			if (PositionRotation)
 			{
-				ParticlePosition = PositionRotation->GetX();
-				ParticleRotation = PositionRotation->GetR();
+				ParticlePosition = ToEngineVector(PositionRotation->GetX());
+				ParticleRotation = ToEngineRotation(PositionRotation->GetR());
 				HistoryFound = true;
 			}
 			const FParticleVelocities* Velocities = History.TargetVelocities.Read(AtFrameAndPhase, PropertiesPool);
 			Velocities = Velocities ? Velocities : History.Velocities.Read(AtFrameAndPhase, PropertiesPool);
 			if (Velocities)
 			{
-				ParticleVelocity = Velocities->GetV();
+				ParticleVelocity = ToEngineVector(Velocities->GetV());
 				VelocityHistoryFound = true;
 			}
 		}
 		if (!HistoryFound)
 		{
-			ParticlePosition = GeometryParticle->GetX();
-			ParticleRotation = GeometryParticle->GetR();
+			ParticlePosition = ToEngineVector(GeometryParticle->GetX());
+			ParticleRotation = ToEngineRotation(GeometryParticle->GetR());
 		}
 		if (!VelocityHistoryFound)
 		{
 			if (const FKinematicGeometryParticleHandle* KinematicParticle = GeometryParticle->CastToKinematicParticle())
 			{
-				ParticleVelocity = KinematicParticle->GetV();
+				ParticleVelocity = ToEngineVector(KinematicParticle->GetV());
 			}
 		}
-		ResultAABB = GeometryParticle->LocalBounds().TransformedAABB(FTransform(ParticleRotation, ParticlePosition));
+		ResultAABB = GeometryParticle->LocalBounds().TransformedAABB(FRigidTransform3(ToChaosVector(ParticlePosition), ToChaosRotation(ParticleRotation)));
 		ResultAABB.Thicken(ExtraThickness);
 		FVector ParticleVelocityNormal = ParticleVelocity;
 		if (ParticleVelocityNormal.Normalize())
@@ -2105,7 +2111,7 @@ void FRewindData::CachePreResimState(FGeometryParticleHandle& Handle)
 			FParticleSimpleState& PreResimState = FindOrAddPreResimState(ParticleHandle);
 
 			// Cache dirty particle XR before a resimulation
-			PreResimState.CacheXR(ParticleHandle->GetX(), ParticleHandle->GetR());
+			PreResimState.CacheXR(ParticleHandle->GetX(), ToEngineRotation(ParticleHandle->GetR()));
 
 			/** Cache dirty kinematic or rigid particle VW before a resimulation
 			* NOTE: Rigids are based on kinematic so can always cast to kinematic */
@@ -2175,16 +2181,16 @@ void FRewindData::AccumulateErrorIfNecessary(FGeometryParticleHandle& Obj, const
 
 	// Get the error offset after a correction
 	const FVec3 ErrorX = PreResimState->GetX() - Obj.GetX();
-	FQuat ErrorR = Obj.GetR().Inverse() * PreResimState->GetR(); // ErrorR in local space
-	ErrorR.EnforceShortestArcWith(FQuat::Identity);
+	FRotation3 ErrorR = Obj.GetR().Inverse() * ToChaosRotation(PreResimState->GetR()); // ErrorR in local space
+	ErrorR.EnforceShortestArcWith(FRotation3::Identity);
 	ErrorR.Normalize();
 
 	// Check if error is large enough to hide behind render interpolation
-	if (!ErrorX.IsNearlyZero(0.1) || !ErrorR.IsIdentity(0.02))
+	if (!ErrorX.IsNearlyZero(FReal(0.1)) || !ErrorR.IsIdentity(FReal(0.02)))
 	{
 		// Find or add FDirtyParticleErrorInfo and cache the error for the particle
 		FDirtyParticleErrorInfo& ErrorInfo = DirtyParticleErrors.FindOrAdd(&Obj, FDirtyParticleErrorInfo(Obj));
-		ErrorInfo.AccumulateError(ErrorX, ErrorR);
+		ErrorInfo.AccumulateError(ErrorX, FQuat(ErrorR.X, ErrorR.Y, ErrorR.Z, ErrorR.W));
 	}
 }
 
@@ -3010,10 +3016,10 @@ void FRewindData::SetTargetStateAtFrame(FGeometryParticleHandle& Handle, const i
 				if (TargetXR && TargetVW && TargetDynamic)
 				{
 					// Copy the previous state to lerp from
-					const FVector PrevX = TargetXR->GetX();
-					const FQuat PrevR = TargetXR->GetR();
-					const FVector PrevV = TargetVW->GetV();
-					const FVector PrevW = TargetVW->GetW();
+					const FVector PrevX = ToEngineVector(TargetXR->GetX());
+					const FQuat PrevR = ToEngineRotation(TargetXR->GetR());
+					const FVector PrevV = ToEngineVector(TargetVW->GetV());
+					const FVector PrevW = ToEngineVector(TargetVW->GetW());
 					const bool bSleep = bShouldSleep && TargetDynamic->ObjectState() == EObjectStateType::Sleeping;
 
 					for (int32 InterpFrame = 1; InterpFrame < FrameDiff; InterpFrame++)
@@ -3022,7 +3028,7 @@ void FRewindData::SetTargetStateAtFrame(FGeometryParticleHandle& Handle, const i
 
 						PushStateAtFrame(Handle, FrameAndPhase.Frame + InterpFrame, Phase,
 							FMath::Lerp(PrevX, Position, Alpha),
-							FRotation3::Slerp(PrevR, Quaternion, Alpha),
+							FQuat::Slerp(PrevR, Quaternion, Alpha),
 							FMath::Lerp(PrevV, LinVelocity, Alpha),
 							FMath::Lerp(PrevW, AngVelocity, Alpha),
 							bSleep);

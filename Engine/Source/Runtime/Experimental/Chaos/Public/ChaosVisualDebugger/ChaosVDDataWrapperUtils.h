@@ -5,6 +5,7 @@
 
 #include "Chaos/AABBTree.h"
 #include "Chaos/Collision/ContactPoint.h"
+#include "Chaos/EngineConversions.h"
 #include "Chaos/ParticleHandle.h"
 #include "Chaos/ShapeInstanceFwd.h"
 #include "DataWrappers/ChaosVDCollisionDataWrappers.h"
@@ -63,7 +64,12 @@ namespace Chaos::VisualDebugger::Utils
 
 	inline FTransform ConvertToFTransform(const FRigidTransform3& InChaosTransform)
 	{
-		return InChaosTransform;
+		return EngineConversions::ToEngineTransform(InChaosTransform);
+	}
+
+	inline FRigidTransform3 ConvertToChaosTransform(const FTransform& InTransform)
+	{
+		return EngineConversions::ToChaosRigidTransform(InTransform);
 	}
 }
 
@@ -114,7 +120,19 @@ private:
 	static void CopyJointSettingsFromWrapper(const FChaosVDJointSettingsDataWrapper& InWrappedJointSettingsData, Chaos::FPBDJointSettings& NewSettings);
 
 	/** Converts a Chaos::FVec3 to a FVector. It is worth notice that FVector is double precision and FVec3 is single */
-	static FVector ConvertToFVector(const Chaos::FVec3f& VectorRef) { return FVector(VectorRef); }
+	static FVector ConvertToFVector(const Chaos::FVec3f& VectorRef) { return Chaos::EngineConversions::ToEngineVector<FVector3d>(VectorRef); }
+	static Chaos::FVec3 ConvertToChaosVector(const FVector& VectorRef)
+	{
+		return Chaos::EngineConversions::ToChaosVector(VectorRef);
+	}
+	static FQuat ConvertToFQuat(const Chaos::FRotation3& RotationRef)
+	{
+		return Chaos::EngineConversions::ToEngineRotation(RotationRef);
+	}
+	static Chaos::FRotation3 ConvertToChaosRotation(const FQuat& RotationRef)
+	{
+		return Chaos::EngineConversions::ToChaosRotation(RotationRef);
+	}
 
 	static void CopyShapeDataToWrapper(const Chaos::FShapeInstancePtr& ShapeDataPtr, FChaosVDShapeCollisionData& OutCopyTo);
 	

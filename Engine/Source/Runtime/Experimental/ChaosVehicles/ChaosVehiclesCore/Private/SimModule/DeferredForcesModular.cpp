@@ -6,12 +6,18 @@
 #include "Chaos/Particle/ParticleUtilities.h"
 #include "Chaos/Utilities.h"
 #include "Chaos/ParticleHandle.h"
+#include "Chaos/EngineConversions.h"
 
 #include "PhysicsProxy/GeometryCollectionPhysicsProxy.h"
 
 #if CHAOS_DEBUG_DRAW
 #include "Chaos/DebugDrawQueue.h"
 #endif
+
+namespace
+{
+	using namespace Chaos::EngineConversions;
+}
 
 FCoreModularVehicleDebugParams GCoreModularVehicleDebugParams;
 
@@ -131,14 +137,14 @@ Chaos::FPBDRigidParticleHandle* FDeferredForcesModular::GetParticle(const FTrans
 			//const FRigidTransform3 ChildWorldTM(ChildT.GetLocation(), ChildT.GetRotation());
 			const FRigidTransform3 ChildWorldTM(Child->GetX(), Child->GetR());
 			Frame = ChildWorldTM.GetRelativeTransform(ClusterWorldTM);
-			Frame.SetLocation(Frame.GetLocation() + OffsetTransform.TransformVector(PositionalOffset));
+			Frame.SetLocation(Frame.GetLocation() + ToChaosVector(OffsetTransform.TransformVector(PositionalOffset)));
 
 			//UE_LOGF(LogChaos, Warning, "ApplyForce Data TIdx %d %ls", TransformIndex, *Frame.GetTranslation().ToString());
 		}
 	}
 
 	// local transform
-	TransformOut.SetTranslation(Frame.GetTranslation());
+	TransformOut.SetTranslation(ToEngineVector(Frame.GetTranslation()));
 	return ClusterParticle;
 }
 
@@ -170,12 +176,12 @@ Chaos::FPBDRigidParticleHandle* FDeferredForcesModular::GetParticle(const FTrans
 			//const FRigidTransform3 ChildWorldTM(ChildT.GetLocation(), ChildT.GetRotation());
 			const FRigidTransform3 ChildWorldTM(Child->GetX(), Child->GetR());
 			Frame = ChildWorldTM.GetRelativeTransform(ClusterWorldTM);
-			Frame.SetLocation(Frame.GetLocation() + OffsetTransform.TransformVector(PositionalOffset));
+			Frame.SetLocation(Frame.GetLocation() + ToChaosVector(OffsetTransform.TransformVector(PositionalOffset)));
 		}
 	}
 
 	// local transform
-	TransformOut.SetTranslation(Frame.GetTranslation());
+	TransformOut.SetTranslation(ToEngineVector(Frame.GetTranslation()));
 	return ClusterParticles[SingleChassisIndex];
 }
 
@@ -384,9 +390,9 @@ void AddForce_Implementation(Chaos::FPBDRigidParticleHandle* RigidHandle, const 
 	const Chaos::FVec3 WorldCOM = Chaos::FParticleUtilitiesGT::GetCoMWorldPosition(RigidHandle);
 
 	// local to world
-	const FTransform WorldTM(RigidHandle->GetR(), RigidHandle->GetX());
-	Chaos::FVec3 Position = WorldTM.TransformPosition(OffsetTransform.GetLocation());
-	Chaos::FVec3 Force = WorldTM.TransformVector(ParticleOffsetTransform.TransformVector(OffsetTransform.TransformVector(LocalForce)));
+	const FTransform WorldTM = ToEngineTransform(Chaos::FRigidTransform3(RigidHandle->GetX(), RigidHandle->GetR()));
+	Chaos::FVec3 Position = ToChaosVector(WorldTM.TransformPosition(OffsetTransform.GetLocation()));
+	Chaos::FVec3 Force = ToChaosVector(WorldTM.TransformVector(ParticleOffsetTransform.TransformVector(OffsetTransform.TransformVector(LocalForce))));
 
 
 	if (bLevelSlope && WorldTM.GetUnitAxis(EAxis::Z).Z > GCoreModularVehicleDebugParams.LevelSlopeThreshold)
@@ -434,10 +440,10 @@ void AddTorque_Implementation(Chaos::FPBDRigidParticleHandle* RigidHandle, const
 	if (RP)
 	{
 		// local to world
-		const FTransform WorldTM(RigidHandle->GetR(), RigidHandle->GetX());
+		const FTransform WorldTM = ToEngineTransform(Chaos::FRigidTransform3(RigidHandle->GetX(), RigidHandle->GetR()));
 		FVector T1 = OffsetTransform.TransformVector(LocalTorque);
 		FVector T2 = ParticleOffsetTransform.TransformVector(T1);
-		Chaos::FVec3 WorldTorque = WorldTM.TransformVector(T2);
+		Chaos::FVec3 WorldTorque = ToChaosVector(WorldTM.TransformVector(T2));
 		RP->AddTorque(WorldTorque);
 	}
 
@@ -457,7 +463,7 @@ void FDeferredForcesModular::AddForceAtCOM(Chaos::FPBDRigidParticleHandle* Rigid
 	if (ensure(RigidHandle))
 	{
 		FTransform OffsetTransform = FTransform::Identity;
-		OffsetTransform.SetTranslation(RigidHandle->CenterOfMass() + DataIn.Position);
+		OffsetTransform.SetTranslation(ToEngineVector(RigidHandle->CenterOfMass() + ToChaosVector(DataIn.Position)));
 		AddForce_Implementation(RigidHandle, FTransform::Identity, DataIn.Force, OffsetTransform, (DataIn.Flags & EForceFlags::LevelSlope) == EForceFlags::LevelSlope, DataIn.DebugColor);
 	}
 }

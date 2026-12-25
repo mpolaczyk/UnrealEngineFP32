@@ -115,21 +115,21 @@ UE_TRACE_MINIMAL_EVENT_END()
 UE_TRACE_MINIMAL_EVENT_BEGIN_EXTERN(ChaosVDLogger, ChaosVDSolverSimulationSpace)
 	UE_TRACE_MINIMAL_EVENT_FIELD(int32, SolverID)
 	UE_TRACE_MINIMAL_EVENT_FIELD(uint64, Cycle)
-	CVD_DEFINE_TRACE_VECTOR(Chaos::FReal, Position)
-	CVD_DEFINE_TRACE_ROTATOR(Chaos::FReal, Rotation)
+	CVD_DEFINE_TRACE_VECTOR(Chaos::FRealDouble, Position)
+	CVD_DEFINE_TRACE_ROTATOR(Chaos::FRealDouble, Rotation)
 UE_TRACE_MINIMAL_EVENT_END()
 
 UE_TRACE_MINIMAL_EVENT_BEGIN_EXTERN(ChaosVDLogger, ChaosVDNonSolverLocation)
 	UE_TRACE_MINIMAL_EVENT_FIELD(uint64, Cycle)
-	CVD_DEFINE_TRACE_VECTOR(Chaos::FReal, Position)
+	CVD_DEFINE_TRACE_VECTOR(Chaos::FRealDouble, Position)
 	UE_TRACE_MINIMAL_EVENT_FIELD(UE::Trace::WideString, DebugName)
 UE_TRACE_MINIMAL_EVENT_END()
 
 UE_TRACE_MINIMAL_EVENT_BEGIN_EXTERN(ChaosVDLogger, ChaosVDNonSolverTransform)
 	UE_TRACE_MINIMAL_EVENT_FIELD(uint64, Cycle)
-	CVD_DEFINE_TRACE_VECTOR(Chaos::FReal, Position)
-	CVD_DEFINE_TRACE_VECTOR(Chaos::FReal, Scale)
-	CVD_DEFINE_TRACE_ROTATOR(Chaos::FReal, Rotation)
+	CVD_DEFINE_TRACE_VECTOR(Chaos::FRealDouble, Position)
+	CVD_DEFINE_TRACE_VECTOR(Chaos::FRealDouble, Scale)
+	CVD_DEFINE_TRACE_ROTATOR(Chaos::FRealDouble, Rotation)
 	UE_TRACE_MINIMAL_EVENT_FIELD(UE::Trace::WideString, DebugName)
 UE_TRACE_MINIMAL_EVENT_END()
 
@@ -151,8 +151,8 @@ UE_TRACE_MINIMAL_EVENT_BEGIN_EXTERN(ChaosVDLogger, ChaosVDMiscHeaderData)
 UE_TRACE_MINIMAL_EVENT_END()
 
 UE_TRACE_MINIMAL_EVENT_BEGIN_EXTERN(ChaosVDLogger, ChaosVDTraceRelevancyVolume)
-	CVD_DEFINE_TRACE_VECTOR(Chaos::FReal, BoxMin)
-	CVD_DEFINE_TRACE_VECTOR(Chaos::FReal, BoxMax)
+	CVD_DEFINE_TRACE_VECTOR(Chaos::FRealDouble, BoxMin)
+	CVD_DEFINE_TRACE_VECTOR(Chaos::FRealDouble, BoxMax)
 UE_TRACE_MINIMAL_EVENT_END()
 
 UE_TRACE_MINIMAL_EVENT_BEGIN_EXTERN(ChaosVDLogger, ChaosVDDummyEvent)
@@ -578,7 +578,7 @@ public:
 			return true;
 		}
 
-		return FMath::PointBoxIntersection(InPosition, SessionState.TraceRelevancyVolume);
+		return FMath::PointBoxIntersection(FVector3d(InPosition.X, InPosition.Y, InPosition.Z), SessionState.TraceRelevancyVolume);
 	}
 
 	/**
@@ -595,7 +595,9 @@ public:
 			return true;
 		}
 
-		return SessionState.TraceRelevancyVolume.Intersect(FBox(FVector::Min(InStartPoint, InEndPoint), FVector::Max(InStartPoint, InEndPoint)));
+		const FVector3d StartPoint(InStartPoint.X, InStartPoint.Y, InStartPoint.Z);
+		const FVector3d EndPoint(InEndPoint.X, InEndPoint.Y, InEndPoint.Z);
+		return SessionState.TraceRelevancyVolume.Intersect(FBox(FVector::Min(StartPoint, EndPoint), FVector::Max(StartPoint, EndPoint)));
 	}
 
 	static bool IsInRelevancyVolume(const Chaos::FGeometryParticleHandle* InParticleHandle);

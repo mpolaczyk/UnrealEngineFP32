@@ -129,9 +129,9 @@ namespace Chaos
 		TRigidTransform(const TVector<FReal, 3>& Translation, const TRotation<FReal, 3>& Rotation)
 			: BaseTransform(Rotation, Translation) {}
 		TRigidTransform(const FMatrix44d& Matrix)
-			: BaseTransform(Matrix) {}
+			: BaseTransform(UE::Math::TMatrix<FReal>(Matrix)) {}
 		TRigidTransform(const FMatrix44f& Matrix)
-			: BaseTransform(FMatrix(Matrix)) {}
+			: BaseTransform(UE::Math::TMatrix<FReal>(Matrix)) {}
 		TRigidTransform(const BaseTransform& Transform)
 			: BaseTransform(Transform) {}
 		TRigidTransform<FReal, 2> Inverse() const

@@ -138,15 +138,15 @@ namespace Chaos
 
 		// Return true if DeltaX indicates a movement beyond a set of threshold
 		// distances for each local axis.
-		static bool DeltaExceedsThreshold(const FVec3& AxisThreshold, const FVec3& DeltaX, const FQuat& R);
-		static bool DeltaExceedsThreshold(const FVec3& AxisThreshold, const FVec3& DeltaX, const FQuat& R, FVec3& OutAbsLocalDelta, FVec3& AxisThresholdScaled, FVec3& AxisThresholdDiff);
+		static bool DeltaExceedsThreshold(const FVec3& AxisThreshold, const FVec3& DeltaX, const FRotation3& R);
+		static bool DeltaExceedsThreshold(const FVec3& AxisThreshold, const FVec3& DeltaX, const FRotation3& R, FVec3& OutAbsLocalDelta, FVec3& AxisThresholdScaled, FVec3& AxisThresholdDiff);
 
 		// Return true if a pair of DeltaXs potentially indicate closing
 		// motion between two bodies which would cause the crossing of a combined
 		// threshold on any local axis.
 		static bool DeltaExceedsThreshold(
-			const FVec3& AxisThreshold0, const FVec3& DeltaX0, const FQuat& R0,
-			const FVec3& AxisThreshold1, const FVec3& DeltaX1, const FQuat& R1);
+			const FVec3& AxisThreshold0, const FVec3& DeltaX0, const FRotation3& R0,
+			const FVec3& AxisThreshold1, const FVec3& DeltaX1, const FRotation3& R1);
 
 		// Variant of the two-particle of DeltaExceedsThreshold which chooses
 		// DeltaX: For rigid particles, use X-P. For non-rigids, use Vec3::ZeroVector.

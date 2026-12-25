@@ -246,28 +246,21 @@ namespace Chaos
 		 * Multiple a vector by a matrix: C = L.R
 		 * If L is a rotation matrix, then this will return R rotated by that rotation.
 		 */
-		inline FVec3 Multiply(const FMatrix33& L, const FVec3& R)
+		template<typename T>
+		inline TVec3<T> Multiply(const TMatrix33<T>& L, const TVec3<T>& R)
 		{
 			// @todo(chaos): optimize: use simd
-			return FVec3(
+			return TVec3<T>(
 				L.M[0][0] * R.X + L.M[1][0] * R.Y + L.M[2][0] * R.Z,
 				L.M[0][1] * R.X + L.M[1][1] * R.Y + L.M[2][1] * R.Z,
 				L.M[0][2] * R.X + L.M[1][2] * R.Y + L.M[2][2] * R.Z);
 		}
 
-		inline TVec3<FRealSingle> Multiply(const TMatrix33<FRealSingle>& L, const TVec3<FRealSingle>& R)
+		template<typename T>
+		inline TVec4<T> Multiply(const PMatrix<T, 4, 4>& L, const TVec4<T>& R)
 		{
 			// @todo(chaos): optimize: use simd
-			return TVec3<FRealSingle>(
-				L.M[0][0] * R.X + L.M[1][0] * R.Y + L.M[2][0] * R.Z,
-				L.M[0][1] * R.X + L.M[1][1] * R.Y + L.M[2][1] * R.Z,
-				L.M[0][2] * R.X + L.M[1][2] * R.Y + L.M[2][2] * R.Z);
-		}
-
-		inline FVec4 Multiply(const FMatrix44& L, const FVec4& R)
-		{
-			// @todo(chaos): optimize: use simd
-			return FVec4(
+			return TVec4<T>(
 				L.M[0][0] * R.X + L.M[1][0] * R.Y + L.M[2][0] * R.Z + L.M[3][0] * R.W,
 				L.M[0][1] * R.X + L.M[1][1] * R.Y + L.M[2][1] * R.Z + L.M[3][1] * R.W,
 				L.M[0][2] * R.X + L.M[1][2] * R.Y + L.M[2][2] * R.Z + L.M[3][2] * R.W,

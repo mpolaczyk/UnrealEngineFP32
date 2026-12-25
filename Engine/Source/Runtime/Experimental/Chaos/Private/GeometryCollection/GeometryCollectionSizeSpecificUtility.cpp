@@ -18,7 +18,7 @@ namespace GeometryCollection
 {
 	namespace SizeSpecific
 	{
-		int32 FindIndexForVolume(const TArray<FSharedSimulationSizeSpecificData>& SizeSpecificData, Chaos::FReal Volume)
+		int32 FindIndexForVolume(const TArray<FSharedSimulationSizeSpecificData>& SizeSpecificData, double Volume)
 		{
 			check(SizeSpecificData.Num());
 			int32 UseIdx = 0;

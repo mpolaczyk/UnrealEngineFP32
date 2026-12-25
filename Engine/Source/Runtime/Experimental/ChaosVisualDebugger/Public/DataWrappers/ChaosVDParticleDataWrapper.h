@@ -4,11 +4,22 @@
 #pragma once
 
 #include "ChaosVDCollisionDataWrappers.h"
+#include "Chaos/Core.h"
+#include "Chaos/EngineConversions.h"
 #include "UObject/ObjectMacros.h"
 #include "HAL/Platform.h"
 #include "StructUtils/InstancedStruct.h"
 
 #include "ChaosVDParticleDataWrapper.generated.h"
+
+namespace ChaosVDParticleDataWrapperPrivate
+{
+	using Chaos::EngineConversions::ToChaosRotation;
+	using Chaos::EngineConversions::ToChaosVector;
+	using Chaos::EngineConversions::ToEngineRotation;
+	using Chaos::EngineConversions::ToEngineTransform;
+	using Chaos::EngineConversions::ToEngineVector;
+}
 
 UENUM()
 enum class EChaosVDParticleType : uint8
@@ -205,14 +216,14 @@ struct FChaosVDParticlePositionRotation : public FChaosVDWrapperDataBase
 	{
 		if constexpr (AccessorType == EAccessorType::PQ)
 		{
-			MX = Other.GetP();
-			MR = Other.GetQ();
+			MX = ChaosVDParticleDataWrapperPrivate::ToEngineVector(Other.GetP());
+			MR = ChaosVDParticleDataWrapperPrivate::ToEngineRotation(Other.GetQ());
 
 		}
 		else if (AccessorType == EAccessorType::XR)
 		{
-			MX = Other.GetX();
-			MR = Other.GetR();
+			MX = ChaosVDParticleDataWrapperPrivate::ToEngineVector(Other.GetX());
+			MR = ChaosVDParticleDataWrapperPrivate::ToEngineRotation(Other.GetR());
 		}
 
 		bHasValidData = true;
@@ -223,13 +234,13 @@ struct FChaosVDParticlePositionRotation : public FChaosVDWrapperDataBase
 	{
 		if constexpr (AccessorType == EAccessorType::PQ)
 		{
-			Other.SetP(MX);
-			Other.SetQ(MR);
+			Other.SetP(ChaosVDParticleDataWrapperPrivate::ToChaosVector(MX));
+			Other.SetQ(ChaosVDParticleDataWrapperPrivate::ToChaosRotation(MR));
 		}
 		else if (AccessorType == EAccessorType::XR)
 		{
-			Other.SetX(MX);
-			Other.SetR(MR);
+			Other.SetX(ChaosVDParticleDataWrapperPrivate::ToChaosVector(MX));
+			Other.SetR(ChaosVDParticleDataWrapperPrivate::ToChaosRotation(MR));
 		}
 	}
 
@@ -261,16 +272,16 @@ struct FChaosVDParticleVelocities : public FChaosVDWrapperDataBase
 	template <typename TOther>
 	void CopyFrom(const TOther& Other)
 	{
-		MV = Other.GetV();
-		MW = Other.GetW();
+		MV = ChaosVDParticleDataWrapperPrivate::ToEngineVector(Other.GetV());
+		MW = ChaosVDParticleDataWrapperPrivate::ToEngineVector(Other.GetW());
 		bHasValidData = true;
 	}
 	
 	template <typename TOther>
 	void CopyTo(TOther& Other) const
 	{
-		Other.SetV(MV);
-		Other.SetW(MW);
+		Other.SetV(ChaosVDParticleDataWrapperPrivate::ToChaosVector(MV));
+		Other.SetW(ChaosVDParticleDataWrapperPrivate::ToChaosVector(MW));
 	}
 	
 	UPROPERTY(VisibleAnywhere, Category= "Particle Velocities")
@@ -296,8 +307,8 @@ struct FChaosVDParticleBounds : public FChaosVDWrapperDataBase
 	template <typename TOther>
 	void CopyFrom(const TOther& Other)
 	{
-		MMin = Other.WorldSpaceInflatedBounds().Min();
-		MMax = Other.WorldSpaceInflatedBounds().Max();
+		MMin = ChaosVDParticleDataWrapperPrivate::ToEngineVector(Other.WorldSpaceInflatedBounds().Min());
+		MMax = ChaosVDParticleDataWrapperPrivate::ToEngineVector(Other.WorldSpaceInflatedBounds().Max());
 		bHasValidData = true;
 	}
 
@@ -333,10 +344,10 @@ struct FChaosVDParticleDynamics : public FChaosVDWrapperDataBase
 	template <typename TOther>
 	void CopyFrom(TOther& Other)
 	{
-		MAcceleration = Other.Acceleration();
-		MAngularAcceleration = Other.AngularAcceleration();
-		MLinearImpulseVelocity = Other.LinearImpulseVelocity();
-		MAngularImpulseVelocity = Other.AngularImpulseVelocity();
+		MAcceleration = ChaosVDParticleDataWrapperPrivate::ToEngineVector(Other.Acceleration());
+		MAngularAcceleration = ChaosVDParticleDataWrapperPrivate::ToEngineVector(Other.AngularAcceleration());
+		MLinearImpulseVelocity = ChaosVDParticleDataWrapperPrivate::ToEngineVector(Other.LinearImpulseVelocity());
+		MAngularImpulseVelocity = ChaosVDParticleDataWrapperPrivate::ToEngineVector(Other.AngularImpulseVelocity());
 
 		bHasValidData = true;
 	}
@@ -344,10 +355,10 @@ struct FChaosVDParticleDynamics : public FChaosVDWrapperDataBase
 	template <typename TOther>
 	void CopyTo(TOther& Other) const
 	{
-		Other.SetAcceleration(MAcceleration);
-        Other.SetAngularAcceleration(MAngularAcceleration);
-		Other.SetLinearImpulseVelocity(MLinearImpulseVelocity);
-        Other.SetAngularImpulseVelocity(MAngularImpulseVelocity);
+		Other.SetAcceleration(ChaosVDParticleDataWrapperPrivate::ToChaosVector(MAcceleration));
+        Other.SetAngularAcceleration(ChaosVDParticleDataWrapperPrivate::ToChaosVector(MAngularAcceleration));
+		Other.SetLinearImpulseVelocity(ChaosVDParticleDataWrapperPrivate::ToChaosVector(MLinearImpulseVelocity));
+        Other.SetAngularImpulseVelocity(ChaosVDParticleDataWrapperPrivate::ToChaosVector(MAngularImpulseVelocity));
 	}
 
 	UPROPERTY(VisibleAnywhere, Category= "Particle Dynamics")
@@ -382,10 +393,10 @@ struct FChaosVDParticleMassProps : public FChaosVDWrapperDataBase
 	template <typename TOther>
 	void CopyFrom(const TOther& Other)
 	{
-		MCenterOfMass = Other.CenterOfMass();
-		MRotationOfMass = Other.RotationOfMass();
-		MI = FVector(Other.I());
-		MInvI = FVector(Other.InvI());
+		MCenterOfMass = ChaosVDParticleDataWrapperPrivate::ToEngineVector(Other.CenterOfMass());
+		MRotationOfMass = ChaosVDParticleDataWrapperPrivate::ToEngineRotation(Other.RotationOfMass());
+		MI = ChaosVDParticleDataWrapperPrivate::ToEngineVector(Other.I());
+		MInvI = ChaosVDParticleDataWrapperPrivate::ToEngineVector(Other.InvI());
 		MM = Other.M();
 		MInvM = Other.InvM();
 
@@ -395,12 +406,12 @@ struct FChaosVDParticleMassProps : public FChaosVDWrapperDataBase
 	template <typename TOther>
 	void CopyTo(TOther& Other) const
 	{
-		Other.SetCenterOfMass(MCenterOfMass);
-		Other.SetRotationOfMass(MRotationOfMass);
-		Other.SetI(MI);
-		Other.SetInvI(MInvI);
-		Other.SetM(MM);
-		Other.SetInvM(MInvM);
+		Other.SetCenterOfMass(ChaosVDParticleDataWrapperPrivate::ToChaosVector(MCenterOfMass));
+		Other.SetRotationOfMass(ChaosVDParticleDataWrapperPrivate::ToChaosRotation(MRotationOfMass));
+		Other.SetI(ChaosVDParticleDataWrapperPrivate::ToChaosVector(MI));
+		Other.SetInvI(ChaosVDParticleDataWrapperPrivate::ToChaosVector(MInvI));
+		Other.SetM(static_cast<Chaos::FReal>(MM));
+		Other.SetInvM(static_cast<Chaos::FReal>(MInvM));
 	}
 	
 	UPROPERTY(VisibleAnywhere, Category= "Particle Mass Props")
@@ -467,12 +478,12 @@ struct FChaosVDParticleDynamicMisc : public FChaosVDWrapperDataBase
 	template <typename OtherType, typename ControlFlagsType, typename SleepStateType>
 	void CopyWithoutStateTo(OtherType& Other) const
 	{
-		Other.SetLinearEtherDrag(MLinearEtherDrag);
-		Other.SetAngularEtherDrag(MAngularEtherDrag);
-		Other.SetMaxLinearSpeedSq(MMaxLinearSpeedSq);
-		Other.SetMaxAngularSpeedSq(MMaxAngularSpeedSq);
-		Other.SetInitialOverlapDepenetrationVelocity(MInitialOverlapDepenetrationVelocity);
-		Other.SetSleepThresholdMultiplier(MSleepThresholdMultiplier);
+		Other.SetLinearEtherDrag(static_cast<Chaos::FReal>(MLinearEtherDrag));
+		Other.SetAngularEtherDrag(static_cast<Chaos::FReal>(MAngularEtherDrag));
+		Other.SetMaxLinearSpeedSq(static_cast<Chaos::FReal>(MMaxLinearSpeedSq));
+		Other.SetMaxAngularSpeedSq(static_cast<Chaos::FReal>(MMaxAngularSpeedSq));
+		Other.SetInitialOverlapDepenetrationVelocity(static_cast<Chaos::FRealSingle>(MInitialOverlapDepenetrationVelocity));
+		Other.SetSleepThresholdMultiplier(static_cast<Chaos::FRealSingle>(MSleepThresholdMultiplier));
 		Other.SetCollisionGroup(MCollisionGroup);
 		Other.SetSleepType(static_cast<SleepStateType>(MSleepType));
 		Other.SetCollisionConstraintFlags(MCollisionConstraintFlag);
@@ -581,7 +592,7 @@ struct FChaosVDParticleCluster : public FChaosVDWrapperDataBase
 
 		NumChildren = Other.ClusterIds().NumChildren;
 
-		ChildToParent = Other.ChildToParent();
+		ChildToParent = ChaosVDParticleDataWrapperPrivate::ToEngineTransform(Other.ChildToParent());
 		ClusterGroupIndex = Other.ClusterGroupIndex();
 		bInternalCluster = Other.InternalCluster();
 		CollisionImpulse = Other.CollisionImpulses();
@@ -683,8 +694,8 @@ struct FChaosVDKinematicTarget : public FChaosVDWrapperDataBase
 
 		if (Mode == EChaosVDKinematicTargetMode::Position)
 		{
-			Position = Other.GetPosition();
-			Rotation = FQuat(Other.GetRotation());
+			Position = ChaosVDParticleDataWrapperPrivate::ToEngineVector(Other.GetPosition());
+			Rotation = ChaosVDParticleDataWrapperPrivate::ToEngineRotation(Other.GetRotation());
 		}
 
 		bHasValidData = true;
@@ -719,8 +730,8 @@ struct FChaosVDVSmooth : public FChaosVDWrapperDataBase
 	template <typename OtherType>
 	void CopyFrom(const OtherType& Other)
 	{
-		MV = Other.VSmooth();
-		MW = Other.WSmooth();
+		MV = ChaosVDParticleDataWrapperPrivate::ToEngineVector(Other.VSmooth());
+		MW = ChaosVDParticleDataWrapperPrivate::ToEngineVector(Other.WSmooth());
 
 		bHasValidData = true;
 	}
@@ -728,8 +739,8 @@ struct FChaosVDVSmooth : public FChaosVDWrapperDataBase
 	template <typename OtherType>
 	void CopyTo(OtherType& Other) const
 	{
-		Other.SetVSmooth(MV);
-		Other.SetWSmooth(MW);
+		Other.SetVSmooth(ChaosVDParticleDataWrapperPrivate::ToChaosVector(MV));
+		Other.SetWSmooth(ChaosVDParticleDataWrapperPrivate::ToChaosVector(MW));
 	}
 
 	UPROPERTY(VisibleAnywhere, Category= "VSmooth")

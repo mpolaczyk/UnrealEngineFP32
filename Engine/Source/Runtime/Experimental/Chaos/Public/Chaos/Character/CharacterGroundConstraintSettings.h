@@ -20,7 +20,7 @@ namespace Chaos
 		FReal FrictionForceLimit = 100.0;			/// How much force the character can apply parallel to the ground plane to reach the target position when standing on an unwalkable incline
 		FReal TwistTorqueLimit = 1000.0;			///	How much torque the character can apply about the vertical axis to reach the target facing direction
 		FReal SwingTorqueLimit = 5000.0;			///	How much torque the character can apply about the other axes to remain upright
-		FReal CosMaxWalkableSlopeAngle = 0.633;		/// Cosine of the maximum angle in degrees that the character is allowed to walk on
+		FReal CosMaxWalkableSlopeAngle = static_cast<FReal>(0.633);		/// Cosine of the maximum angle in degrees that the character is allowed to walk on
 		FReal DampingFactor = 0.0;					/// Applies a damping to the vertical ground constraint making it softer. Units: /T
 		FReal AssumedOnGroundHeight = 2.0;			/// Below this height the character is assumed to be on the ground and can apply force/torque to reach the target position and facing
 		FReal MotionTargetMassBias = 1.0;			/// Scaling factor applied to reduce the mass of the ground body in the linear motion target constraint
@@ -41,7 +41,7 @@ namespace Chaos
 		FVec3 TargetDeltaPosition = FVec3::ZeroVector;	///	Target linear movement vector. Will be projected onto ground plane
 		FReal TargetDeltaFacing = 0.0;					/// Target rotation in radians about the vertical axis
 		FReal GroundDistance = 1.0e10f;					/// Distance from the character body to the ground
-		FReal CosMaxWalkableSlopeAngle = 0.633;			/// Override for max walkable slope angle
+		FReal CosMaxWalkableSlopeAngle = static_cast<FReal>(0.633);			/// Override for max walkable slope angle
 	};
 
 } // namespace Chaos

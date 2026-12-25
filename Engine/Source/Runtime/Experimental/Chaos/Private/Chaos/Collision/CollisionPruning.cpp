@@ -101,7 +101,8 @@ namespace Chaos
 		MeshCastHelper(*InImplicit,
 			[&InTransform, TriangleIndex, &OutVertices, OutVertexIndices](const auto& MeshImplicit, const FVec3& MeshScale) -> void
 			{
-				const FTransform Transform = FTransform(InTransform.GetRotation(), InTransform.GetLocation(), MeshScale);
+				FRigidTransform3 Transform = InTransform;
+				Transform.SetScale3D(MeshScale);
 				FTriangle Triangle;
 				MeshImplicit->GetTransformedTriangle(TriangleIndex, Transform, Triangle, OutVertexIndices[0], OutVertexIndices[1], OutVertexIndices[2]);
 				OutVertices[0] = Triangle.GetVertex(0);

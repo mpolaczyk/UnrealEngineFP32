@@ -32,7 +32,11 @@ PRAGMA_ENABLE_DEPRECATION_WARNINGS
 template <typename THitLocation>
 uint32 FindFaceIndexImp(const THitLocation& PHit, const FVector& UnitDir)
 {
-	const FTransform WorldTM(PHit.Actor->GetR(), PHit.Actor->GetX());
+	const Chaos::FRotation3& ChaosRotation = PHit.Actor->GetR();
+	const Chaos::FVec3& ChaosTranslation = PHit.Actor->GetX();
+	const FTransform WorldTM(
+		FQuat(ChaosRotation.X, ChaosRotation.Y, ChaosRotation.Z, ChaosRotation.W),
+		FVector(ChaosTranslation.X, ChaosTranslation.Y, ChaosTranslation.Z));
 	const FVector LocalPosition = WorldTM.InverseTransformPositionNoScale(PHit.WorldPosition);
 	const FVector LocalUnitDir = WorldTM.InverseTransformVectorNoScale(UnitDir);
 	return PHit.Shape->GetGeometry()->FindMostOpposingFace(LocalPosition, LocalUnitDir, PHit.FaceIndex, 1);	//todo:this number matches the one above, but is it right?

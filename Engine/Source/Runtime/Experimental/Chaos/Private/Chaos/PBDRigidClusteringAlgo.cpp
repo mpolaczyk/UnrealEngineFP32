@@ -394,7 +394,7 @@ namespace Chaos
 		// by failing artificially this condition thmake sure we create a FImplicitObjectUnionClustered for this particle 
 		if (ProxyGeometry)
 		{
-			BuildScaledGeometry(Parent, ProxyGeometry, Parameters.Scale);
+			BuildScaledGeometry(Parent, ProxyGeometry, FVector(Parameters.Scale.X, Parameters.Scale.Y, Parameters.Scale.Z));
 		}
 		else if (Objects.Num() == 0)
 		{

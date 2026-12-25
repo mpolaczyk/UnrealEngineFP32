@@ -73,8 +73,15 @@ namespace Chaos
 	template <typename T, int d, EGeometryParticlesSimType SimType>
 	void TGeometryParticlesImp<T, d, SimType>::SetHandle(int32 Index, FGeometryParticleHandle* Handle)
 	{
-		Handle->SetSOALowLevel(this);
-		MGeometryParticleHandle[Index] = AsAlwaysSerializable(Handle);
+		if constexpr (std::is_same_v<T, FReal>)
+		{
+			Handle->SetSOALowLevel(this);
+			MGeometryParticleHandle[Index] = AsAlwaysSerializable(Handle);
+		}
+		else
+		{
+			checkf(false, TEXT("A geometry particle handle can only reference the active Chaos scalar SoA."));
+		}
 	}
 
 	template <>
@@ -127,6 +134,7 @@ namespace Chaos
 	}
 
 	template class TGeometryParticlesImp<FRealDouble, 3, EGeometryParticlesSimType::RigidBodySim>;
+	template void TGeometryParticlesImp<FRealSingle, 3, EGeometryParticlesSimType::RigidBodySim>::RemoveShapesAtSortedIndices(const int32, const TArrayView<const int32>&);
 	template void TGeometryParticlesImp<FRealSingle, 3, EGeometryParticlesSimType::RigidBodySim>::UpdateShapesArray(int32);
 	template void TGeometryParticlesImp<FRealSingle, 3, EGeometryParticlesSimType::RigidBodySim>::SerializeGeometryParticleHelper(FChaosArchive&, TGeometryParticlesImp<FRealSingle, 3, EGeometryParticlesSimType::RigidBodySim>*);
 	template class TGeometryParticlesImp<FRealSingle, 3, EGeometryParticlesSimType::Other>;

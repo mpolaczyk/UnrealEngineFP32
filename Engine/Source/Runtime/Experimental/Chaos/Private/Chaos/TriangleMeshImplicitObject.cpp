@@ -387,7 +387,7 @@ struct FTriangleMeshOverlapVisitorNoMTD
 		Rotation = VectorNormalizeSafe(Rotation, GlobalVectorConstants::Float0001);
 
 		const UE::Math::TVector<FReal>& TranslationDouble = WorldScaleQueryTM.GetTranslation();
-		Translation = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(TranslationDouble.X, TranslationDouble.Y, TranslationDouble.Z, 0.0));
+		Translation = MakeVectorRegisterFloatFromDouble(MakeVectorRegisterDouble(TranslationDouble.X, TranslationDouble.Y, TranslationDouble.Z, 0.0));
 	}
 
 	bool VisitOverlap(int32 TriIdx)
@@ -402,9 +402,9 @@ struct FTriangleMeshOverlapVisitorNoMTD
 			TriangleMeshTransformVertsHelper(TriMeshScale, TriIdx, TriMesh->MParticles, TriMesh->MElements.GetSmallIndexBuffer(), A, B, C);
 		}
 
-		const VectorRegister4Float ASimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(A.X, A.Y, A.Z, 0.0));
-		const VectorRegister4Float BSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(B.X, B.Y, B.Z, 0.0));
-		const VectorRegister4Float CSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(C.X, C.Y, C.Z, 0.0));
+		const VectorRegister4Float ASimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegisterDouble(A.X, A.Y, A.Z, 0.0));
+		const VectorRegister4Float BSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegisterDouble(B.X, B.Y, B.Z, 0.0));
+		const VectorRegister4Float CSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegisterDouble(C.X, C.Y, C.Z, 0.0));
 
 		const VectorRegister4Float AB = VectorSubtract(BSimd, ASimd);
 		const VectorRegister4Float AC = VectorSubtract(CSimd, ASimd);
@@ -1369,18 +1369,26 @@ struct FTriangleMeshSweepVisitor
 	, OutFaceIndex(INDEX_NONE)
 	, TriMeshScale(InTriMeshScale)
 	{
-		VectorScaledDirNormalized = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(InScaledDirNormalized.X, InScaledDirNormalized.Y, InScaledDirNormalized.Z, 0.0));
+		VectorScaledDirNormalized = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(
+			static_cast<FRealDouble>(InScaledDirNormalized.X), static_cast<FRealDouble>(InScaledDirNormalized.Y),
+			static_cast<FRealDouble>(InScaledDirNormalized.Z), FRealDouble(0)));
 		VectorCullsBackFaceSweepsCode = MakeVectorRegisterFloatFromDouble(VectorLoadFloat1(&InCullsBackFaceSweepsCode));
 
 		const UE::Math::TQuat<FReal>& RotationDouble = InScaledStartTM.GetRotation();
-		RotationSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(RotationDouble.X, RotationDouble.Y, RotationDouble.Z, RotationDouble.W));
+		RotationSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(
+			static_cast<FRealDouble>(RotationDouble.X), static_cast<FRealDouble>(RotationDouble.Y),
+			static_cast<FRealDouble>(RotationDouble.Z), static_cast<FRealDouble>(RotationDouble.W)));
 
 		const UE::Math::TVector<FReal>& TranslationDouble = InScaledStartTM.GetTranslation();
-		TranslationSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(TranslationDouble.X, TranslationDouble.Y, TranslationDouble.Z, 0.0));
+		TranslationSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(
+			static_cast<FRealDouble>(TranslationDouble.X), static_cast<FRealDouble>(TranslationDouble.Y),
+			static_cast<FRealDouble>(TranslationDouble.Z), FRealDouble(0)));
 
 		// Normalize rotation
 		RotationSimd = VectorNormalizeSafe(RotationSimd, GlobalVectorConstants::Float0001);
-		RayDirSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(ScaledDirNormalized[0], ScaledDirNormalized[1], ScaledDirNormalized[2], 0.0));
+		RayDirSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(
+			static_cast<FRealDouble>(ScaledDirNormalized[0]), static_cast<FRealDouble>(ScaledDirNormalized[1]),
+			static_cast<FRealDouble>(ScaledDirNormalized[2]), FRealDouble(0)));
 
 		GeometryAABBTriangleSpace = FAABBVectorized{ InQueryGeom.BoundingBox().TransformedAABB(InScaledStartTM)};
 	}
@@ -1410,7 +1418,9 @@ struct FTriangleMeshSweepVisitor
 	{
 		const int32 TriIdx = VisitData.Payload;
 
-		const VectorRegister4Float TriMeshScaleVector = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(TriMeshScale.X, TriMeshScale.Y, TriMeshScale.Z, 0.0));
+		const VectorRegister4Float TriMeshScaleVector = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(
+			static_cast<FRealDouble>(TriMeshScale.X), static_cast<FRealDouble>(TriMeshScale.Y),
+			static_cast<FRealDouble>(TriMeshScale.Z), FRealDouble(0)));
 
 		const TParticles<FRealSingle, 3>& Particles = TriMesh.MParticles;
 
@@ -1581,18 +1591,26 @@ struct FTriangleMeshSweepVisitorCCD
 		, Length(FRealSingle(InLength))
 		, TriMeshScale(InTriMeshScale)
 	{
-		VectorScaledDirNormalized = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(InScaledDirNormalized.X, InScaledDirNormalized.Y, InScaledDirNormalized.Z, 0.0));
+		VectorScaledDirNormalized = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(
+			static_cast<FRealDouble>(InScaledDirNormalized.X), static_cast<FRealDouble>(InScaledDirNormalized.Y),
+			static_cast<FRealDouble>(InScaledDirNormalized.Z), FRealDouble(0)));
 		VectorCullsBackFaceSweepsCode = MakeVectorRegisterFloatFromDouble(VectorLoadFloat1(&InCullsBackFaceSweepsCode));
 
 		const UE::Math::TQuat<FReal>& RotationDouble = InScaledStartTM.GetRotation();
-		RotationSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(RotationDouble.X, RotationDouble.Y, RotationDouble.Z, RotationDouble.W));
+		RotationSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(
+			static_cast<FRealDouble>(RotationDouble.X), static_cast<FRealDouble>(RotationDouble.Y),
+			static_cast<FRealDouble>(RotationDouble.Z), static_cast<FRealDouble>(RotationDouble.W)));
 
 		const UE::Math::TVector<FReal>& TranslationDouble = InScaledStartTM.GetTranslation();
-		TranslationSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(TranslationDouble.X, TranslationDouble.Y, TranslationDouble.Z, 0.0));
+		TranslationSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(
+			static_cast<FRealDouble>(TranslationDouble.X), static_cast<FRealDouble>(TranslationDouble.Y),
+			static_cast<FRealDouble>(TranslationDouble.Z), FRealDouble(0)));
 
 		// Normalize rotation
 		RotationSimd = VectorNormalizeSafe(RotationSimd, GlobalVectorConstants::Float0001);
-		RayDirSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(InScaledDirNormalized[0], InScaledDirNormalized[1], InScaledDirNormalized[2], 0.0));
+		RayDirSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(
+			static_cast<FRealDouble>(InScaledDirNormalized[0]), static_cast<FRealDouble>(InScaledDirNormalized[1]),
+			static_cast<FRealDouble>(InScaledDirNormalized[2]), FRealDouble(0)));
 	}
 
 	const void* GetQueryData() const { return nullptr; }
@@ -1620,7 +1638,9 @@ struct FTriangleMeshSweepVisitorCCD
 	{
 		const int32 TriIdx = VisitData.Payload;
 
-		const VectorRegister4Float TriMeshScaleVector = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(TriMeshScale.X, TriMeshScale.Y, TriMeshScale.Z, 0.0));
+		const VectorRegister4Float TriMeshScaleVector = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(
+			static_cast<FRealDouble>(TriMeshScale.X), static_cast<FRealDouble>(TriMeshScale.Y),
+			static_cast<FRealDouble>(TriMeshScale.Z), FRealDouble(0)));
 
 		const TParticles<FRealSingle, 3>& Particles = TriMesh.MParticles;
 

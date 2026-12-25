@@ -194,7 +194,7 @@ public:
 		VectorStoreFloat3(Direction, &DirectionVec3);
 		int32 VertexIndex = INDEX_NONE;
 		FVec3 SupportVert = MObject->SupportCore(DirectionVec3, InMargin, nullptr, VertexIndex);
-		return MakeVectorRegisterFloatFromDouble(MakeVectorRegister(SupportVert.X, SupportVert.Y, SupportVert.Z, 0.0));
+		return MakeVectorRegisterFloatFromDouble(MakeVectorRegisterDouble(SupportVert.X, SupportVert.Y, SupportVert.Z, 0.0));
 	}
 
 	virtual const FAABB3 BoundingBox() const override 
@@ -1016,11 +1016,11 @@ public:
 		VectorStoreFloat3(Direction, &DirectionVec3);
 		int32 VertexIndex = INDEX_NONE;
 		FVec3 SupportVert = MObject->SupportCoreScaled(DirectionVec3, InMargin, MScale, nullptr, VertexIndex);
-		return MakeVectorRegisterFloatFromDouble(MakeVectorRegister(SupportVert.X, SupportVert.Y, SupportVert.Z, 0.0));
+		return MakeVectorRegisterFloatFromDouble(MakeVectorRegisterDouble(SupportVert.X, SupportVert.Y, SupportVert.Z, 0.0));
 	}
 
 	// UE_DEPRECATED(5.6, "Use SetScale(FVec3f) in single precision instead")
-	void SetScale(const FVec3& Scale)
+	void SetScale(const TVector<FRealDouble, 3>& Scale)
 	{
 		SetScale(FVec3f(Scale));
 	}

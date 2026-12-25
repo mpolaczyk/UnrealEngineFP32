@@ -629,7 +629,8 @@ void FLevelSet::GetZeroIsosurfaceGridCellFaces(TArray<FVector3f>& Vertices, TArr
 				const double SignNextJ = FMath::Sign(MPhi(i, j + 1, k));
 				const double SignNextK = FMath::Sign(MPhi(i, j, k + 1));
 
-				const FVector3d CellMin = MGrid.MinCorner() + Dx * FVector3d(i, j, k);
+				const FVec3 GridMin = MGrid.MinCorner();
+				const FVector3d CellMin = FVector3d(GridMin.X, GridMin.Y, GridMin.Z) + Dx * FVector3d(i, j, k);
 
 				if (Sign > SignNextI)
 				{

@@ -63,7 +63,7 @@ namespace Chaos
 
 			FNodeId GetId() const { return Particle; }
 			bool IsRootNode() const;
-			FVec3 GetCenterOfMass() const { return WeightedCenterOfMass / SumOfMassRatios; }
+			FVec3 GetCenterOfMass() const { return WeightedCenterOfMass / static_cast<FReal>(SumOfMassRatios); }
 			void AddMassContribution(double MassRatio, const FVec3& CenterOfMass);
 
 			FPBDRigidClusteredParticleHandle* Particle;

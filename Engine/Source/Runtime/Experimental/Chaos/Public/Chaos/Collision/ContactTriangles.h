@@ -415,8 +415,8 @@ namespace Chaos
 	public:
 		UE_DEPRECATED(5.3, "Use the constructor below which take PhiTolerance etc")
 		FContactTriangleCollector(const bool bInOneSided, const FRigidTransform3& InConvexTransform)
-			: PhiTolerance(0.1)
-			, DistanceTolerance(0.1)
+			: PhiTolerance(FReal(0.1))
+			, DistanceTolerance(FReal(0.1))
 			, NumDisabledTriangleContactPoints(0)
 			, bOneSidedCollision(bInOneSided)
 			, ConvexTransform(InConvexTransform)

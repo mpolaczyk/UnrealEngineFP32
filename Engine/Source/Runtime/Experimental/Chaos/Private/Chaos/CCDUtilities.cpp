@@ -1114,13 +1114,13 @@ namespace Chaos
 		return Particle->GetTransformXR();
 	}
 
-	bool FCCDHelpers::DeltaExceedsThreshold(const FVec3& AxisThreshold, const FVec3& DeltaX, const FQuat& R)
+	bool FCCDHelpers::DeltaExceedsThreshold(const FVec3& AxisThreshold, const FVec3& DeltaX, const FRotation3& R)
 	{
 		FVec3 AbsLocalDelta, AxisThresholdScaled, AxisThresholdDiff;
 		return DeltaExceedsThreshold(AxisThreshold, DeltaX, R, AbsLocalDelta, AxisThresholdScaled, AxisThresholdDiff);
 	}
 
-	bool FCCDHelpers::DeltaExceedsThreshold(const FVec3& AxisThreshold, const FVec3& DeltaX, const FQuat& R, FVec3& OutAbsLocalDelta, FVec3& OutAxisThresholdScaled, FVec3& OutAxisThresholdDiff)
+	bool FCCDHelpers::DeltaExceedsThreshold(const FVec3& AxisThreshold, const FVec3& DeltaX, const FRotation3& R, FVec3& OutAbsLocalDelta, FVec3& OutAxisThresholdScaled, FVec3& OutAxisThresholdDiff)
 	{
 		if (CVars::CCDEnableThresholdBoundsScale < 0.f) { return false; }
 		if (CVars::CCDEnableThresholdBoundsScale == 0.f) { return true; }
@@ -1143,8 +1143,8 @@ namespace Chaos
 	}
 
 	bool FCCDHelpers::DeltaExceedsThreshold(
-		const FVec3& AxisThreshold0, const FVec3& DeltaX0, const FQuat& R0,
-		const FVec3& AxisThreshold1, const FVec3& DeltaX1, const FQuat& R1)
+		const FVec3& AxisThreshold0, const FVec3& DeltaX0, const FRotation3& R0,
+		const FVec3& AxisThreshold1, const FVec3& DeltaX1, const FRotation3& R1)
 	{
 		return FCCDHelpers::DeltaExceedsThreshold(
 
@@ -1180,8 +1180,8 @@ namespace Chaos
 		const auto Rigid1 = Particle1.CastToRigidParticle();
 		const FVec3 DeltaX0 = Rigid0 ? Rigid0->GetP() - Rigid0->GetX() : FVec3::ZeroVector;
 		const FVec3 DeltaX1 = Rigid1 ? Rigid1->GetP() - Rigid1->GetX() : FVec3::ZeroVector;
-		const FQuat& R0 = Rigid0 ? Rigid0->GetQ() : Particle0.GetR();
-		const FQuat& R1 = Rigid1 ? Rigid1->GetQ() : Particle1.GetR();
+		const FRotation3& R0 = Rigid0 ? Rigid0->GetQ() : Particle0.GetR();
+		const FRotation3& R1 = Rigid1 ? Rigid1->GetQ() : Particle1.GetR();
 		return DeltaExceedsThreshold(
 			Particle0.CCDAxisThreshold(), DeltaX0, R0,
 			Particle1.CCDAxisThreshold(), DeltaX1, R1);
@@ -1195,8 +1195,8 @@ namespace Chaos
 		const auto Rigid1 = Particle1.CastToRigidParticle();
 		const FVec3 DeltaX0 = Rigid0 ? Rigid0->GetV() * Dt : FVec3::ZeroVector;
 		const FVec3 DeltaX1 = Rigid1 ? Rigid1->GetV() * Dt : FVec3::ZeroVector;
-		const FQuat& R0 = Rigid0 ? Rigid0->GetQ() : Particle0.GetR();
-		const FQuat& R1 = Rigid1 ? Rigid1->GetQ() : Particle1.GetR();
+		const FRotation3& R0 = Rigid0 ? Rigid0->GetQ() : Particle0.GetR();
+		const FRotation3& R1 = Rigid1 ? Rigid1->GetQ() : Particle1.GetR();
 		return DeltaExceedsThreshold(
 			Particle0.CCDAxisThreshold(), DeltaX0, R0,
 			Particle1.CCDAxisThreshold(), DeltaX1, R1);

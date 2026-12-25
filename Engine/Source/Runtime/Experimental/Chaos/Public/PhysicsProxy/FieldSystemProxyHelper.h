@@ -112,9 +112,10 @@ namespace Chaos
 				}
 
 
-				if (FieldCommand.BoundingBox.IsInside(SamplePosition))
+				const FVector EngineSamplePosition(SamplePosition.X, SamplePosition.Y, SamplePosition.Z);
+				if (FieldCommand.BoundingBox.IsInside(EngineSamplePosition))
 				{
-					ExecutionDatas.SamplePositions[HandleIndex] = SamplePosition;
+					ExecutionDatas.SamplePositions[HandleIndex] = EngineSamplePosition;
 					ExecutionDatas.SampleIndices[HandleIndex] = FFieldContextIndex(HandleIndex, HandleIndex);
 					InsideHandles[HandleIndex] = ParticleHandle;
 					++HandleIndex;

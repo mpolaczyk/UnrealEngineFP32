@@ -161,7 +161,7 @@ namespace Chaos
 	public:
 
 		template<EThreadContext Id>
-		static FImplicitObjectTransformed* CreateTransformGeometryForClusterUnion(TThreadRigidParticle<Id>* Child, const FTransform& Frame)
+		static FImplicitObjectTransformed* CreateTransformGeometryForClusterUnion(TThreadRigidParticle<Id>* Child, const FRigidTransform3& Frame)
 		{
 			FImplicitObjectTransformed* TransformedChildGeometry = new TImplicitObjectTransformed<FReal, 3>(Child->GetGeometry(), Frame);
 			TransformedChildGeometry->SetGeometry(Child->GetGeometry());

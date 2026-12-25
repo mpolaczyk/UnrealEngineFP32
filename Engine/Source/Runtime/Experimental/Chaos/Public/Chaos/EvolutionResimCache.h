@@ -165,7 +165,7 @@ namespace Chaos
 		struct FPBDSolveCache
 		{
 			FVec3 P;
-			FQuat Q;
+			FRotation3 Q;
 			FVec3 V;
 			FVec3 W;
 		};

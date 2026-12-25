@@ -50,8 +50,9 @@ namespace Chaos
 
 	void FClusterUnionStressSolver::FNode::AddMassContribution(double MassRatio, const FVec3& CenterOfMass)
 	{
-		SumOfMassRatios += MassRatio;
-		WeightedCenterOfMass += (CenterOfMass * MassRatio);
+		const FReal MassRatioChaos = static_cast<FReal>(MassRatio);
+		SumOfMassRatios += MassRatioChaos;
+		WeightedCenterOfMass += CenterOfMass * MassRatioChaos;
 	}
 
 	void FClusterUnionStressSolver::CreateNodeFromClusterUnion()
@@ -159,7 +160,7 @@ namespace Chaos
 		double TensionLinearStress = TensionLinearComponent * OneOverArea;
 
 		// shear linear component
-		const FVec3 NormalForce = ConnectionNormal * TensionLinearComponent;
+		const FVec3 NormalForce = ConnectionNormal * static_cast<FReal>(TensionLinearComponent);
 		const FVec3 ShearForce = (SumOfForces - NormalForce);
 		const double ShearLinearComponent = ShearForce.Size();
 		double ShearLinearStress = ShearLinearComponent * OneOverArea;

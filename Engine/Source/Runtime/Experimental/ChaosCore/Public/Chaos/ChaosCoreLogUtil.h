@@ -9,9 +9,9 @@ class FString;
 
 namespace Chaos
 {
-	CHAOSCORE_API FString ToString(const FRotation3& V);
+	CHAOSCORE_API FString ToString(const TRotation<FRealDouble, 3>& V);
 	CHAOSCORE_API FString ToString(const FRotation3f& V);
-	CHAOSCORE_API FString ToString(const FVec3& V);
+	CHAOSCORE_API FString ToString(const TVector<FRealDouble, 3>& V);
 	CHAOSCORE_API FString ToString(const FVec3f& V);
 	CHAOSCORE_API FString ToString(const TBitArray<>& BitArray);
 }

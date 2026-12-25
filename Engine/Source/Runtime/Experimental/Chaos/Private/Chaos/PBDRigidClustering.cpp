@@ -752,8 +752,10 @@ namespace Chaos
 				// Update linear and angular impulses for the body, to be integrated next solve
 
 				FMomentumRestoringData& MomentumRestoringData = MomentumRestoringDataByParticle.FindOrAdd(OtherRigid);
-				MomentumRestoringData.V += ImpulseVelocity * RestoreBreakingMomentumPercent;
-				MomentumRestoringData.W += AngularImpulseVelocity * RestoreBreakingMomentumPercent;
+				const FVec3 RestoredLinearImpulse = ImpulseVelocity * RestoreBreakingMomentumPercent;
+				const FVec3 RestoredAngularImpulse = AngularImpulseVelocity * RestoreBreakingMomentumPercent;
+				MomentumRestoringData.V += FVector(RestoredLinearImpulse.X, RestoredLinearImpulse.Y, RestoredLinearImpulse.Z);
+				MomentumRestoringData.W += FVector(RestoredAngularImpulse.X, RestoredAngularImpulse.Y, RestoredAngularImpulse.Z);
 
 				return ECollisionVisitorResult::Continue;
 			});
@@ -2813,7 +2815,8 @@ namespace Chaos
 		Pts.AddUninitialized(Particles.Num());
 		for (int32 i = 0; i < Particles.Num(); ++i)
 		{
-			Pts[i] = Particles[i]->GetX();
+			const FVec3 ParticlePosition = Particles[i]->GetX();
+			Pts[i] = FVector(ParticlePosition.X, ParticlePosition.Y, ParticlePosition.Z);
 		}
 		TArray<TArray<int32>> Neighbors; // Indexes into Particles
 		VoronoiNeighbors(Pts, Neighbors);
@@ -2920,7 +2923,7 @@ namespace Chaos
 				}
 				FPBDRigidParticleHandle* Child2 = Particles[Nbr];
 
-				const FReal DistSq = FVector::DistSquared(Pts[i], Pts[Nbr]);
+				const FReal DistSq = (Child1->GetX() - Child2->GetX()).SizeSquared();
 				if (DistSq < AlwaysAcceptBelowDistSqThreshold)
 				{ // below always-accept threshold: don't bother adding to candidates array, just merge now
 					MergeGroup(Child1, Child2);
@@ -2989,7 +2992,8 @@ namespace Chaos
 		Pts.AddUninitialized(Children.Num());
 		for (int32 i = 0; i < Children.Num(); ++i)
 		{
-			Pts[i] = Children[i]->GetX();
+			const FVec3 ParticlePosition = Children[i]->GetX();
+			Pts[i] = FVector(ParticlePosition.X, ParticlePosition.Y, ParticlePosition.Z);
 		}
 		TArray<TArray<int>> Neighbors;
 		VoronoiNeighbors(Pts, Neighbors);

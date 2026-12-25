@@ -4,6 +4,7 @@
 #pragma once
 
 #include "Chaos/DebugDrawQueue.h"
+#include "Chaos/EngineConversions.h"
 #include "Chaos/GeometryQueries.h"
 #include "Chaos/Interface/SQTypes.h"
 #include "Chaos/ISpatialAcceleration.h"
@@ -26,6 +27,14 @@
 extern PHYSICSCORE_API int32 ChaosSQDrawDebugVisitorQueries;
 extern PHYSICSCORE_API FAutoConsoleVariableRef CVarChaosSQDrawDebugQueries;
 #endif
+
+namespace PhysicsCoreSceneQueryConversions
+{
+	using Chaos::EngineConversions::ToChaosRigidTransform;
+	using Chaos::EngineConversions::ToChaosVector;
+	using Chaos::EngineConversions::ToEngineTransform;
+	using Chaos::EngineConversions::ToEngineVector;
+}
 
 template <typename TLocationHit>
 void FillHitHelper(TLocationHit& Hit, const Chaos::FReal Distance, const FVector& WorldPosition, const FVector& WorldNormal, int32 FaceIdx, bool bComputeMTD)
@@ -104,7 +113,7 @@ struct TSQVisitor : public Chaos::ISpatialVisitor<TPayload, Chaos::FReal>
 	UE_DEPRECATED(5.8, "Use the overload that takes the QueryGeomWorldBounds")
 	TSQVisitor(const FTransform& InStartTM, const FVector& InDir, ChaosInterface::FSQHitBuffer<THitType>& InHitBuffer, EHitFlags InOutputFlags,
 		const ChaosInterface::FQueryFilterData& InQueryFilterData, ICollisionQueryFilterCallbackBase& InQueryCallback, const QueryGeometryType& InQueryGeom, const ChaosInterface::FQueryDebugParams& InDebugParams)
-		: TSQVisitor(InStartTM, InDir, InHitBuffer, InOutputFlags, InQueryFilterData, InQueryCallback, InQueryGeom, InQueryGeom.CalculateTransformedBounds(InStartTM), InDebugParams)
+		: TSQVisitor(InStartTM, InDir, InHitBuffer, InOutputFlags, InQueryFilterData, InQueryCallback, InQueryGeom, InQueryGeom.CalculateTransformedBounds(PhysicsCoreSceneQueryConversions::ToChaosRigidTransform(InStartTM)), InDebugParams)
 	{
 	}
 	PRAGMA_ENABLE_DEPRECATION_WARNINGS
@@ -258,7 +267,7 @@ private:
 
 			const FImplicitObject* Geom = Shape->GetGeometry();
 
-			CVD_TRACE_SCOPED_SCENE_QUERY_VISIT_HELPER(EChaosVDSceneQueryVisitorType::NarrowPhase, ActorTM, Payload.UniqueIdx().Idx, ShapeIndex, CurData);
+			CVD_TRACE_SCOPED_SCENE_QUERY_VISIT_HELPER(EChaosVDSceneQueryVisitorType::NarrowPhase, PhysicsCoreSceneQueryConversions::ToEngineTransform(ActorTM), Payload.UniqueIdx().Idx, ShapeIndex, CurData);
 
 			if (bTestShapeBounds)
 			{
@@ -323,8 +332,8 @@ private:
 					FVec3 LocalNormal;
 					FVec3 LocalPosition;
 
-					const FVec3 DirLocal = ActorTM.InverseTransformVectorNoScale(Dir);
-					const FVec3 StartLocal = ActorTM.InverseTransformPositionNoScale(StartPoint);
+					const FVec3 DirLocal = ActorTM.InverseTransformVectorNoScale(PhysicsCoreSceneQueryConversions::ToChaosVector(Dir));
+					const FVec3 StartLocal = ActorTM.InverseTransformPositionNoScale(PhysicsCoreSceneQueryConversions::ToChaosVector(StartPoint));
 					bHit = Geom->Raycast(StartLocal, DirLocal, CurData->CurrentLength, /*Thickness=*/0.0, Distance, LocalPosition, LocalNormal, FaceIdx);
 					if (bHit)
 					{
@@ -334,14 +343,14 @@ private:
 				}
 				else if (SQ == ESQType::Sweep && ensure(QueryGeom))
 				{
-					bHit = SweepQuery(*Geom, ActorTM, *QueryGeom, StartTM, CurData->Dir, CurData->CurrentLength, Distance, WorldPosition, WorldNormal, FaceIdx, FaceNormal, 0.f, bComputeMTD);
+					bHit = SweepQuery(*Geom, ActorTM, *QueryGeom, PhysicsCoreSceneQueryConversions::ToChaosRigidTransform(StartTM), CurData->Dir, CurData->CurrentLength, Distance, WorldPosition, WorldNormal, FaceIdx, FaceNormal, 0.f, bComputeMTD);
 				}
 				else if (SQ == ESQType::Overlap && ensure(QueryGeom))
 				{
 					if (bComputeMTD)
 					{
 						FMTDInfo MTDInfo;
-						bHit = OverlapQuery(*Geom, ActorTM, *QueryGeom, StartTM, /*Thickness=*/0, &MTDInfo);
+						bHit = OverlapQuery(*Geom, ActorTM, *QueryGeom, PhysicsCoreSceneQueryConversions::ToChaosRigidTransform(StartTM), /*Thickness=*/0, &MTDInfo);
 						if (bHit)
 						{
 							WorldNormal = MTDInfo.Normal;
@@ -351,7 +360,7 @@ private:
 					}
 					else
 					{
-						bHit = OverlapQuery(*Geom, ActorTM, *QueryGeom, StartTM, /*Thickness=*/0);
+						bHit = OverlapQuery(*Geom, ActorTM, *QueryGeom, PhysicsCoreSceneQueryConversions::ToChaosRigidTransform(StartTM), /*Thickness=*/0);
 					}
 				}
 
@@ -368,7 +377,7 @@ private:
 						{
 							if (CurrentHit)
 							{
-								constexpr static FReal CoLocationEpsilon = 1e-6;
+								constexpr static FReal CoLocationEpsilon = static_cast<FReal>(1e-6);
 								const FReal DistDelta = FMath::Abs(Distance - CurrentHit->Distance);
 
 								if (DistDelta < CoLocationEpsilon && !HitFaceNormal.IsNearlyZero())
@@ -409,11 +418,11 @@ private:
 
 					if (bAcceptHit)
 					{
-						FillHitHelper(Hit, Distance, WorldPosition, WorldNormal, FaceIdx, bComputeMTD);
+						FillHitHelper(Hit, Distance, PhysicsCoreSceneQueryConversions::ToEngineVector(WorldPosition), PhysicsCoreSceneQueryConversions::ToEngineVector(WorldNormal), FaceIdx, bComputeMTD);
 
 						if constexpr (std::is_base_of_v<ChaosInterface::FQueryHit, THitType> || std::is_base_of_v<ChaosInterface::FPTQueryHit, THitType>)
 						{
-							Hit.FaceNormal = HitFaceNormal;
+							Hit.FaceNormal = PhysicsCoreSceneQueryConversions::ToEngineVector(HitFaceNormal);
 						}
 
 						HitType = QueryFlags & FChaosQueryFlag::ePOSTFILTER ? QueryCallback.PostFilter(QueryFilterData, Hit) : HitType;
@@ -499,7 +508,7 @@ private:
 		}
 		else if (SQ == ESQType::Overlap)
 		{
-			Chaos::DebugDraw::DrawShape(StartTM, QueryGeom, nullptr, bHit ? FColor::Red : FColor::Green, 0.0f);
+			Chaos::DebugDraw::DrawShape(PhysicsCoreSceneQueryConversions::ToChaosRigidTransform(StartTM), QueryGeom, nullptr, bHit ? FColor::Red : FColor::Green, 0.0f);
 		}
 
 		if (Instance.bHasBounds)
@@ -638,7 +647,7 @@ private:
 		{
 			const TUniquePtr<FPerShapeData>& Shape = Shapes[ShapeIndex];
 
-			CVD_TRACE_SCOPED_SCENE_QUERY_VISIT_HELPER(EChaosVDSceneQueryVisitorType::BroadPhase, FTransform(GeometryParticle->GetR(), GeometryParticle->GetX()), Payload.UniqueIdx().Idx, ShapeIndex, CurData);
+			CVD_TRACE_SCOPED_SCENE_QUERY_VISIT_HELPER(EChaosVDSceneQueryVisitorType::BroadPhase, PhysicsCoreSceneQueryConversions::ToEngineTransform(Chaos::FRigidTransform3(GeometryParticle->GetX(), GeometryParticle->GetR())), Payload.UniqueIdx().Idx, ShapeIndex, CurData);
 
 			ECollisionQueryHitType HitType = QueryFlags & FPhysicsQueryFlag::ePREFILTER ? QueryCallback.PreFilter(QueryFilterData, *Shape, *GeometryParticle) : ECollisionQueryHitType::Block;
 			if (HitType != ECollisionQueryHitType::None)
@@ -684,7 +693,7 @@ void SweepHelper(const QueryGeomType& QueryGeom, const Chaos::ISpatialAccelerati
 	using namespace Chaos;
 	using namespace ChaosInterface;
 
-	const FAABB3 Bounds = QueryGeom.CalculateTransformedBounds(StartTM);
+	const FAABB3 Bounds = QueryGeom.CalculateTransformedBounds(PhysicsCoreSceneQueryConversions::ToChaosRigidTransform(StartTM));
 	// There are cases where an invalid shape comes in which produces an invalid bounds. In this case, nan will enter causing the entire tree to be queried which will timeout.
 	const bool bIsValid = !Bounds.Min().ContainsNaN() && !Bounds.Max().ContainsNaN();
 	if (ensure(bIsValid))
@@ -695,8 +704,8 @@ void SweepHelper(const QueryGeomType& QueryGeom, const Chaos::ISpatialAccelerati
 
 		// NOTE: Previously, we'd attempt to perform a sweep as an overlap if the DeltaMagnitude was 0. 
 		// This caused various discrepancies as some of the out info couldn't be computed. Instead, sweep has been updated to handle 0 length sweeps.
-		const FVector HalfExtents = Bounds.Extents() * 0.5f;
-		SpatialAcceleration.Sweep(Bounds.GetCenter(), Dir, DeltaMagnitude, HalfExtents, SweepVisitor);
+		const Chaos::FVec3 HalfExtents = Bounds.Extents() * 0.5f;
+		SpatialAcceleration.Sweep(Bounds.GetCenter(), PhysicsCoreSceneQueryConversions::ToChaosVector(Dir), DeltaMagnitude, HalfExtents, SweepVisitor);
 
 		HitBuffer.DecFlushCount();
 	}
@@ -709,7 +718,7 @@ void OverlapHelper(const QueryGeomType& QueryGeom, const Chaos::ISpatialAccelera
 	using namespace Chaos;
 	using namespace ChaosInterface;
 
-	const FAABB3 Bounds = QueryGeom.CalculateTransformedBounds(GeomPose);
+	const FAABB3 Bounds = QueryGeom.CalculateTransformedBounds(PhysicsCoreSceneQueryConversions::ToChaosRigidTransform(GeomPose));
 	// There are cases where an invalid shape comes in which produces an invalid bounds. In this case, nan will enter causing the entire tree to be queried which will timeout.
 	const bool bIsValid = !Bounds.Min().ContainsNaN() && !Bounds.Max().ContainsNaN();
 	if (ensure(bIsValid))

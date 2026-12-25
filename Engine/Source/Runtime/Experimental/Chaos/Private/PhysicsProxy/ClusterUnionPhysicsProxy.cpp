@@ -10,9 +10,15 @@
 #include "Math/UnrealMathUtility.h"
 #include "PBDRigidsSolver.h"
 #include "Chaos/DebugDrawQueue.h"
+#include "Chaos/EngineConversions.h"
 
 namespace Chaos
 {
+	namespace
+	{
+		using namespace EngineConversions;
+	}
+
 	static int32 GShallowCopyClusterUnionGeometryOnUpdate = 1;
 	FAutoConsoleVariableRef CVar_ShallowCopyClusterUnionGeometryOnUpdate(TEXT("p.ShallowCopyOnClusterUnionUpdate"), GShallowCopyClusterUnionGeometryOnUpdate, TEXT("If 1, shallow copy the root union geometry of a cluster union when its geometry updates, otherwise deep copy the geometry hierarchy"));
 
@@ -55,7 +61,7 @@ namespace Chaos
 
 			BufferData.SetProxy(*Proxy);
 			BufferData.X = Particle->GetX();
-			BufferData.R = Particle->GetR();
+			BufferData.R = ToEngineRotation(Particle->GetR());
 			BufferData.V = Particle->GetV();
 			BufferData.W = Particle->GetW();
 			BufferData.Mass = FRealSingle(Particle->M());
@@ -534,7 +540,7 @@ namespace Chaos
 		{
 			// If we change the cluster union's location and the child particles are not soft locked with a given child to parent,
 			// our goal is to maintain the particle's location rather than its child to parent.
-			FTransform NewTransform{ NewXR->R(), NewXR->X() };
+			const FRigidTransform3 NewTransform(NewXR->X(), NewXR->R());
 
 			TArray<FPBDRigidParticleHandle*> ParticlesToUpdate;
 			TArray<FTransform> NewChildToParent;
@@ -551,7 +557,7 @@ namespace Chaos
 							ParticlesToUpdate.Add(Particle);
 
 							const FRigidTransform3 ChildWorldTM(Particle->GetX(), Particle->GetR());
-							NewChildToParent.Add(ChildWorldTM.GetRelativeTransform(NewTransform));
+							NewChildToParent.Add(ToEngineTransform(ChildWorldTM.GetRelativeTransform(NewTransform)));
 						}
 					}
 				}
@@ -685,7 +691,7 @@ namespace Chaos
 		{
 			FClusterUnionChildData ConvertedData;
 			ConvertedData.ParticleIdx = InData.ParticleIdx;
-			ConvertedData.ChildToParent = InData.ChildToParent;
+			ConvertedData.ChildToParent = ToEngineTransform(InData.ChildToParent);
 			ConvertedData.Proxy = InData.Proxy;
 			ConvertedData.CachedOwner = InData.CachedOwner;
 			ConvertedData.BoneId = InData.BoneId;
@@ -698,8 +704,8 @@ namespace Chaos
 			SyncedData_External.bDidSyncGeometry = true;
 		}
 
-		FReal M = FReal(CurrentPullData.Mass);
-		FReal InvM = (M > 0.0) ? (1.0 / M) : 0.0;
+		FReal M = static_cast<FReal>(CurrentPullData.Mass);
+		FReal InvM = (M > FReal(0)) ? (FReal(1) / M) : FReal(0);
 		Particle_External->SetM(M, /*bInvalidate=*/false);
 		Particle_External->SetInvM(InvM, /*bInvalidate=*/false);
 
@@ -775,13 +781,19 @@ namespace Chaos
 				Particle_External->SetX(NewX, false);
 			}
 
-			if (const FQuat* Prev = LerpHelper(PullData.R, ProxyTimestamp->OverWriteR))
+			const FRotation3& OverwriteRotation = ProxyTimestamp->OverWriteR.Value;
+			const FQuat OverwriteR(OverwriteRotation.X, OverwriteRotation.Y, OverwriteRotation.Z, OverwriteRotation.W);
+			const int32 OverwriteRTimestamp = ProxyTimestamp->OverWriteR.Timestamp;
+			const FQuat* PrevR = OverwriteRTimestamp <= SolverSyncTimestamp
+				? (OverwriteRTimestamp < SolverSyncTimestamp ? &PullData.R : &OverwriteR)
+				: nullptr;
+			if (const FQuat* Prev = PrevR)
 			{
 				const FQuat NewR = bIsReplicationErrorSmoothing ? 
 					FMath::Lerp(*Prev, NextPullData->R, LerpAlpha) * InterpData->GetErrorR(LerpAlpha) :
 					FMath::Lerp(*Prev, NextPullData->R, LerpAlpha); // Add rotational error offset in local space
 
-				Particle_External->SetR(NewR, false);
+				Particle_External->SetR(ToChaosRotation(NewR), false);
 			}
 
 			if (const FVec3* Prev = LerpHelper(PullData.V, ProxyTimestamp->OverWriteV))
@@ -800,19 +812,19 @@ namespace Chaos
 			if (RenderInterpolationCVars::bRenderInterpDebugDraw)
 			{
 				const FVector ZOffset = FVector(0, 0, RenderInterpolationCVars::RenderInterpDebugDrawZOffset);
-				Chaos::FDebugDrawQueue::GetInstance().DrawDebugBox(ZOffset + NextPullData->X, FVector(2, 1, 1), NextPullData->R, FColor::Yellow, false, 5.f, 0, 0.5f);
-				Chaos::FDebugDrawQueue::GetInstance().DrawDebugDirectionalArrow(ZOffset + PullData.X, ZOffset + NextPullData->X, 0.5f, FColor::Yellow, false, 5.0f, 0, 0.5f);
-				Chaos::FDebugDrawQueue::GetInstance().DrawDebugBox(ZOffset + Particle_External->GetX(), FVector(2, 1, 1), Particle_External->R(), DirectionalDecayPerformed ? FColor::Cyan : FColor::Green, false, 5.f, 0, 0.5f);
+				Chaos::FDebugDrawQueue::GetInstance().DrawDebugBox(ZOffset + ToEngineVector(NextPullData->X), FVector(2, 1, 1), NextPullData->R, FColor::Yellow, false, 5.f, 0, 0.5f);
+				Chaos::FDebugDrawQueue::GetInstance().DrawDebugDirectionalArrow(ZOffset + ToEngineVector(PullData.X), ZOffset + ToEngineVector(NextPullData->X), 0.5f, FColor::Yellow, false, 5.0f, 0, 0.5f);
+				Chaos::FDebugDrawQueue::GetInstance().DrawDebugBox(ZOffset + ToEngineVector(Particle_External->GetX()), FVector(2, 1, 1), ToEngineRotation(Particle_External->R()), DirectionalDecayPerformed ? FColor::Cyan : FColor::Green, false, 5.f, 0, 0.5f);
 
 				if (bIsReplicationErrorSmoothing)
 				{
 					if (Error)
 					{
-						Chaos::FDebugDrawQueue::GetInstance().DrawDebugBox(ZOffset + PullData.X, FVector(4, 2, 2), PullData.R, FColor::Red, false, 5.f, 0, 0.5f);
-						Chaos::FDebugDrawQueue::GetInstance().DrawDebugDirectionalArrow(ZOffset + (PullData.X + Error->ErrorX), ZOffset + PullData.X, 1, FColor::Red, false, 5.0f, 0, 0.5f);
+						Chaos::FDebugDrawQueue::GetInstance().DrawDebugBox(ZOffset + ToEngineVector(PullData.X), FVector(4, 2, 2), PullData.R, FColor::Red, false, 5.f, 0, 0.5f);
+						Chaos::FDebugDrawQueue::GetInstance().DrawDebugDirectionalArrow(ZOffset + ToEngineVector(PullData.X + Error->ErrorX), ZOffset + ToEngineVector(PullData.X), 1, FColor::Red, false, 5.0f, 0, 0.5f);
 					}
 
-					Chaos::FDebugDrawQueue::GetInstance().DrawDebugDirectionalArrow(ZOffset + (Particle_External->GetX() - InterpData->GetErrorX(LerpAlpha)), ZOffset + Particle_External->GetX(), 1, FColor::Blue, false, 5.0f, 0, 0.5f);
+					Chaos::FDebugDrawQueue::GetInstance().DrawDebugDirectionalArrow(ZOffset + ToEngineVector(Particle_External->GetX() - InterpData->GetErrorX(LerpAlpha)), ZOffset + ToEngineVector(Particle_External->GetX()), 1, FColor::Blue, false, 5.0f, 0, 0.5f);
 				}
 			}
 #endif // CHAOS_DEBUG_DRAW
@@ -853,8 +865,8 @@ namespace Chaos
 					if (Chaos::FSingleParticlePhysicsProxy* SingleParticleProxy = static_cast<Chaos::FSingleParticlePhysicsProxy*>(InData.Proxy))
 					{
 						Chaos::FRigidBodyHandle_External& Body_External = SingleParticleProxy->GetGameThreadAPI();
-						FTransform ClusterTransform(Particle_External->R(), Particle_External->X());
-						FTransform ChildWorldTransform = InData.ChildToParent * ClusterTransform;
+						const FTransform ClusterTransform = ToEngineTransform(FRigidTransform3(Particle_External->GetX(), Particle_External->R()));
+						FTransform ChildWorldTransform = ToEngineTransform(InData.ChildToParent) * ClusterTransform;
 						Body_External.SetX(ChildWorldTransform.GetLocation());
 						Body_External.SetR(ChildWorldTransform.GetRotation());
 					}
@@ -958,7 +970,7 @@ namespace Chaos
 		{
 			FDirtyClusterUnionParticleData ConvertedData;
 			ConvertedData.ParticleIdx = Data.ParticleIdx;
-			ConvertedData.ChildToParent = Data.ChildToParent;
+			ConvertedData.ChildToParent = ToChaosRigidTransform(Data.ChildToParent);
 			ConvertedData.Proxy = Data.Proxy;
 			ConvertedData.CachedOwner = Data.CachedOwner;
 			ConvertedData.BoneId = Data.BoneId;

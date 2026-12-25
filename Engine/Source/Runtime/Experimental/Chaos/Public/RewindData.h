@@ -1171,7 +1171,7 @@ inline FString ToStringHelper(void* Val)
 	return FString();
 }
 
-inline FString ToStringHelper(const FReal Val)
+inline FString ToStringHelper(const FRealDouble Val)
 {
 	return FString::Printf(TEXT("%f"), Val);
 }

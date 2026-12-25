@@ -504,16 +504,20 @@ namespace Chaos
 
 		FVector SupportFunction(const FRigidTransform3& BToATM, const FRotation3& AToBRotation, const FVec3& V, int32& VertexIndex) const
 		{
-			const FVector VInB = AToBRotation * V;
+			const FVec3 VInB = AToBRotation * V;
 			const FVector SupportBLocal = Func(Geometry, VInB, nullptr, VertexIndex);
-			return BToATM.TransformPositionNoScale(SupportBLocal);
+			const FVec3 SupportBLocalChaos(static_cast<FReal>(SupportBLocal.X), static_cast<FReal>(SupportBLocal.Y), static_cast<FReal>(SupportBLocal.Z));
+			const FVec3 SupportWorld = BToATM.TransformPositionNoScale(SupportBLocalChaos);
+			return FVector(SupportWorld.X, SupportWorld.Y, SupportWorld.Z);
 		}
 
 		FVector SupportFunction(const FRigidTransform3& BToATM, const FRotation3& AToBRotation, const FVec3& V, FReal* OutSupportDelta, int32& VertexIndex) const
 		{
-			const FVector VInB = AToBRotation * V;
+			const FVec3 VInB = AToBRotation * V;
 			const FVector SupportBLocal = Func(Geometry, VInB, OutSupportDelta, VertexIndex);
-			return BToATM.TransformPositionNoScale(SupportBLocal);
+			const FVec3 SupportBLocalChaos(static_cast<FReal>(SupportBLocal.X), static_cast<FReal>(SupportBLocal.Y), static_cast<FReal>(SupportBLocal.Z));
+			const FVec3 SupportWorld = BToATM.TransformPositionNoScale(SupportBLocalChaos);
+			return FVector(SupportWorld.X, SupportWorld.Y, SupportWorld.Z);
 		}
 
 		FReal GetMargin() const { return Margin; }
@@ -524,7 +528,8 @@ namespace Chaos
 		static FVector SupportCore(const void* Geom, const FVec3& Direction, FReal* OutSupportDelta, int32& VertexIndex)
 		{
 			const T* Geometry = (const T*)Geom;
-			return Geometry->SupportCore(Direction, Geometry->GetMarginf(), OutSupportDelta, VertexIndex);
+			const FVec3 Support = Geometry->SupportCore(Direction, Geometry->GetMarginf(), OutSupportDelta, VertexIndex);
+			return FVector(Support.X, Support.Y, Support.Z);
 		}
 	};
 
@@ -1922,22 +1927,22 @@ namespace Chaos
 		FReal& OutTime, TVector<FReal, 3>& OutPosition, TVector<FReal, 3>& OutNormal, const FReal GivenThicknessA, bool bComputeMTD, const TVector<FReal, 3>& InitialDir, const FReal GivenThicknessB)
 	{
 		const UE::Math::TQuat<FReal>& RotationDouble = StartTM.GetRotation();
-		VectorRegister4Float Rotation = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(RotationDouble.X, RotationDouble.Y, RotationDouble.Z, RotationDouble.W));
+		VectorRegister4Float Rotation = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(static_cast<double>(RotationDouble.X), static_cast<double>(RotationDouble.Y), static_cast<double>(RotationDouble.Z), static_cast<double>(RotationDouble.W)));
 
 		const UE::Math::TVector<FReal>& TranslationDouble = StartTM.GetTranslation();
-		const VectorRegister4Float Translation = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(TranslationDouble.X, TranslationDouble.Y, TranslationDouble.Z, 0.0));
+		const VectorRegister4Float Translation = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(static_cast<double>(TranslationDouble.X), static_cast<double>(TranslationDouble.Y), static_cast<double>(TranslationDouble.Z), 0.0));
 
 		// Normalize rotation
 		Rotation = VectorNormalizeSafe(Rotation, GlobalVectorConstants::Float0001);
 
-		const VectorRegister4Float InitialDirSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(InitialDir[0], InitialDir[1], InitialDir[2], 0.0));
-		const VectorRegister4Float RayDirSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(RayDir[0], RayDir[1], RayDir[2], 0.0));
+		const VectorRegister4Float InitialDirSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(static_cast<double>(InitialDir[0]), static_cast<double>(InitialDir[1]), static_cast<double>(InitialDir[2]), 0.0));
+		const VectorRegister4Float RayDirSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(static_cast<double>(RayDir[0]), static_cast<double>(RayDir[1]), static_cast<double>(RayDir[2]), 0.0));
 
 		FRealSingle OutTimeFloat = 0.0f;
 		VectorRegister4Float OutPositionSimd, OutNormalSimd;
 		const bool Result = GJKRaycast2ImplSimd<VectorRegister4Float>(A, B, Rotation, Translation, RayDirSimd, static_cast<FRealSingle>(RayLength), OutTimeFloat, OutPositionSimd, OutNormalSimd, bComputeMTD, InitialDirSimd);
 
-		OutTime = static_cast<double>(OutTimeFloat);
+		OutTime = static_cast<FReal>(OutTimeFloat);
 
 		alignas(16) FRealSingle OutFloat[4];
 		VectorStoreAligned(OutNormalSimd, OutFloat);
@@ -1964,16 +1969,16 @@ namespace Chaos
 		FReal& OutTime, TVector<FReal, 3>& OutPosition, TVector<FReal, 3>& OutNormal, const FReal GivenThicknessA, bool bComputeMTD, const TVector<FReal, 3>& InitialDir, const FReal GivenThicknessB)
 	{
 		const VectorRegister4Float UnusedRotation = GlobalVectorConstants::Float0001;
-		const VectorRegister4Float Translation = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(Start.X, Start.Y, Start.Z, 0.0));
+		const VectorRegister4Float Translation = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(static_cast<double>(Start.X), static_cast<double>(Start.Y), static_cast<double>(Start.Z), 0.0));
 
-		const VectorRegister4Float InitialDirSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(InitialDir[0], InitialDir[1], InitialDir[2], 0.0));
-		const VectorRegister4Float RayDirSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(RayDir[0], RayDir[1], RayDir[2], 0.0));
+		const VectorRegister4Float InitialDirSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(static_cast<double>(InitialDir[0]), static_cast<double>(InitialDir[1]), static_cast<double>(InitialDir[2]), 0.0));
+		const VectorRegister4Float RayDirSimd = MakeVectorRegisterFloatFromDouble(MakeVectorRegister(static_cast<double>(RayDir[0]), static_cast<double>(RayDir[1]), static_cast<double>(RayDir[2]), 0.0));
 
 		FRealSingle OutTimeFloat = 0.0f;
 		VectorRegister4Float OutPositionSimd, OutNormalSimd;
 		const bool Result = GJKRaycast2ImplSimd<VectorRegister4Float, EGJKTestSpace::SameSpace>(A, B, UnusedRotation, Translation, RayDirSimd, static_cast<FRealSingle>(RayLength), OutTimeFloat, OutPositionSimd, OutNormalSimd, bComputeMTD, InitialDirSimd);
 
-		OutTime = static_cast<double>(OutTimeFloat);
+		OutTime = static_cast<FReal>(OutTimeFloat);
 
 		alignas(16) FRealSingle OutFloat[4];
 		VectorStoreAligned(OutNormalSimd, OutFloat);

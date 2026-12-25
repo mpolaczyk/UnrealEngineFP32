@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 // Use of this file is governed by the Unreal Engine End User License Agreement in LICENSE.txt (https://www.unrealengine.com/eula), unless a custom license from Epic governs your use.
 #include "Chaos/ChaosDebugDraw.h"
+#include "Chaos/EngineConversions.h"
 #include "Chaos/Box.h"
 #include "Chaos/Capsule.h"
 #include "Chaos/CCDUtilities.h"
@@ -245,6 +246,56 @@ namespace Chaos
 			}
 		}
 
+		using namespace EngineConversions;
+
+		template<typename T>
+		void DrawDebugPoint(const TVector<T, 3>& Position, const FColor& Color, bool bPersistentLines, float LifeTime, uint8 DepthPriority, float Thickness)
+		{
+			DrawDebugPoint(ToEngineVector(Position), Color, bPersistentLines, LifeTime, DepthPriority, Thickness);
+		}
+
+		template<typename T>
+		void DrawDebugLine(const TVector<T, 3>& LineStart, const TVector<T, 3>& LineEnd, const FColor& Color, bool bPersistentLines, float LifeTime, uint8 DepthPriority, float Thickness)
+		{
+			DrawDebugLine(ToEngineVector(LineStart), ToEngineVector(LineEnd), Color, bPersistentLines, LifeTime, DepthPriority, Thickness);
+		}
+
+		template<typename T>
+		void DrawDebugSphere(const TVector<T, 3>& Center, FReal Radius, int32 Segments, const FColor& Color, bool bPersistentLines, float LifeTime, uint8 DepthPriority, float Thickness)
+		{
+			DrawDebugSphere(ToEngineVector(Center), Radius, Segments, Color, bPersistentLines, LifeTime, DepthPriority, Thickness);
+		}
+
+		template<typename T, typename RotationType>
+		void DrawDebugBox(const TVector<T, 3>& Center, const TVector<T, 3>& Extent, const RotationType& Rotation, const FColor& Color, bool bPersistentLines, float LifeTime, uint8 DepthPriority, float Thickness)
+		{
+			DrawDebugBox(ToEngineVector(Center), ToEngineVector(Extent), ToEngineRotation(Rotation), Color, bPersistentLines, LifeTime, DepthPriority, Thickness);
+		}
+
+		template<typename T>
+		void DrawDebugString(const TVector<T, 3>& TextLocation, const FString& Text, class AActor* TestBaseActor, FColor const& Color, float LifeTime, bool bDrawShadow, float FontScale)
+		{
+			DrawDebugString(ToEngineVector(TextLocation), Text, TestBaseActor, Color, LifeTime, bDrawShadow, FontScale);
+		}
+
+		template<typename T>
+		void DrawDebugCircle(const TVector<T, 3>& Center, FReal Radius, int32 Segments, const FColor& Color, bool bPersistentLines, float LifeTime, uint8 DepthPriority, float Thickness, const FMatrix& Axes, bool bDrawAxis)
+		{
+			DrawDebugCircle(ToEngineVector(Center), Radius, Segments, Color, bPersistentLines, LifeTime, DepthPriority, Thickness, Axes, bDrawAxis);
+		}
+
+		template<typename T, typename RotationType>
+		void DrawDebugCapsule(const TVector<T, 3>& Center, FReal HalfHeight, FReal Radius, const RotationType& Rotation, const FColor& Color, bool bPersistentLines, float LifeTime, uint8 DepthPriority, float Thickness)
+		{
+			DrawDebugCapsule(ToEngineVector(Center), HalfHeight, Radius, ToEngineRotation(Rotation), Color, bPersistentLines, LifeTime, DepthPriority, Thickness);
+		}
+
+		template<typename T>
+		void DrawDebugDirectionalArrow(const TVector<T, 3>& LineStart, const TVector<T, 3>& LineEnd, float ArrowSize, const FColor& Color, bool bPersistentLines, float LifeTime, uint8 DepthPriority, float Thickness)
+		{
+			DrawDebugDirectionalArrow(ToEngineVector(LineStart), ToEngineVector(LineEnd), ArrowSize, Color, bPersistentLines, LifeTime, DepthPriority, Thickness);
+		}
+
 		FVector GetCenterOfInterest()
 		{
 			if (bChaosDebugDraw_UseNewQueue)
@@ -261,7 +312,7 @@ namespace Chaos
 		{
 			if (bChaosDebugDraw_UseNewQueue)
 			{
-				return ChaosDD::Private::FChaosDDContext::GetWriter().GetDrawRegion().W;
+				return static_cast<FReal>(ChaosDD::Private::FChaosDDContext::GetWriter().GetDrawRegion().W);
 			}
 			else
 			{
@@ -693,8 +744,10 @@ namespace Chaos
 						const int32 VertexIndex0 = Shape->GetPlaneVertex(PlaneIndex, PlaneVertexIndex);
 						const int32 VertexIndex1 = Shape->GetPlaneVertex(PlaneIndex, Utilities::WrapIndex(PlaneVertexIndex + 1, 0, PlaneVerticesNum));
 
-						const FVec3 OuterP0 = ShapeTransform.TransformPosition(FVector(Shape->GetVertex(VertexIndex0)));
-						const FVec3 OuterP1 = ShapeTransform.TransformPosition(FVector(Shape->GetVertex(VertexIndex1)));
+						const FVec3 Vertex0(Shape->GetVertex(VertexIndex0).X, Shape->GetVertex(VertexIndex0).Y, Shape->GetVertex(VertexIndex0).Z);
+						const FVec3 Vertex1(Shape->GetVertex(VertexIndex1).X, Shape->GetVertex(VertexIndex1).Y, Shape->GetVertex(VertexIndex1).Z);
+						const FVec3 OuterP0 = ShapeTransform.TransformPosition(Vertex0);
+						const FVec3 OuterP1 = ShapeTransform.TransformPosition(Vertex1);
 
 						const FVec3 N0 = ShapeTransform.TransformVectorNoScale(Shape->GetPlane(PlaneIndex).Normal());
 						const FVec3 ExplodeDelta = ChaosDebugDrawConvexExplodeDistance * N0;
@@ -1089,7 +1142,7 @@ namespace Chaos
 			{
 				const FCapsule* Capsule = Implicit->template GetObject<FCapsule>();
 				const FVec3 P = ShapeTransform.TransformPosition(FVec3(Capsule->GetCenterf()));
-				const FRotation3 Q = ShapeTransform.GetRotation() * FRotationMatrix::MakeFromZ(Capsule->GetAxis());
+				const FRotation3 Q = ShapeTransform.GetRotation() * UE::Math::TRotationMatrix<FReal>::MakeFromZ(Capsule->GetAxis());
 				const FVec3 Scale = ShapeTransform.GetScale3D();
 				DrawDebugCapsule(P, ((FReal)0.5 * Capsule->GetHeightf() + Capsule->GetRadiusf()) * Scale.Z, Capsule->GetRadiusf() * Scale.X, Q, ShapeColor, false, Duration, uint8(Settings.DrawPriority), Settings.ShapeThicknesScale * Settings.LineThickness);
 				break;
@@ -1516,7 +1569,7 @@ namespace Chaos
 					const FVec3 WorldPlaneLocation = SpaceTransform.TransformPosition(PlaneLocation);
 					const FVec3 WorldPointPlaneLocation = SpaceTransform.TransformPosition(PointPlaneLocation);
 					const FVec3 WorldPlaneNormal = SpaceTransform.TransformVectorNoScale(PlaneNormal);
-					const FMatrix Axes = FRotationMatrix::MakeFromX(WorldPlaneNormal);
+					const FMatrix Axes = FRotationMatrix::MakeFromX(FVector3d(WorldPlaneNormal.X, WorldPlaneNormal.Y, WorldPlaneNormal.Z));
 
 					// Pushout
 					if ((Settings.PushOutScale > 0) && ManifoldPointResult.bIsValid && !ManifoldPointResult.NetPushOut.IsNearlyZero())
@@ -1555,17 +1608,17 @@ namespace Chaos
 						if (Contact.WasManifoldRestored())
 						{
 							const FReal BoxScale = Settings.DrawScale * Settings.ContactInfoWidth;
-							DrawDebugBox(WorldPlaneLocation, FVec3(BoxScale, BoxScale, FReal(0.01)), FRotation3(FRotationMatrix::MakeFromZ(WorldPlaneNormal)), FColor::Blue, false, Duration, uint8(Settings.DrawPriority), 0.5f * Settings.LineThickness);
+							DrawDebugBox(WorldPlaneLocation, FVec3(BoxScale, BoxScale, FReal(0.01)), FRotation3(UE::Math::TRotationMatrix<FReal>::MakeFromZ(WorldPlaneNormal)), FColor::Blue, false, Duration, uint8(Settings.DrawPriority), 0.5f * Settings.LineThickness);
 						}
 						else if (ManifoldPoint.Flags.bWasRestored)
 						{
 							const FReal BoxScale = Settings.DrawScale * Settings.ContactInfoWidth;
-							DrawDebugBox(WorldPlaneLocation, FVec3(BoxScale, BoxScale, FReal(0.01)), FRotation3(FRotationMatrix::MakeFromZ(WorldPlaneNormal)), FColor::Purple, false, Duration, uint8(Settings.DrawPriority), 0.5f * Settings.LineThickness);
+							DrawDebugBox(WorldPlaneLocation, FVec3(BoxScale, BoxScale, FReal(0.01)), FRotation3(UE::Math::TRotationMatrix<FReal>::MakeFromZ(WorldPlaneNormal)), FColor::Purple, false, Duration, uint8(Settings.DrawPriority), 0.5f * Settings.LineThickness);
 						}
 						else if (ManifoldPoint.Flags.bWasReplaced)
 						{
 							const FReal BoxScale = Settings.DrawScale * Settings.ContactInfoWidth;
-							DrawDebugBox(WorldPlaneLocation, FVec3(BoxScale, BoxScale, FReal(0.01)), FRotation3(FRotationMatrix::MakeFromZ(WorldPlaneNormal)), FColor::Orange, false, Duration, uint8(Settings.DrawPriority), 0.5f * Settings.LineThickness);
+							DrawDebugBox(WorldPlaneLocation, FVec3(BoxScale, BoxScale, FReal(0.01)), FRotation3(UE::Math::TRotationMatrix<FReal>::MakeFromZ(WorldPlaneNormal)), FColor::Orange, false, Duration, uint8(Settings.DrawPriority), 0.5f * Settings.LineThickness);
 						}
 					}
 
@@ -1575,7 +1628,7 @@ namespace Chaos
 						if (Contact.IsSleeping())
 						{
 							const FReal BoxScale = Settings.DrawScale * Settings.ContactInfoWidth * 1.1f;
-							DrawDebugBox(WorldPlaneLocation, FVec3(BoxScale, BoxScale, FReal(0.01)), FRotation3(FRotationMatrix::MakeFromZ(WorldPlaneNormal)), FColor::Black, false, Duration, uint8(Settings.DrawPriority), 0.5f * Settings.LineThickness);
+							DrawDebugBox(WorldPlaneLocation, FVec3(BoxScale, BoxScale, FReal(0.01)), FRotation3(FRotationMatrix::MakeFromZ(ToEngineVector(WorldPlaneNormal))), FColor::Black, false, Duration, uint8(Settings.DrawPriority), 0.5f * Settings.LineThickness);
 						}
 					}
 				}
@@ -1619,7 +1672,7 @@ namespace Chaos
 				const FVec3 Normal = SpaceTransform.TransformVector(Contact.CalculateWorldContactNormal());
 
 				const FColor C3 = FColor::White;
-				const FMatrix Axes = FRotationMatrix::MakeFromX(Normal);
+				const FMatrix Axes = FRotationMatrix::MakeFromX(ToEngineVector(Normal));
 				const FVec3 P0 = SpaceTransform.TransformPosition(Contact.GetShape0()->GetWorldSpaceShapeBounds().GetCenter());
 				const FVec3 P1 = SpaceTransform.TransformPosition(Contact.GetShape1()->GetWorldSpaceShapeBounds().GetCenter());
 				DrawDebugLine(Location, P0, C3, false, UE_KINDA_SMALL_NUMBER, uint8(Settings.DrawPriority), Settings.LineThickness * 0.5f);
@@ -1772,9 +1825,9 @@ namespace Chaos
 					else if (Mass > 1000.0)
 					{
 						FormatString = TEXT("{0} t");
-						FormatMultiplier = 0.001;
+						FormatMultiplier = FReal(0.001);
 					}
-					const FReal RoundedMass = 0.1 * FMath::RoundToDouble(Mass * FormatMultiplier * 10.0);
+					const FReal RoundedMass = static_cast<FReal>(0.1 * FMath::RoundToDouble(Mass * FormatMultiplier * 10.0));
 					const FString MassStr = FString::Format(FormatString, { FString::SanitizeFloat(RoundedMass, 1) });
 					DrawDebugString(PCOM, MassStr, nullptr, Color, UE_KINDA_SMALL_NUMBER, false, Settings.FontScale);
 				}
@@ -1961,10 +2014,10 @@ namespace Chaos
 			DrawDebugDirectionalArrow(Pos, Pos + Settings.DrawScale * Settings.BodyAxisLen * Rotm.GetAxis(1), Settings.DrawScale * Settings.ArrowSize, FColor::Green, false, UE_KINDA_SMALL_NUMBER, uint8(Settings.DrawPriority), Settings.LineThickness);
 			DrawDebugDirectionalArrow(Pos, Pos + Settings.DrawScale * Settings.BodyAxisLen * Rotm.GetAxis(2), Settings.DrawScale * Settings.ArrowSize, FColor::Blue, false, UE_KINDA_SMALL_NUMBER, uint8(Settings.DrawPriority), Settings.LineThickness);
 
-			DrawDebugLine(Pos, Pos + Settings.VelScale * SpaceTransform.TransformVector(SimSpace.LinearVelocity), FColor::Cyan, false, UE_KINDA_SMALL_NUMBER, uint8(Settings.DrawPriority), Settings.LineThickness);
-			DrawDebugLine(Pos, Pos + Settings.AngVelScale * SpaceTransform.TransformVector(SimSpace.AngularVelocity), FColor::Cyan, false, UE_KINDA_SMALL_NUMBER, uint8(Settings.DrawPriority), Settings.LineThickness);
-			DrawDebugLine(Pos, Pos + 0.01f * Settings.VelScale * SpaceTransform.TransformVector(SimSpace.LinearAcceleration), FColor::Yellow, false, UE_KINDA_SMALL_NUMBER, uint8(Settings.DrawPriority), Settings.LineThickness);
-			DrawDebugLine(Pos, Pos + 0.01f * Settings.AngVelScale * SpaceTransform.TransformVector(SimSpace.AngularAcceleration), FColor::Orange, false, UE_KINDA_SMALL_NUMBER, uint8(Settings.DrawPriority), Settings.LineThickness);
+			DrawDebugLine(Pos, Pos + Settings.VelScale * SpaceTransform.TransformVector(ToEngineVector(SimSpace.LinearVelocity)), FColor::Cyan, false, UE_KINDA_SMALL_NUMBER, uint8(Settings.DrawPriority), Settings.LineThickness);
+			DrawDebugLine(Pos, Pos + Settings.AngVelScale * SpaceTransform.TransformVector(ToEngineVector(SimSpace.AngularVelocity)), FColor::Cyan, false, UE_KINDA_SMALL_NUMBER, uint8(Settings.DrawPriority), Settings.LineThickness);
+			DrawDebugLine(Pos, Pos + 0.01f * Settings.VelScale * SpaceTransform.TransformVector(ToEngineVector(SimSpace.LinearAcceleration)), FColor::Yellow, false, UE_KINDA_SMALL_NUMBER, uint8(Settings.DrawPriority), Settings.LineThickness);
+			DrawDebugLine(Pos, Pos + 0.01f * Settings.AngVelScale * SpaceTransform.TransformVector(ToEngineVector(SimSpace.AngularAcceleration)), FColor::Orange, false, UE_KINDA_SMALL_NUMBER, uint8(Settings.DrawPriority), Settings.LineThickness);
 		}
 
 		void DrawConstraintGraphImpl(const FRigidTransform3& SpaceTransform, const Private::FPBDIslandManager& Graph, const FChaosDebugDrawSettings& Settings)
@@ -1991,18 +2044,18 @@ namespace Chaos
 				if ((bChaosDebugDebugDrawContactGraphUsed && bIsUsed) || (bChaosDebugDebugDrawContactGraphUnused && !bIsUsed))
 				{
 					FColor Color = bIsUsed ? FColor::Green : FColor::Red;
-					DrawDebugLine(Transform0.GetLocation(), Transform1.GetLocation(), Color, false, UE_KINDA_SMALL_NUMBER, uint8(Settings.DrawPriority), Settings.LineThickness);
+					DrawDebugLine(ToEngineVector(Transform0.GetLocation()), ToEngineVector(Transform1.GetLocation()), Color, false, UE_KINDA_SMALL_NUMBER, uint8(Settings.DrawPriority), Settings.LineThickness);
 				}
 
 				if (bChaosDebugDebugDrawContactGraph)
 				{
 					if (FConstGenericParticleHandle(Constraint->GetParticle0())->IsDynamic())
 					{
-						DrawDebugLine(Transform0.GetLocation(), ContactPos, FColor::Red, false, UE_KINDA_SMALL_NUMBER, uint8(Settings.DrawPriority), Settings.LineThickness);
+						DrawDebugLine(ToEngineVector(Transform0.GetLocation()), ToEngineVector(ContactPos), FColor::Red, false, UE_KINDA_SMALL_NUMBER, uint8(Settings.DrawPriority), Settings.LineThickness);
 					}
 					if (FConstGenericParticleHandle(Constraint->GetParticle1())->IsDynamic())
 					{
-						DrawDebugLine(Transform1.GetLocation(), ContactPos, FColor::White, false, UE_KINDA_SMALL_NUMBER, uint8(Settings.DrawPriority), Settings.LineThickness);
+						DrawDebugLine(ToEngineVector(Transform1.GetLocation()), ToEngineVector(ContactPos), FColor::White, false, UE_KINDA_SMALL_NUMBER, uint8(Settings.DrawPriority), Settings.LineThickness);
 					}
 					if (ColorIndex >= 0)
 					{
@@ -2114,11 +2167,11 @@ namespace Chaos
 						const ClusterId& Id = Cluster->ClusterIds();
 						if (Id.Id)
 						{
-							return Cluster->ChildToParent() * Helper(Id.Id, Helper);
+							return ToEngineTransform(Cluster->ChildToParent()) * Helper(Id.Id, Helper);
 						}
 					}
 
-					return FTransform{ Particle->GetR(), Particle->GetX() };
+					return ToEngineTransform(FRigidTransform3(Particle->GetX(), Particle->GetR()));
 				};
 
 				return GetClusterTransformImpl(Particle, GetClusterTransformImpl);
@@ -2138,7 +2191,7 @@ namespace Chaos
 					FVec3 Pos1 = GetClusterTransform(Connection.Handle1).GetLocation();
 					const FVec3 Normal = (Pos1 - Pos0).GetSafeNormal();
 					const FReal Length = (Pos1 - Pos0).Size();
-					constexpr FReal ShrinkPercentage = 0.05;
+					constexpr FReal ShrinkPercentage = FReal(0.05);
 					const FVec3 SkrinkVector = Normal * ShrinkPercentage * Length;
 					Pos0 += SkrinkVector;
 					Pos1 -= SkrinkVector;
@@ -2150,7 +2203,7 @@ namespace Chaos
 					if (bChaosDebugDrawConnectionGraphShowAreas)
 					{
 						const FReal Radius = FMath::Sqrt(FMath::Abs(Connection.Strain / UE_PI)); // represent area as a circle
-						const FMatrix Axes = FRotationMatrix::MakeFromX(Normal);
+						const FMatrix Axes = FRotationMatrix::MakeFromX(ToEngineVector(Normal));
 						DrawDebugCircle((Pos0 + Pos1) * 0.5, Radius, 24, Color, false, UE_KINDA_SMALL_NUMBER, uint8(Settings.DrawPriority), Settings.LineThickness, Axes, false);
 					}
 
@@ -2276,8 +2329,8 @@ namespace Chaos
 			const FVec3 HardStopImpulseWorld = ConstraintResults.HardStopNetImpulse;
 
 			DrawDebugLine(
-				SpaceTransform.TransformPosition(PWorld), 
-				SpaceTransform.TransformPosition(PWorld + AxisLen * AxisWorld), 
+				ToEngineVector(SpaceTransform.TransformPosition(PWorld)),
+				ToEngineVector(SpaceTransform.TransformPosition(PWorld + AxisLen * AxisWorld)),
 				FColor::Green, false, UE_KINDA_SMALL_NUMBER, uint8(Settings.DrawPriority), Settings.LineThickness);
 
 			if (Settings.PushOutScale > 0)
@@ -2292,13 +2345,13 @@ namespace Chaos
 				const FColor SpringPushOutColor = FColor(0, 200, 0);
 
 				DrawDebugLine(
-					SpaceTransform.TransformPosition(PWorld),
-					SpaceTransform.TransformPosition(PWorld + Settings.PushOutScale * PushOutWorld),
+					ToEngineVector(SpaceTransform.TransformPosition(PWorld)),
+					ToEngineVector(SpaceTransform.TransformPosition(PWorld + Settings.PushOutScale * PushOutWorld)),
 					SpringPushOutColor, false, UE_KINDA_SMALL_NUMBER, uint8(Settings.DrawPriority), SpringWidthScale * Settings.LineThickness);
 
 				DrawDebugLine(
-					SpaceTransform.TransformPosition(PWorld),
-					SpaceTransform.TransformPosition(PWorld + Settings.PushOutScale * HardStopPushOutWorld),
+					ToEngineVector(SpaceTransform.TransformPosition(PWorld)),
+					ToEngineVector(SpaceTransform.TransformPosition(PWorld + Settings.PushOutScale * HardStopPushOutWorld)),
 					HardStopPushOutColor, false, UE_KINDA_SMALL_NUMBER, uint8(Settings.DrawPriority), HardStopWidthScale * Settings.LineThickness);
 			}
 
@@ -2307,8 +2360,8 @@ namespace Chaos
 				const FColor HardStopImpulseColor = FColor(200, 200, 0);
 
 				DrawDebugLine(
-					SpaceTransform.TransformPosition(PWorld),
-					SpaceTransform.TransformPosition(PWorld + Settings.PushOutScale * HardStopImpulseWorld),
+					ToEngineVector(SpaceTransform.TransformPosition(PWorld)),
+					ToEngineVector(SpaceTransform.TransformPosition(PWorld + Settings.PushOutScale * HardStopImpulseWorld)),
 					HardStopImpulseColor, false, UE_KINDA_SMALL_NUMBER, uint8(Settings.DrawPriority), Settings.LineThickness * FRealSingle(0.5));
 			}
 		}
@@ -2671,14 +2724,14 @@ namespace Chaos
 			}
 		}
 
-		void DrawCCDAxisThreshold(const FVec3& X, const FVec3& AxisThreshold, const FVec3& DeltaX, const FQuat& R)
+		void DrawCCDAxisThreshold(const FVec3& X, const FVec3& AxisThreshold, const FVec3& DeltaX, const FRotation3& R)
 		{
 			// Call the version of DeltaExceedsThreshold that provides access to its
 			// intermediate variables so we can debug draw them
 			FVec3 AbsLocalDelta, AxisThresholdScaled, AxisThresholdDiff;
 			const bool bEnableCCD = FCCDHelpers::DeltaExceedsThreshold(
 				AxisThreshold, DeltaX, R, AbsLocalDelta, AxisThresholdScaled, AxisThresholdDiff);
-			const FVector AxisPercents = AbsLocalDelta / AxisThresholdScaled;
+			const 			FVector AxisPercents = ToEngineVector(AbsLocalDelta / AxisThresholdScaled);
 
 			// Pick draw settings
 			const FColor BoundsColor = bEnableCCD ? FColor::Orange : FColor::Cyan;
@@ -2693,15 +2746,15 @@ namespace Chaos
 			{
 				const bool bAxisEnableCCD = AxisThresholdDiff[AxisIndex] > 0.f;
 				const FColor AxisColor = bEnableCCD ? FColor::Orange : FColor::Cyan;
-				FVector AxisLocalExtent = FVector::ZeroVector;
-				FVector AxisLocalDelta = FVector::ZeroVector;
+				FVec3 AxisLocalExtent = FVec3::ZeroVector;
+				FVec3 AxisLocalDelta = FVec3::ZeroVector;
 				AxisLocalExtent[AxisIndex] = AxisThresholdScaled[AxisIndex];
 				AxisLocalDelta[AxisIndex] = AbsLocalDelta[AxisIndex];
-				const FVector AxisExtent = R.RotateVector(AxisLocalExtent);
-				const FVector AxisDelta = R.RotateVector(AxisLocalDelta);
-				DrawDebugDirectionalArrow(X, X + AxisExtent, ArrowSize, AxisColor, false, -1.f, -1, AxisThickness);
-				DrawDebugDirectionalArrow(X, X + AxisDelta, ArrowSize, DeltaColor, false, -1.f, -1, DeltaThickness);
-				DrawDebugString(X + AxisExtent, FString::Printf(TEXT("%s: %.2f%%"), *AxisStrings[AxisIndex], AxisPercents[AxisIndex] * 100.f), nullptr, AxisColor, -1.f, true, 1.f);
+				const FVec3 AxisExtent = R.RotateVector(AxisLocalExtent);
+				const FVec3 AxisDelta = R.RotateVector(AxisLocalDelta);
+				DrawDebugDirectionalArrow(ToEngineVector(X), ToEngineVector(X + AxisExtent), ArrowSize, AxisColor, false, -1.f, -1, AxisThickness);
+				DrawDebugDirectionalArrow(ToEngineVector(X), ToEngineVector(X + AxisDelta), ArrowSize, DeltaColor, false, -1.f, -1, DeltaThickness);
+				DrawDebugString(ToEngineVector(X + AxisExtent), FString::Printf(TEXT("%s: %.2f%%"), *AxisStrings[AxisIndex], AxisPercents[AxisIndex] * 100.f), nullptr, AxisColor, -1.f, true, 1.f);
 			};
 
 			// Get the index of the largest element
@@ -2719,9 +2772,9 @@ namespace Chaos
 			// Draw a box representing the size of the CCD extents on each axis at the start
 			// and end position of the CoM over this frame (gray = no ccd, orange = ccd enabled)
 			// Also draw a position delta vector (red) and the threshold delta vector (green)
-			const FVector HalfExtents = AxisThreshold * .5f;
-			DrawDebugBox(X, HalfExtents, R, BoundsColor, false, -1.f, -1, BoundsThickness);
-			DrawDebugBox(X + DeltaX, HalfExtents, R, BoundsColor, false, -1.f, -1, BoundsThickness);
+			const FVector HalfExtents = ToEngineVector(AxisThreshold * .5f);
+			DrawDebugBox(ToEngineVector(X), HalfExtents, ToEngineRotation(R), BoundsColor, false, -1.f, -1, BoundsThickness);
+			DrawDebugBox(ToEngineVector(X + DeltaX), HalfExtents, ToEngineRotation(R), BoundsColor, false, -1.f, -1, BoundsThickness);
 			const float ScaleArray[] = { -1.f, 1.f };
 			for (uint8 IX = 0; IX < 2; ++IX)
 			{
@@ -2729,9 +2782,9 @@ namespace Chaos
 				{
 					for (uint8 IZ = 0; IZ < 2; ++IZ)
 					{
-						const FVector LocalOffset = HalfExtents * FVector(ScaleArray[IX], ScaleArray[IY], ScaleArray[IZ]);
-						const FVector Offset = R.RotateVector(LocalOffset);
-						DrawDebugLine(X + Offset, X + Offset + DeltaX, BoundsColor, false, -1.f, -1, BoundsThickness);
+						const FVec3 LocalOffset = (AxisThreshold * 0.5f) * FVec3(ScaleArray[IX], ScaleArray[IY], ScaleArray[IZ]);
+						const FVec3 Offset = R.RotateVector(LocalOffset);
+						DrawDebugLine(ToEngineVector(X + Offset), ToEngineVector(X + Offset + DeltaX), BoundsColor, false, -1.f, -1, BoundsThickness);
 					}
 				}
 			}

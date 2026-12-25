@@ -24,8 +24,8 @@ static_assert(offsetof(ispc::FTransform3f, Rotation) == 0, "ISPC FTransform3f ro
 static_assert(offsetof(ispc::FTransform3f, Translation) == 16, "ISPC FTransform3f translation offset != 16");
 static_assert(offsetof(ispc::FTransform3f, Scale3D) == 32, "ISPC FTransform3f scale offset != 32");
 
-static_assert(sizeof(ispc::FVector) == sizeof(Chaos::TVector<Chaos::FReal, 3>), "sizeof(ispc::FVector) != sizeof(Chaos::TVector<Chaos::FReal, 3>)");
-static_assert(alignof(ispc::FVector) == alignof(Chaos::TVector<Chaos::FReal, 3>), "alignof(ispc::FVector) != alignof(Chaos::TVector<Chaos::FReal, 3>)");
+static_assert(sizeof(ispc::FVector) == sizeof(Chaos::TVector<Chaos::FRealDouble, 3>), "sizeof(ispc::FVector) != sizeof(Chaos::TVector<Chaos::FRealDouble, 3>)");
+static_assert(alignof(ispc::FVector) == alignof(Chaos::TVector<Chaos::FRealDouble, 3>), "alignof(ispc::FVector) != alignof(Chaos::TVector<Chaos::FRealDouble, 3>)");
 static_assert(sizeof(ispc::FVector3f) == sizeof(Chaos::TVector<Chaos::FRealSingle, 3>), "sizeof(ispc::FVector3f) != sizeof(Chaos::TVector<Chaos::FRealSingle, 3>)");
 static_assert(alignof(ispc::FVector3f) == alignof(Chaos::TVector<Chaos::FRealSingle, 3>), "alignof(ispc::FVector3f) != alignof(Chaos::TVector<Chaos::FRealSingle, 3>)");
 
@@ -58,7 +58,7 @@ namespace Chaos
 {
 
 #if INTEL_ISPC
-inline ispc::FVector ToISPC(const TVector<FReal, 3>& Vector)
+inline ispc::FVector ToISPC(const TVector<FRealDouble, 3>& Vector)
 {
 	ispc::FVector Result{};
 	Result.V[0] = static_cast<double>(Vector.X);
@@ -97,12 +97,12 @@ inline ispc::FTransform ToISPC(const FTransform& Transform)
 	return Result;
 }
 
-inline TVector<FReal, 3> FromISPC(const ispc::FVector& Vector)
+inline TVector<FRealDouble, 3> FromISPC(const ispc::FVector& Vector)
 {
-	return TVector<FReal, 3>(
-		static_cast<FReal>(Vector.V[0]),
-		static_cast<FReal>(Vector.V[1]),
-		static_cast<FReal>(Vector.V[2]));
+	return TVector<FRealDouble, 3>(
+		static_cast<FRealDouble>(Vector.V[0]),
+		static_cast<FRealDouble>(Vector.V[1]),
+		static_cast<FRealDouble>(Vector.V[2]));
 }
 
 inline TVector<FRealSingle, 3> FromISPC(const ispc::FVector3f& Vector)
@@ -283,8 +283,8 @@ inline TAABB<T, 3> InverseTransformedAABBHelper2(const TAABB<T, 3>& AABB, const 
 	return TAABB<T, 3>(TCenter - RExtent, TCenter + RExtent);
 }
 
-template<typename T>
-inline TAABB<T, 3> TransformedAABBHelper(const TAABB<T, 3>& AABB, const FMatrix44& SpaceTransform)
+template<typename T, typename TMatrixType>
+inline TAABB<T, 3> TransformedAABBHelper(const TAABB<T, 3>& AABB, const TMatrixType& SpaceTransform)
 {
 	// Full and empty bounds do not transform
 	if (AABB.IsFull() || AABB.IsEmpty())
@@ -293,17 +293,20 @@ inline TAABB<T, 3> TransformedAABBHelper(const TAABB<T, 3>& AABB, const FMatrix4
 	}
 
 	// Initialize to center
-	FVec3 Translation(SpaceTransform.M[3][0], SpaceTransform.M[3][1], SpaceTransform.M[3][2]);
-	FVec3 Min = Translation;
-	FVec3 Max = Translation;
+	TVector<T, 3> Translation(
+		static_cast<T>(SpaceTransform.M[3][0]),
+		static_cast<T>(SpaceTransform.M[3][1]),
+		static_cast<T>(SpaceTransform.M[3][2]));
+	TVector<T, 3> Min = Translation;
+	TVector<T, 3> Max = Translation;
 
 	// Compute extents per axis
 	for (int32 i = 0; i < 3; ++i)
 	{
 		for (int32 j = 0; j < 3; ++j)	
 		{
-			FReal A = SpaceTransform.M[j][i] * AABB.Min()[j];
-			FReal B = SpaceTransform.M[j][i] * AABB.Max()[j];
+			T A = static_cast<T>(SpaceTransform.M[j][i]) * AABB.Min()[j];
+			T B = static_cast<T>(SpaceTransform.M[j][i]) * AABB.Max()[j];
 			if (A < B)
 			{
 				Min[i] += A;
@@ -320,7 +323,7 @@ inline TAABB<T, 3> TransformedAABBHelper(const TAABB<T, 3>& AABB, const FMatrix4
 	return TAABB<T, 3>(Min, Max);
 }
 
-inline TAABB<FReal, 3> TransformedAABBHelperISPC(const TAABB<FReal, 3>& AABB, const FTransform& SpaceTransform)
+inline TAABB<FRealDouble, 3> TransformedAABBHelperISPC(const TAABB<FRealDouble, 3>& AABB, const FTransform& SpaceTransform)
 {
 	// Full and empty bounds do not transform
 	if (AABB.IsFull() || AABB.IsEmpty())
@@ -330,7 +333,7 @@ inline TAABB<FReal, 3> TransformedAABBHelperISPC(const TAABB<FReal, 3>& AABB, co
 
 	check(bRealTypeCompatibleWithISPC);
 #if INTEL_ISPC
-	TVector<Chaos::FReal, 3> NewMin, NewMax;
+	TVector<Chaos::FRealDouble, 3> NewMin, NewMax;
 	UE_AUTORTFM_OPEN
 	{
 		const ispc::FTransform IspcTransform = ToISPC(SpaceTransform);
@@ -343,11 +346,11 @@ inline TAABB<FReal, 3> TransformedAABBHelperISPC(const TAABB<FReal, 3>& AABB, co
 		NewMax = FromISPC(IspcNewMax);
 	};
 
-	TAABB<FReal, 3> NewAABB(NewMin, NewMax);
+	TAABB<FRealDouble, 3> NewAABB(NewMin, NewMax);
 	return NewAABB;
 #else
 	check(false);
-	return TAABB<FReal, 3>::EmptyAABB();
+	return TAABB<FRealDouble, 3>::EmptyAABB();
 #endif
 }
 
@@ -384,7 +387,7 @@ inline TAABB<Chaos::FRealSingle, 3> TransformedAABBHelperISPC(const TAABB<Chaos:
 #endif
 }
 
-inline TAABB<FReal, 3> TransformedAABBHelperISPC2(const TAABB<FReal, 3>& AABB, const FTransform& SpaceTransform)
+inline TAABB<FRealDouble, 3> TransformedAABBHelperISPC2(const TAABB<FRealDouble, 3>& AABB, const FTransform& SpaceTransform)
 {
 	// Full and empty bounds do not transform
 	if (AABB.IsFull() || AABB.IsEmpty())
@@ -394,7 +397,7 @@ inline TAABB<FReal, 3> TransformedAABBHelperISPC2(const TAABB<FReal, 3>& AABB, c
 
 	check(bRealTypeCompatibleWithISPC);
 #if INTEL_ISPC
-	TVector<Chaos::FReal, 3> NewMin, NewMax;
+	TVector<Chaos::FRealDouble, 3> NewMin, NewMax;
 	UE_AUTORTFM_OPEN
 	{
 		const ispc::FTransform IspcTransform = ToISPC(SpaceTransform);
@@ -407,11 +410,11 @@ inline TAABB<FReal, 3> TransformedAABBHelperISPC2(const TAABB<FReal, 3>& AABB, c
 		NewMax = FromISPC(IspcNewMax);
 	};
 
-	TAABB<FReal, 3> NewAABB(NewMin, NewMax);
+	TAABB<FRealDouble, 3> NewAABB(NewMin, NewMax);
 	return NewAABB;
 #else
 	check(false);
-	return TAABB<FReal, 3>::EmptyAABB();
+	return TAABB<FRealDouble, 3>::EmptyAABB();
 #endif
 }
 
@@ -453,13 +456,14 @@ TAABB<T, d> TAABB<T, d>::TransformedAABB(const Chaos::TRigidTransform<FReal, 3>&
 {
 	if (bRealTypeCompatibleWithISPC && INTEL_ISPC && bChaos_AABBTransform_ISPC_Enabled )
 	{
+		const FTransform CoreTransform(SpaceTransform);
 		if (bChaos_AABBTransform_Optimized)
 		{
-			return TransformedAABBHelperISPC2(*this, SpaceTransform);
+			return TransformedAABBHelperISPC2(*this, CoreTransform);
 		}
 		else
 		{
-			return TransformedAABBHelperISPC(*this, SpaceTransform);
+			return TransformedAABBHelperISPC(*this, CoreTransform);
 		}
 	}
 	else 
@@ -532,14 +536,21 @@ TAABB<T, d> TAABB<T, d>::InverseTransformedAABB(const FRigidTransform3& SpaceTra
 
 		TVector<T, d> CurrentExtents = Extents();
 		int32 Idx = 0;
-		const TVector<T, d> MinToNewSpace = SpaceTransform.InverseTransformPosition(FVector(Min()));
+		auto InverseTransformPosition = [&SpaceTransform](const TVector<T, d>& Position)
+		{
+			const TVector<FReal, 3> PositionAtTransformPrecision(Position);
+			const TVector<FReal, 3> Result = SpaceTransform.InverseTransformPosition(PositionAtTransformPrecision);
+			return TVector<T, d>(Result);
+		};
+
+		const TVector<T, d> MinToNewSpace = InverseTransformPosition(Min());
 		TAABB<T, d> NewAABB(MinToNewSpace, MinToNewSpace);
-		NewAABB.GrowToInclude(SpaceTransform.InverseTransformPosition(FVector(Max())));
+		NewAABB.GrowToInclude(InverseTransformPosition(Max()));
 
 		for (int32 j = 0; j < d; ++j)
 		{
-			NewAABB.GrowToInclude(SpaceTransform.InverseTransformPosition(FVector(Min() + TVector<T, d>::AxisVector(j) * CurrentExtents)));
-			NewAABB.GrowToInclude(SpaceTransform.InverseTransformPosition(FVector(Max() - TVector<T, d>::AxisVector(j) * CurrentExtents)));
+			NewAABB.GrowToInclude(InverseTransformPosition(Min() + TVector<T, d>::AxisVector(j) * CurrentExtents));
+			NewAABB.GrowToInclude(InverseTransformPosition(Max() - TVector<T, d>::AxisVector(j) * CurrentExtents));
 		}
 
 		return NewAABB;

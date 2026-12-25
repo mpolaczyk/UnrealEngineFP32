@@ -92,7 +92,7 @@ namespace Chaos {
 		{
 			// The point is at the vertex of the normal cone, so the
 			// projection isn't unique.  Any face location will do.
-			static const T OneThird = static_cast<T>(1.0 / 3);
+			static const FReal OneThird = FReal(1.0 / 3);
 			Weights = FVec3(OneThird, OneThird, OneThird);
 			return true;
 		}

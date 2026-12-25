@@ -346,10 +346,10 @@ namespace Chaos
 	{
 		FContactPoint Result;
 
-		FVector A1 = ATransform.TransformPosition(FVector(A.GetCenterf()));
-		FVector B1 = BTransform.TransformPosition(FVector(B.GetX1f()));
-		FVector B2 = BTransform.TransformPosition(FVector(B.GetX2f()));
-		FVector P2 = FMath::ClosestPointOnSegment(A1, B1, B2);
+		FVec3 A1 = ATransform.TransformPosition(FVec3(A.GetCenterf()));
+		FVec3 B1 = BTransform.TransformPosition(FVec3(B.GetX1f()));
+		FVec3 B2 = BTransform.TransformPosition(FVec3(B.GetX2f()));
+		FVec3 P2 = FMath::ClosestPointOnSegment(A1, B1, B2);
 
 		FVec3 Delta = P2 - A1;
 		FReal DeltaLen = Delta.Size();

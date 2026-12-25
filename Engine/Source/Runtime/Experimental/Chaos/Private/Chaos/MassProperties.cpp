@@ -122,16 +122,23 @@ namespace Chaos
 		const FVector::FReal ExtentsYZ = Extents.Y * Extents.Y + Extents.Z * Extents.Z;
 		const FVector::FReal ExtentsXZ = Extents.X * Extents.X + Extents.Z * Extents.Z;
 		const FVector::FReal ExtentsXY = Extents.X * Extents.X + Extents.Y * Extents.Y;
-		OutInertiaTensor = FMatrix33((Mass * ExtentsYZ) / 12., (Mass * ExtentsXZ) / 12., (Mass * ExtentsXY) / 12.);
+		OutInertiaTensor = FMatrix33(
+			static_cast<FReal>((Mass * ExtentsYZ) / 12.),
+			static_cast<FReal>((Mass * ExtentsXZ) / 12.),
+			static_cast<FReal>((Mass * ExtentsXY) / 12.));
 		OutRotationOfMass = FRotation3::Identity;
 	}
 	
 	FMassProperties CalculateMassProperties(const FBox& BoundingBox, const FVector::FReal Density)
 	{
 		FMassProperties MassProperties;
-		CalculateVolumeAndCenterOfMass(BoundingBox, MassProperties.Volume, MassProperties.CenterOfMass);
+		FVector::FReal Volume;
+		FVector CenterOfMass;
+		CalculateVolumeAndCenterOfMass(BoundingBox, Volume, CenterOfMass);
+		MassProperties.Volume = static_cast<FReal>(Volume);
+		MassProperties.CenterOfMass = FVec3(static_cast<FReal>(CenterOfMass.X), static_cast<FReal>(CenterOfMass.Y), static_cast<FReal>(CenterOfMass.Z));
 		check(Density > 0);
-		MassProperties.Mass = MassProperties.Volume * Density;
+		MassProperties.Mass = MassProperties.Volume * static_cast<FReal>(Density);
 		CalculateInertiaAndRotationOfMass(BoundingBox, Density, MassProperties.InertiaTensor, MassProperties.RotationOfMass);
 		return MassProperties;
 	}
@@ -146,19 +153,20 @@ namespace Chaos
 		}
 		
 		double Volume = 0;
-		FVec3 VolumeTimesSum(0);
-		FVec3 Center = Vertices[Surfaces[0][0]];
+		TVector<double, 3> VolumeTimesSum(0);
+		TVector<double, 3> Center(Vertices[Surfaces[0][0]]);
 		for (const auto& Element : Surfaces)
 		{
 			// implicitly triangulate with a fan
 			for (int32 FanIdx = 0; FanIdx + 2 < Element.Num(); ++FanIdx)
 			{
 				int32 FanSubInds[]{ 0, FanIdx + 1, FanIdx + 2 };
-				FMatrix33 DeltaMatrix;
-				FVec3 PerElementSize;
+				PMatrix<double, 3, 3> DeltaMatrix;
+				TVector<double, 3> PerElementSize;
 				for (int32 i = 0; i < 3; ++i)
 				{
-					FVec3 DeltaVector = FVec3(Vertices[Element[FanSubInds[i]]]) - Center;
+					TVector<double, 3> DeltaVector(Vertices[Element[FanSubInds[i]]]);
+					DeltaVector -= Center;
 					DeltaMatrix.M[0][i] = DeltaVector[0];
 					DeltaMatrix.M[1][i] = DeltaVector[1];
 					DeltaMatrix.M[2][i] = DeltaVector[2];
@@ -182,7 +190,11 @@ namespace Chaos
 			OutVolume = 0;
 			return;
 			}
-		OutCenterOfMass = TVec(Center + VolumeTimesSum / (4 * Volume));
+		const auto CenterOfMass = Center + VolumeTimesSum / (4 * Volume);
+		OutCenterOfMass = TVec(
+			static_cast<T>(CenterOfMass.X),
+			static_cast<T>(CenterOfMass.Y),
+			static_cast<T>(CenterOfMass.Z));
 		OutVolume = T(Volume / 6);
 	}
 
@@ -236,7 +248,7 @@ namespace Chaos
 		}
 		const FReal Trace = Covariance.M[0][0] + Covariance.M[1][1] + Covariance.M[2][2];
 		const FMatrix33 TraceMat(Trace, Trace, Trace);
-		FMatrix33 Inertia = (TraceMat - Covariance) * (Density / FReal(120));
+		FMatrix33 Inertia = (TraceMat - Covariance) * (static_cast<FReal>(Density) / FReal(120));
 		const FRotation3 Rotation = TransformToLocalSpace(Inertia);
 		OutInertiaTensor = PMatrix<T, 3, 3>(Inertia);
 		OutRotationOfMass = TRotation<T, 3>(Rotation);
@@ -346,7 +358,7 @@ namespace Chaos
 			if (const Chaos::FImplicitObject* ImplicitObject = ImplicitObjectUniquePtr.GetReference())
 			{
 				Chaos::FMassProperties MassProperties;
-				if (CalculateMassPropertiesOfImplicitType(MassProperties, FTransform::Identity, ImplicitObject, InDensityKGPerCM))
+				if (CalculateMassPropertiesOfImplicitType(MassProperties, Chaos::FRigidTransform3::Identity, ImplicitObject, InDensityKGPerCM))
 				{
 					MassPropertiesList.Add(MassProperties);
 					TotalMass += MassProperties.Mass;
@@ -423,7 +435,7 @@ namespace Chaos
 			}
 			else
 			{
-				Chaos::Utilities::CastHelper(*ImplicitObject, FTransform::Identity, [&OutMassProperties, InDensityKGPerCM](const auto& Object, const auto& LocalTM)
+				Chaos::Utilities::CastHelper(*ImplicitObject, Chaos::FRigidTransform3::Identity, [&OutMassProperties, InDensityKGPerCM](const auto& Object, const auto& LocalTM)
 					{
 						OutMassProperties.Volume = Object.GetVolume();
 						OutMassProperties.Mass = OutMassProperties.Volume * InDensityKGPerCM;
@@ -459,7 +471,7 @@ namespace Chaos
 				if (const Chaos::FImplicitObject* ImplicitObject = Shape->GetGeometry())
 				{
 					Chaos::FMassProperties MassProperties;
-					if (CalculateMassPropertiesOfImplicitType(MassProperties, FTransform::Identity, ImplicitObject, InDensityKGPerCM))
+					if (CalculateMassPropertiesOfImplicitType(MassProperties, Chaos::FRigidTransform3::Identity, ImplicitObject, InDensityKGPerCM))
 					{
 						MassPropertiesList.Add(MassProperties);
 						TotalMass += MassProperties.Mass;

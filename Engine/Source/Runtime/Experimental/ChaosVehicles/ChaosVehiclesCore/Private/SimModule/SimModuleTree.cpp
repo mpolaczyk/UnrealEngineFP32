@@ -9,10 +9,16 @@
 #include "PhysicsProxy/SingleParticlePhysicsProxy.h"
 #include "Chaos/PhysicsObjectInternalInterface.h"
 #include "Chaos/DebugDrawQueue.h"
+#include "Chaos/EngineConversions.h"
 #include "VehicleUtility.h"
 #include "SimModule/SimModulesInclude.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(SimModuleTree)
+
+namespace
+{
+	using namespace Chaos::EngineConversions;
+}
 
 #if VEHICLE_DEBUGGING_ENABLED
 UE_DISABLE_OPTIMIZATION_SHIP
@@ -331,14 +337,14 @@ void FSimModuleTree::UpdateClusterUnionTransformsIfRequired(IPhysicsProxyBase* P
 				if (AnimFlags == Chaos::EAnimationFlags::AnimateRotation)
 				{
 					const FQuat& RestRotation = Module->GetInitialParticleTransform().GetRotation();
-					Particle->ChildToParent().SetRotation(RestRotation * AnimData.CombinedRotation);
+					Particle->ChildToParent().SetRotation(ToChaosRotation(RestRotation * AnimData.CombinedRotation));
 				}
 
 				if (AnimFlags == Chaos::EAnimationFlags::AnimatePosition)
 				{
 					FVector Movement = Module->GetComponentTransform().TransformVector(AnimData.AnimationLocOffset);
 					FVector RestPos = Module->GetInitialParticleTransform().GetTranslation();
-					Particle->ChildToParent().SetTranslation(RestPos + Movement);
+					Particle->ChildToParent().SetTranslation(ToChaosVector(RestPos + Movement));
 				}
 			}
 		}
@@ -495,7 +501,7 @@ void FSimModuleTree::UpdateModuleVelocites(IPhysicsProxyBase* PhysicsProxy, Chao
 		{
 			if (ISimulationModuleBase* Module = SimulationModuleTree[i].SimModule)
 			{
-				const FTransform BodyTransform(RootParticle->GetR(), RootParticle->GetX());
+				const FTransform BodyTransform = ToEngineTransform(Chaos::FRigidTransform3(RootParticle->GetX(), RootParticle->GetR()));
 
 				if (Module->IsBehaviourType(eSimModuleTypeFlags::Velocity))
 				{
@@ -505,25 +511,25 @@ void FSimModuleTree::UpdateModuleVelocites(IPhysicsProxyBase* PhysicsProxy, Chao
 						const FTransform& OffsetTransform = Module->GetComponentTransform();
 						FVector LocalPos = Module->GetParentRelativeTransform().GetLocation();
 						FVector WorldLocation = BodyTransform.TransformPosition(LocalPos);
-						const Chaos::FVec3 Arm = WorldLocation - Particle->GetX();
+						const Chaos::FVec3 Arm = ToChaosVector(WorldLocation) - Particle->GetX();
 
 						// Take surface velocity into account
 						Chaos::FPBDRigidParticleHandle* GroundParticle = nullptr;
-						FVector GroundVel = FVector::ZeroVector;
+						Chaos::FVec3 GroundVel = Chaos::FVec3(0);
 						if (FWheelBaseInterface* Wheel = Module->Cast<FWheelBaseInterface>())
 						{
 							GroundParticle = Wheel->GetGroundBody();
 							if (GroundParticle && GroundParticle != RootParticle)
 							{
-								const Chaos::FVec3 GroundArm = WorldLocation - GroundParticle->GetX();
+								const Chaos::FVec3 GroundArm = ToChaosVector(WorldLocation) - GroundParticle->GetX();
 								GroundVel = GroundParticle->GetV() - Chaos::FVec3::CrossProduct(GroundArm, GroundParticle->GetW());
 							}
 						}
 
-						FVector WorldVelocity = Particle->GetV() - Chaos::FVec3::CrossProduct(Arm, Particle->GetW()) - GroundVel;
-						FVector LocalVelocity = OffsetTransform.InverseTransformVector(BodyTransform.InverseTransformVector(WorldVelocity));
+						Chaos::FVec3 WorldVelocity = Particle->GetV() - Chaos::FVec3::CrossProduct(Arm, Particle->GetW()) - GroundVel;
+						FVector LocalVelocity = OffsetTransform.InverseTransformVector(BodyTransform.InverseTransformVector(ToEngineVector(WorldVelocity)));
 
-						FVector LocalAngular = BodyTransform.InverseTransformVector(Particle->GetW());
+						FVector LocalAngular = BodyTransform.InverseTransformVector(ToEngineVector(Particle->GetW()));
 						LocalAngular = Module->GetClusteredTransform().InverseTransformVector(LocalAngular);
 
 						Module->SetLocalLinearVelocity(LocalVelocity);
@@ -546,16 +552,16 @@ void FSimModuleTree::UpdateVehicleState(Chaos::FPBDRigidParticleHandle* RootPart
 
 	if (RootParticle)
 	{
-		const FTransform BodyTransform(RootParticle->GetR(), RootParticle->GetX());
+		const FTransform BodyTransform = ToEngineTransform(Chaos::FRigidTransform3(RootParticle->GetX(), RootParticle->GetR()));
 
-		VehicleState.Position =  RootParticle->GetX();
-		VehicleState.Rotation = RootParticle->GetR();
+		VehicleState.Position = ToEngineVector(RootParticle->GetX());
+		VehicleState.Rotation = ToEngineRotation(RootParticle->GetR());
 		VehicleState.ForwardDir = BodyTransform.GetUnitAxis(EAxis::X);
 		VehicleState.UpDir = BodyTransform.GetUnitAxis(EAxis::Z);
 		VehicleState.RightDir = BodyTransform.GetUnitAxis(EAxis::Y);
-		VehicleState.ForwardSpeedKmh = Chaos::CmSToKmH(FVector::DotProduct(RootParticle->GetV(), VehicleState.ForwardDir));
-		VehicleState.AngularVelocityRad = RootParticle->GetW();
-		VehicleState.LinearVelocity = RootParticle->GetV();
+		VehicleState.ForwardSpeedKmh = Chaos::CmSToKmH(FVector::DotProduct(ToEngineVector(RootParticle->GetV()), VehicleState.ForwardDir));
+		VehicleState.AngularVelocityRad = ToEngineVector(RootParticle->GetW());
+		VehicleState.LinearVelocity = ToEngineVector(RootParticle->GetV());
 	}
 
 }

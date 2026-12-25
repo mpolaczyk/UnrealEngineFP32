@@ -565,7 +565,7 @@ protected:
 	// Not all derived types support a margin, and for some it represents some other
 	// property (the radius of a sphere for example), so the setter should only be exposed 
 	// in a derived class if at all (and it may want to change the size of the core shape as well)
-	void SetMargin(FReal InMargin) { Margin = static_cast<FRealSingle>(InMargin); }
+	void SetMargin(FRealDouble InMargin) { Margin = static_cast<FRealSingle>(InMargin); }
 	void SetMargin(FRealSingle InMargin) { Margin = InMargin; }
 
 	// Note: if you change the size of FImplicitObject or add fields, you will likely need to update the calculation of PadBytes below.

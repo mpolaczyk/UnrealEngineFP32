@@ -3,6 +3,7 @@
 #include "Chaos/PBDJointConstraints.h"
 #include "Chaos/ChaosDebugDraw.h"
 #include "Chaos/DebugDrawQueue.h"
+#include "Chaos/EngineConversions.h"
 #include "Chaos/Island/IslandManager.h"
 #include "Chaos/Joint/ChaosJointLog.h"
 #include "Chaos/Joint/ColoringGraph.h"
@@ -19,6 +20,11 @@
 
 namespace Chaos
 {
+	namespace
+	{
+		using namespace EngineConversions;
+	}
+
 	DECLARE_CYCLE_STAT(TEXT("Joints::Sort"), STAT_Joints_Sort, STATGROUP_ChaosJoint);
 	DECLARE_CYCLE_STAT(TEXT("Joints::PrepareTick"), STAT_Joints_PrepareTick, STATGROUP_ChaosJoint);
 	DECLARE_CYCLE_STAT(TEXT("Joints::UnprepareTick"), STAT_Joints_UnprepareTick, STATGROUP_ChaosJoint);
@@ -178,7 +184,7 @@ namespace Chaos
 
 	void FPBDJointConstraintHandle::SetParentConnectorRotation(const FQuat Rotation)
 	{
-		GetConstraintSettingsInternal().ConnectorTransforms[ConstraintParentIndex].SetRotation(Rotation);
+		GetConstraintSettingsInternal().ConnectorTransforms[ConstraintParentIndex].SetRotation(ToChaosRotation(Rotation));
 	}
 
 	void FPBDJointConstraintHandle::SetChildConnectorLocation(const FVec3 Location)
@@ -188,7 +194,7 @@ namespace Chaos
 
 	void FPBDJointConstraintHandle::SetChildConnectorRotation(const FQuat Rotation)
 	{
-		GetConstraintSettingsInternal().ConnectorTransforms[ConstraintChildIndex].SetRotation(Rotation);
+		GetConstraintSettingsInternal().ConnectorTransforms[ConstraintChildIndex].SetRotation(ToChaosRotation(Rotation));
 	}
 
 	void FPBDJointConstraintHandle::SetLinearDrivePositionTarget(const FVec3 Target)
@@ -1187,7 +1193,7 @@ namespace Chaos
 
 		const FTransformPair& ConstraintFramesLocal = JointSettings.ConnectorTransforms;
 		FTransformPair ConstraintFramesGlobal(ConstraintFramesLocal[Index0] * FRigidTransform3(SolverBody0.ActorP(), SolverBody0.ActorQ()), ConstraintFramesLocal[Index1] * FRigidTransform3(SolverBody1.ActorP(), SolverBody1.ActorQ()));
-		FQuat Q1 = ConstraintFramesGlobal[1].GetRotation();
+		FRotation3 Q1 = ConstraintFramesGlobal[1].GetRotation();
 		Q1.EnforceShortestArcWith(ConstraintFramesGlobal[0].GetRotation());
 		ConstraintFramesGlobal[1].SetRotation(Q1);
 

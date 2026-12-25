@@ -1,9 +1,15 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 // Use of this file is governed by the Unreal Engine End User License Agreement in LICENSE.txt (https://www.unrealengine.com/eula), unless a custom license from Epic governs your use.
 #include "Chaos/PhysicsObjectCollisionInterface.h"
+#include "Chaos/EngineConversions.h"
 
 namespace Chaos
 {
+	namespace
+	{
+		using namespace EngineConversions;
+	}
+
 	template<EThreadContext Id>
 	bool FPhysicsObjectCollisionInterface<Id>::PhysicsObjectOverlap(const FConstPhysicsObjectHandle ObjectA, const FTransform& InTransformA, const FConstPhysicsObjectHandle ObjectB, const FTransform& InTransformB, bool bTraceComplex)
 	{
@@ -51,7 +57,7 @@ namespace Chaos
 			[&OutOverlap, &Tolerance](const FShapeOverlapData& ShapeA, const FShapeOverlapData& ShapeB, const FMTDInfo&)
 			{
 				const FAABB3 Intersection = ShapeA.BoundingBox.GetIntersection(ShapeB.BoundingBox);
-				OutOverlap += FBox{ Intersection.Min(), Intersection.Max() };
+				OutOverlap += FBox{ ToEngineVector(Intersection.Min()), ToEngineVector(Intersection.Max()) };
 				return true;
 			}
 		);
@@ -73,7 +79,7 @@ namespace Chaos
 			[&OutOverlapSize](const FShapeOverlapData& ShapeA, const FShapeOverlapData& ShapeB, const FMTDInfo&)
 			{
 				const FAABB3 Intersection = ShapeA.BoundingBox.GetIntersection(ShapeB.BoundingBox);
-				OutOverlapSize += Intersection.Extents();
+				OutOverlapSize += ToEngineVector(Intersection.Extents());
 				return true;
 			}
 		);
@@ -106,10 +112,12 @@ namespace Chaos
 	{
 		TArray<TThreadShapeInstance<Id>*> ShapesA = Interface.GetAllThreadShapes({ &ObjectA, 1 });
 		const FTransform TransformA = FTransform{ Interface.GetR(ObjectA), Interface.GetX(ObjectA) } *InTransformA;
+		const FRigidTransform3 ChaosTransformA = ToChaosRigidTransform(TransformA);
 		const FBox BoxA = Interface.GetWorldBounds({ &ObjectA, 1 }).TransformBy(InTransformA);
 
 		TArray<TThreadShapeInstance<Id>*> ShapesB = Interface.GetAllThreadShapes({ &ObjectB, 1 });
 		const FTransform TransformB = FTransform{ Interface.GetR(ObjectB), Interface.GetX(ObjectB) } *InTransformB;
+		const FRigidTransform3 ChaosTransformB = ToChaosRigidTransform(TransformB);
 		const FBox BoxB = Interface.GetWorldBounds({ &ObjectB, 1 }).TransformBy(InTransformB);
 
 		if (!BoxA.Intersect(BoxB))
@@ -131,7 +139,7 @@ namespace Chaos
 				continue;
 			}
 
-			const FAABB3 BoxShapeB = GeomB->CalculateTransformedBounds(TransformB).ShrinkSymmetrically(Tolerance);
+			const FAABB3 BoxShapeB = GeomB->CalculateTransformedBounds(ChaosTransformB).ShrinkSymmetrically(ToChaosVector(Tolerance));
 			// At this point on, this function should be mirror the Overlap_GeomInternal function in PhysInterface_Chaos.cpp.
 			// ShapeA is equivalent to InInstance and GeomB is equivalent to InGeom.
 
@@ -151,7 +159,7 @@ namespace Chaos
 					continue;
 				}
 
-				const FAABB3 BoxShapeA = A->GetGeometry()->CalculateTransformedBounds(TransformA).ShrinkSymmetrically(Tolerance);
+				const FAABB3 BoxShapeA = A->GetGeometry()->CalculateTransformedBounds(ChaosTransformA).ShrinkSymmetrically(ToChaosVector(Tolerance));
 				if (!BoxShapeA.Intersects(BoxShapeB))
 				{
 					continue;
@@ -160,10 +168,10 @@ namespace Chaos
 				Chaos::FMTDInfo TmpMTDInfo;
 				const bool bOverlap = Chaos::Utilities::CastHelper(
 					*GeomB,
-					TransformB,
-					[A, &TransformA, bComputeMTD, &TmpMTDInfo](const auto& Downcast, const auto& FullTransformB)
+					ChaosTransformB,
+					[A, &ChaosTransformA, bComputeMTD, &TmpMTDInfo](const auto& Downcast, const auto& FullTransformB)
 					{
-						return Chaos::OverlapQuery(*A->GetGeometry(), TransformA, Downcast, FullTransformB, 0, bComputeMTD ? &TmpMTDInfo : nullptr);
+						return Chaos::OverlapQuery(*A->GetGeometry(), ChaosTransformA, Downcast, FullTransformB, 0, bComputeMTD ? &TmpMTDInfo : nullptr);
 					}
 				);
 

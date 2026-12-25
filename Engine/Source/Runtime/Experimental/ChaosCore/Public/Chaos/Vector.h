@@ -405,6 +405,27 @@ namespace Chaos
 	};
 
 	template<>
+	class TVector<FRealSingle, 4> : public UE::Math::TVector4<FRealSingle>
+	{
+	public:
+		using FElement = FRealSingle;
+		using BaseType = UE::Math::TVector4<FRealSingle>;
+		using BaseType::X;
+		using BaseType::Y;
+		using BaseType::Z;
+		using BaseType::W;
+
+		TVector() = default;
+
+		explicit TVector(const FRealSingle x)
+		    : BaseType(x, x, x, x) {}
+		TVector(const FRealSingle x, const FRealSingle y, const FRealSingle z, const FRealSingle w)
+		    : BaseType(x, y, z, w) {}
+		TVector(const BaseType& vec)
+		    : BaseType(vec) {}
+	};
+
+	template<>
 	class TVector<FRealSingle, 3> : public UE::Math::TVector<FRealSingle>
 	{
 	public:

@@ -134,7 +134,7 @@ namespace Chaos
 		void SetMotionTargetMassBias(const FReal& Value)
 		{
 			ConstraintSettings.Modify(true, DirtyFlags, Proxy, [&Value](FCharacterGroundConstraintSettings& Data) {
-				Data.MotionTargetMassBias = FMath::Clamp(Value, 0.0, 1.0);
+				Data.MotionTargetMassBias = FMath::Clamp(Value, FReal(0), FReal(1));
 				});
 		}
 		FReal GetMotionTargetMassBias() const { return ConstraintSettings.Read().MotionTargetMassBias; }
@@ -146,7 +146,7 @@ namespace Chaos
 		void SetRadialForceMotionTargetScaling(const FReal& Value)
 		{
 			ConstraintSettings.Modify(true, DirtyFlags, Proxy, [&Value](FCharacterGroundConstraintSettings& Data) {
-				Data.RadialForceMotionTargetScaling = FMath::Clamp(Value, 0.0, 1.0);
+				Data.RadialForceMotionTargetScaling = FMath::Clamp(Value, FReal(0), FReal(1));
 				});
 		}
 		FReal GetRadialForceMotionTargetScaling() const { return ConstraintSettings.Read().RadialForceMotionTargetScaling; }
@@ -172,7 +172,7 @@ namespace Chaos
 		void SetMaxWalkableSlopeAngle(const FReal& Value)
 		{
 			ConstraintSettings.Modify(true, DirtyFlags, Proxy, [&Value](FCharacterGroundConstraintSettings& Data) {
-				FReal Angle = FMath::Clamp(Value, 0.0, UE_HALF_PI);
+				FReal Angle = FMath::Clamp(Value, FReal(0), static_cast<FReal>(UE_HALF_PI));
 				Data.CosMaxWalkableSlopeAngle = FMath::Cos(Angle);
 				});
 		}
@@ -181,7 +181,7 @@ namespace Chaos
 		void SetCosMaxWalkableSlopeAngle(const FReal& Value)
 		{
 			ConstraintSettings.Modify(true, DirtyFlags, Proxy, [&Value](FCharacterGroundConstraintSettings& Data) {
-				FReal CosAngle = FMath::Clamp(Value, -1.0, 1.0);
+				FReal CosAngle = FMath::Clamp(Value, FReal(-1), FReal(1));
 				Data.CosMaxWalkableSlopeAngle = CosAngle;
 				});
 		}

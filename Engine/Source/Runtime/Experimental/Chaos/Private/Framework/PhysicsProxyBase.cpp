@@ -179,7 +179,7 @@ const bool FProxyInterpolationError::DecayError(const Chaos::FReal AsyncFixedTim
 		if (ExponentialDecayLinearHalfLife > UE_SMALL_NUMBER)
 		{
 			const double DecayAmountX = FMath::Exp2(-SimulatedTime / ExponentialDecayLinearHalfLife); // Same as FMath::Pow(0.5f, SimulatedTime / RenderInterpolationCVars::RenderInterpExponentialDecayLinearHalfLife)
-			ErrorX = ErrorX * DecayAmountX;
+			ErrorX = ErrorX * static_cast<Chaos::FReal>(DecayAmountX);
 		}
 		else
 		{
