@@ -13,6 +13,7 @@
 #include "Misc/FP32Config.h"
 #if UE_FP32_ANIMATION
 #include "Animation/NativeFP32Pose.h"
+#include "Animation/SequenceDecompressionDispatch.h"
 #endif
 
 CSV_DECLARE_CATEGORY_MODULE_EXTERN(ENGINE_API, Animation);
@@ -207,39 +208,41 @@ void DecompressPose(FCompactPose& OutPose,
 			// get the remaining bone atoms
 			TArrayView<FTransform> OutPoseBones = OutPose.GetMutableBones();
 #if UE_FP32_ANIMATION
-			if (CompressedData.BoneCompressionCodec->SupportsPoseFormat(EAnimationPoseFormatType::AnimBP3f))
-			{
-				UE::Anim::Private::FNativeFP32Pose NativePose(OutPoseBones.Num());
-				if (DecompressionContext.IsAdditiveAnimation())
+			UE::Anim::Private::DispatchSequenceDecompression(
+				CompressedData.BoneCompressionCodec->SupportsPoseFormat(EAnimationPoseFormatType::AnimBP3f),
+				[&]() -> UE::Anim::ENativePoseDecompressionResult
 				{
-					NativePose.ResetToAdditiveIdentity();
-				}
-				else
+					UE::Anim::Private::FNativeFP32Pose NativePose;
+					UE::Anim::Private::PrefillSequenceNativeMappedChannels(
+						NativePose, OutPoseBones, RotationScalePairs, TranslationPairs);
+					const UE::Anim::ENativePoseDecompressionResult NativeResult = UE::Anim::Private::DecompressPose3f(
+						*CompressedData.BoneCompressionCodec,
+						DecompressionContext,
+						RotationScalePairs,
+						TranslationPairs,
+						RotationScalePairs,
+						NativePose);
+					if (NativeResult == UE::Anim::ENativePoseDecompressionResult::Succeeded)
+					{
+						UE::Anim::Private::MergeSequenceNativeMappedChannels(
+							NativePose,
+							OutPoseBones,
+							RotationScalePairs,
+							TranslationPairs);
+					}
+					return NativeResult;
+				},
+				[&]()
 				{
-					NativePose.ResetToRefPose(RequiredBones);
-				}
-				const UE::Anim::ENativePoseDecompressionResult NativeResult = UE::Anim::Private::DecompressPose3f(
-					*CompressedData.BoneCompressionCodec,
-					DecompressionContext,
-					RotationScalePairs,
-					TranslationPairs,
-					RotationScalePairs,
-					NativePose);
-				if (NativeResult == UE::Anim::ENativePoseDecompressionResult::Succeeded)
-				{
-					NativePose.CopyToCompactPose(OutPose);
-				}
-				else if (NativeResult == UE::Anim::ENativePoseDecompressionResult::Unsupported)
-				{
-					CompressedData.BoneCompressionCodec->DecompressPose(DecompressionContext, RotationScalePairs, TranslationPairs, RotationScalePairs, OutPoseBones);
-				}
-			}
-			else
-			{
-#endif
-				CompressedData.BoneCompressionCodec->DecompressPose(DecompressionContext, RotationScalePairs, TranslationPairs, RotationScalePairs, OutPoseBones);
-#if UE_FP32_ANIMATION
-			}
+					CompressedData.BoneCompressionCodec->DecompressPose(
+						DecompressionContext,
+						RotationScalePairs,
+						TranslationPairs,
+						RotationScalePairs,
+						OutPoseBones);
+				});
+#else
+			CompressedData.BoneCompressionCodec->DecompressPose(DecompressionContext, RotationScalePairs, TranslationPairs, RotationScalePairs, OutPoseBones);
 #endif
 		}
 	}

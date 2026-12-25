@@ -3,6 +3,7 @@
 
 #include "Animation/NativeFP32Pose.h"
 #include "Animation/AnimBoneDecompressionData.h"
+#include "Animation/SequenceDecompressionDispatch.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FP32Config.h"
 
@@ -66,6 +67,89 @@ bool FNativeFP32PoseLifetimeTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Native decompression data preserves the AnimBP3f format"), NativeData.GetPoseFormat(), EAnimationPoseFormatType::AnimBP3f);
 	TestEqual(TEXT("Native decompression data preserves the typed atom count"), NativeData.GetNumBones(), uint32(2));
 	TestTrue(TEXT("Native decompression data carries a non-null typed buffer"), NativeData.GetPoseBufferData() != nullptr);
+
+	TArray<FTransform> CompactTransforms;
+	CompactTransforms.SetNum(4);
+	CompactTransforms[0].SetTranslation(FVector(1.0000000000001, 2.0000000000002, 3.0000000000003));
+	CompactTransforms[1].SetTranslation(FVector(40.2500000001, 50.25, 60.25));
+	CompactTransforms[1].SetScale3D(FVector(1.125, 1.25, 1.375));
+	CompactTransforms[3] = CompactTransforms[1];
+	CompactTransforms[3].SetScale3D(FVector(1.0000000001, 1.0, 1.0));
+	const TArray<FTransform> BeforeDecode = CompactTransforms;
+
+	FNativeFP32Pose PartialNativePose;
+	TArrayView<FTransform> CompactTransformView = MakeArrayView(CompactTransforms);
+	BoneTrackArray PartialRotationScalePairs;
+	PartialRotationScalePairs.Add(BoneTrackPair{ 2, 2 });
+	PartialRotationScalePairs.Add(BoneTrackPair{ 3, 3 });
+	BoneTrackArray PartialTranslationPairs;
+	PartialTranslationPairs.Add(BoneTrackPair{ 2, 2 });
+
+	UE::Anim::Private::PrefillSequenceNativeMappedChannels(
+		PartialNativePose,
+		CompactTransformView,
+		PartialRotationScalePairs,
+		PartialTranslationPairs);
+
+	TArray<FTransform3f>& PartialNativeTransforms = PartialNativePose.GetMutableTransforms();
+	PartialNativeTransforms[2].SetTranslation(FVector3f(0.000001f, 0.f, 0.f));
+	PartialNativeTransforms[2].SetScale3D(FVector3f(1.000001f, 1.f, 1.f));
+
+	UE::Anim::Private::MergeSequenceNativeMappedChannels(
+		PartialNativePose,
+		CompactTransformView,
+		PartialRotationScalePairs,
+		PartialTranslationPairs);
+
+	TestTrue(TEXT("Separately decoded root is exact"), CompactTransforms[0].Equals(BeforeDecode[0], 0.0));
+	TestTrue(TEXT("Unmapped authored bone is exact"), CompactTransforms[1].Equals(BeforeDecode[1], 0.0));
+	TestTrue(TEXT("Skeleton translation and absent scale are exact"), CompactTransforms[3].Equals(BeforeDecode[3], 0.0));
+	TestTrue(TEXT("Small decoded translation survives"), CompactTransforms[2].GetTranslation() == FVector(0.000001f, 0.f, 0.f));
+	TestTrue(TEXT("Small decoded scale survives"), CompactTransforms[2].GetScale3D() == FVector(1.000001f, 1.f, 1.f));
+
+	int32 NativeCalls = 0;
+	int32 StockCalls = 0;
+	UE::Anim::ENativePoseDecompressionResult SuccessResult =
+		UE::Anim::Private::DispatchSequenceDecompression(
+			true,
+			[&]() { ++NativeCalls; return UE::Anim::ENativePoseDecompressionResult::Succeeded; },
+			[&]() { ++StockCalls; });
+	TestTrue(TEXT("Supported native dispatch succeeds"), SuccessResult == UE::Anim::ENativePoseDecompressionResult::Succeeded);
+	TestEqual(TEXT("Supported native dispatch invokes native once"), NativeCalls, 1);
+	TestEqual(TEXT("Supported native dispatch invokes no stock fallback"), StockCalls, 0);
+
+	NativeCalls = 0;
+	StockCalls = 0;
+	UE::Anim::ENativePoseDecompressionResult UnsupportedResult =
+		UE::Anim::Private::DispatchSequenceDecompression(
+			true,
+			[&]() { ++NativeCalls; return UE::Anim::ENativePoseDecompressionResult::Unsupported; },
+			[&]() { ++StockCalls; });
+	TestTrue(TEXT("Unsupported native dispatch falls back"), UnsupportedResult == UE::Anim::ENativePoseDecompressionResult::Unsupported);
+	TestEqual(TEXT("Unsupported native dispatch invokes native once"), NativeCalls, 1);
+	TestEqual(TEXT("Unsupported native dispatch invokes stock once"), StockCalls, 1);
+
+	NativeCalls = 0;
+	StockCalls = 0;
+	UE::Anim::ENativePoseDecompressionResult StockOnlyResult =
+		UE::Anim::Private::DispatchSequenceDecompression(
+			false,
+			[&]() { ++NativeCalls; return UE::Anim::ENativePoseDecompressionResult::Succeeded; },
+			[&]() { ++StockCalls; });
+	TestTrue(TEXT("Stock-only dispatch reports unsupported native"), StockOnlyResult == UE::Anim::ENativePoseDecompressionResult::Unsupported);
+	TestEqual(TEXT("Stock-only dispatch invokes no native decoder"), NativeCalls, 0);
+	TestEqual(TEXT("Stock-only dispatch invokes stock once"), StockCalls, 1);
+
+	NativeCalls = 0;
+	StockCalls = 0;
+	UE::Anim::ENativePoseDecompressionResult InvalidResult =
+		UE::Anim::Private::DispatchSequenceDecompression(
+			true,
+			[&]() { ++NativeCalls; return UE::Anim::ENativePoseDecompressionResult::Invalid; },
+			[&]() { ++StockCalls; });
+	TestTrue(TEXT("Invalid native mapping is invalid"), InvalidResult == UE::Anim::ENativePoseDecompressionResult::Invalid);
+	TestEqual(TEXT("Invalid native mapping invokes native once"), NativeCalls, 1);
+	TestEqual(TEXT("Invalid native mapping never retries stock"), StockCalls, 0);
 
 	return true;
 }
