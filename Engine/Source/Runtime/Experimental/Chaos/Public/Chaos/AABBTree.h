@@ -168,47 +168,87 @@ static void UpdateElementHelper(T& InElem, const T& InFrom)
 	}
 }
 
-template <typename TQueryFastData, EAABBQueryType Query>
+template <typename T, EAABBQueryType Query>
 struct TAABBTreeIntersectionHelper
 {
-	static bool Intersects(const FVec3& Start, TQueryFastData& QueryFastData, FReal& TOI,
-		const FAABB3& Bounds, const FAABB3& QueryBounds, const FVec3& QueryHalfExtents, const FVec3& Dir, const FVec3 InvDir, const bool bParallel[3])
+	static bool Intersects(const TVec3<T>& Start, TQueryFastData<T>& QueryFastData, T& TOI,
+		const TAABB<T, 3>& Bounds, const TAABB<T, 3>& QueryBounds, const TVec3<T>& QueryHalfExtents, const TVec3<T>& Dir, const TVec3<T>& InvDir, const bool bParallel[3])
 	{
 		check(false);
 		return true;
 	}
 };
 
-template<>
-struct TAABBTreeIntersectionHelper<FQueryFastData, EAABBQueryType::Raycast>
+template <typename T>
+struct TAABBTreeIntersectionHelper<T, EAABBQueryType::Raycast>
 {
-	FORCEINLINE_DEBUGGABLE static bool Intersects(const FVec3& Start, FQueryFastData& QueryFastData, FReal& TOI,
-		const FAABB3& Bounds, const FAABB3& QueryBounds, const FVec3& QueryHalfExtents, const FVec3& Dir, const FVec3 InvDir, const bool bParallel[3])
+	FORCEINLINE_DEBUGGABLE static bool Intersects(const TVec3<T>& Start, TQueryFastData<T>& QueryFastData, T& TOI,
+		const TAABB<T, 3>& Bounds, const TAABB<T, 3>& QueryBounds, const TVec3<T>& QueryHalfExtents, const TVec3<T>& Dir, const TVec3<T>& InvDir, const bool bParallel[3])
 	{
-		FReal TmpExitTime;
-		return Bounds.RaycastFast(Start, Dir, InvDir, bParallel, QueryFastData.CurrentLength, QueryFastData.InvCurrentLength, TOI, TmpExitTime);
-	}
+		const TVec3<T> StartToMin = Bounds.Min() - Start;
+		const TVec3<T> StartToMax = Bounds.Max() - Start;
+		T LatestStartTime = 0;
+		T EarliestEndTime = TNumericLimits<T>::Max();
 
+		for (int Axis = 0; Axis < 3; ++Axis)
+		{
+			T Time1;
+			T Time2;
+			if (bParallel[Axis])
+			{
+				if (StartToMin[Axis] > 0 || StartToMax[Axis] < 0)
+				{
+					return false;
+				}
+
+				Time1 = 0;
+				Time2 = TNumericLimits<T>::Max();
+			}
+			else
+			{
+				Time1 = StartToMin[Axis] * InvDir[Axis];
+				Time2 = StartToMax[Axis] * InvDir[Axis];
+			}
+
+			if (Time1 > Time2)
+			{
+				Swap(Time1, Time2);
+			}
+
+			LatestStartTime = FMath::Max(LatestStartTime, Time1);
+			EarliestEndTime = FMath::Min(EarliestEndTime, Time2);
+			if (LatestStartTime > EarliestEndTime)
+			{
+				return false;
+			}
+		}
+
+		if (LatestStartTime > QueryFastData.CurrentLength || EarliestEndTime < 0)
+		{
+			return false;
+		}
+
+		TOI = LatestStartTime;
+		return true;
+	}
 };
 
-template <>
-struct TAABBTreeIntersectionHelper<FQueryFastData, EAABBQueryType::Sweep>
+template <typename T>
+struct TAABBTreeIntersectionHelper<T, EAABBQueryType::Sweep>
 {
-	FORCEINLINE_DEBUGGABLE static bool Intersects(const FVec3& Start, FQueryFastData& QueryFastData, FReal& TOI,
-		const FAABB3& Bounds, const FAABB3& QueryBounds, const FVec3& QueryHalfExtents, const FVec3& Dir, const FVec3 InvDir, const bool bParallel[3])
+	FORCEINLINE_DEBUGGABLE static bool Intersects(const TVec3<T>& Start, TQueryFastData<T>& QueryFastData, T& TOI,
+		const TAABB<T, 3>& Bounds, const TAABB<T, 3>& QueryBounds, const TVec3<T>& QueryHalfExtents, const TVec3<T>& Dir, const TVec3<T>& InvDir, const bool bParallel[3])
 	{
-		FAABB3 SweepBounds(Bounds.Min() - QueryHalfExtents, Bounds.Max() + QueryHalfExtents);
-		FReal TmpExitTime;
-		return SweepBounds.RaycastFast(Start, Dir, InvDir, bParallel, QueryFastData.CurrentLength, QueryFastData.InvCurrentLength, TOI, TmpExitTime);
+		TAABB<T, 3> SweepBounds(Bounds.Min() - QueryHalfExtents, Bounds.Max() + QueryHalfExtents);
+		return TAABBTreeIntersectionHelper<T, EAABBQueryType::Raycast>::Intersects(Start, QueryFastData, TOI, SweepBounds, QueryBounds, QueryHalfExtents, Dir, InvDir, bParallel);
 	}
-
 };
 
-template <>
-struct TAABBTreeIntersectionHelper<FQueryFastDataVoid, EAABBQueryType::Overlap>
+template <typename T>
+struct TAABBTreeIntersectionHelper<T, EAABBQueryType::Overlap>
 {
-	FORCEINLINE_DEBUGGABLE static bool Intersects(const FVec3& Start, FQueryFastDataVoid& QueryFastData, FReal& TOI,
-		const FAABB3& Bounds, const FAABB3& QueryBounds, const FVec3& QueryHalfExtents, const FVec3& Dir, const FVec3 InvDir, const bool bParallel[3])
+	FORCEINLINE_DEBUGGABLE static bool Intersects(const TVec3<T>& Start, TQueryFastData<T>& QueryFastData, T& TOI,
+		const TAABB<T, 3>& Bounds, const TAABB<T, 3>& QueryBounds, const TVec3<T>& QueryHalfExtents, const TVec3<T>& Dir, const TVec3<T>& InvDir, const bool bParallel[3])
 	{
 		return QueryBounds.Intersects(Bounds);
 	}
@@ -304,10 +344,10 @@ struct TAABBTreeLeafArray : public TBoundsWrapperHelper<TPayloadType, T, bComput
 		bDirtyLeaf = bDirtyState;
 	}
 
-	template <typename TSQVisitor, typename TQueryFastData>
-	FORCEINLINE_DEBUGGABLE bool RaycastFast(const TVec3<T>& Start, TQueryFastData& QueryFastData, TSQVisitor& Visitor, const TVec3<T>& Dir, const TVec3<T>& InvDir, const bool bParallel[3]) const
+	template <typename Q, typename TSQVisitor>
+	FORCEINLINE_DEBUGGABLE bool RaycastFast(const TVec3<Q>& Start, TQueryFastData<Q>& QueryFastData, TSQVisitor& Visitor, const TVec3<Q>& Dir, const TVec3<Q>& InvDir, const bool bParallel[3]) const
 	{
-		return RaycastSweepImp</*bSweep=*/false>(Start, QueryFastData, TVec3<T>((T)0), Visitor, Dir, InvDir, bParallel);
+		return RaycastSweepImp</*bSweep=*/false>(Start, QueryFastData, TVec3<Q>((Q)0), Visitor, Dir, InvDir, bParallel);
 	}
 
 	template <typename TSQVisitor, typename TQueryFastData>
@@ -316,20 +356,20 @@ struct TAABBTreeLeafArray : public TBoundsWrapperHelper<TPayloadType, T, bComput
 		return RaycastImpSimd(Start, QueryFastData, Visitor, InvDir, Parallel, Length);
 	}
 
-	template <typename TSQVisitor, typename TQueryFastData>
-	FORCEINLINE_DEBUGGABLE bool SweepFast(const TVec3<T>& Start, TQueryFastData& QueryFastData, const TVec3<T>& QueryHalfExtents, TSQVisitor& Visitor,
-			const TVec3<T>& Dir, const TVec3<T> InvDir, const bool bParallel[3]) const
+	template <typename Q, typename TSQVisitor>
+	FORCEINLINE_DEBUGGABLE bool SweepFast(const TVec3<Q>& Start, TQueryFastData<Q>& QueryFastData, const TVec3<Q>& QueryHalfExtents, TSQVisitor& Visitor,
+			const TVec3<Q>& Dir, const TVec3<Q>& InvDir, const bool bParallel[3]) const
 	{
 		return RaycastSweepImp</*bSweep=*/true>(Start, QueryFastData, QueryHalfExtents, Visitor, Dir, InvDir, bParallel);
 	}
 
-	template <typename TSQVisitor>
-	bool OverlapFast(const FAABB3& QueryBounds, TSQVisitor& Visitor) const
+	template <typename Q, typename TSQVisitor>
+	bool OverlapFast(const TAABB<Q, 3>& QueryBounds, TSQVisitor& Visitor) const
 	{
 		PHYSICS_CSV_CUSTOM_VERY_EXPENSIVE(PhysicsCounters, MaxLeafSize, Elems.Num(), ECsvCustomStatOp::Max);
 
 		const int32 NumElems = Elems.Num();
-		const int32 SimdIters = NumElems / 4;
+		const int32 SimdIters = std::is_same_v<Q, FReal> ? NumElems / 4 : 0;
 
 		for (int32 SimdIter = 0; SimdIter < SimdIters; ++SimdIter)
 		{
@@ -366,8 +406,8 @@ struct TAABBTreeLeafArray : public TBoundsWrapperHelper<TPayloadType, T, bComput
 					{
 						continue;
 					}
-					const FAABB3 InstanceBounds(Elem.Bounds.Min(), Elem.Bounds.Max());
-					TSpatialVisitorData<TPayloadType> VisitData(Elem.Payload, true, InstanceBounds);
+					const TAABB<Q, 3> InstanceBounds(TVec3<Q>(Elem.Bounds.Min()), TVec3<Q>(Elem.Bounds.Max()));
+					TSpatialVisitorData<TPayloadType, Q> VisitData(Elem.Payload, true, InstanceBounds);
 					if (Visitor.VisitOverlap(VisitData) == false)
 					{
 						return false;
@@ -384,9 +424,10 @@ struct TAABBTreeLeafArray : public TBoundsWrapperHelper<TPayloadType, T, bComput
 				continue;
 			}
 
-			if (Elem.Bounds.Intersects(QueryBounds))
+			const TAABB<Q, 3> InstanceBounds(TVec3<Q>(Elem.Bounds.Min()), TVec3<Q>(Elem.Bounds.Max()));
+			if (InstanceBounds.Intersects(QueryBounds))
 			{
-				TSpatialVisitorData<TPayloadType> VisitData(Elem.Payload, true, FAABB3(Elem.Bounds.Min(), Elem.Bounds.Max()));
+				TSpatialVisitorData<TPayloadType, Q> VisitData(Elem.Payload, true, InstanceBounds);
 				if (Visitor.VisitOverlap(VisitData) == false)
 				{
 					return false;
@@ -397,11 +438,11 @@ struct TAABBTreeLeafArray : public TBoundsWrapperHelper<TPayloadType, T, bComput
 		return true;
 	}
 
-	template <bool bSweep, typename TQueryFastData, typename TSQVisitor>
-	FORCEINLINE_DEBUGGABLE bool RaycastSweepImp(const TVec3<T>& Start, TQueryFastData& QueryFastData, const TVec3<T>& QueryHalfExtents, TSQVisitor& Visitor, const TVec3<T>& Dir, const TVec3<T> InvDir, const bool bParallel[3]) const
+	template <bool bSweep, typename Q, typename TSQVisitor>
+	FORCEINLINE_DEBUGGABLE bool RaycastSweepImp(const TVec3<Q>& Start, TQueryFastData<Q>& QueryFastData, const TVec3<Q>& QueryHalfExtents, TSQVisitor& Visitor, const TVec3<Q>& Dir, const TVec3<Q>& InvDir, const bool bParallel[3]) const
 	{
 		PHYSICS_CSV_CUSTOM_VERY_EXPENSIVE(PhysicsCounters, MaxLeafSize, Elems.Num(), ECsvCustomStatOp::Max);
-		FReal TOI;
+		Q TOI;
 		for (const auto& Elem : Elems)
 		{
 			if (PrePreFilterHelper(Elem.Payload, Visitor))
@@ -409,11 +450,11 @@ struct TAABBTreeLeafArray : public TBoundsWrapperHelper<TPayloadType, T, bComput
 				continue;
 			}
 
-			const FAABB3 InstanceBounds(Elem.Bounds.Min(), Elem.Bounds.Max());
-			if (TAABBTreeIntersectionHelper<TQueryFastData, bSweep ? EAABBQueryType::Sweep :
-				EAABBQueryType::Raycast>::Intersects(Start, QueryFastData, TOI, InstanceBounds, FAABB3(), QueryHalfExtents, Dir, InvDir, bParallel))
+			const TAABB<Q, 3> InstanceBounds(TVec3<Q>(Elem.Bounds.Min()), TVec3<Q>(Elem.Bounds.Max()));
+			if (TAABBTreeIntersectionHelper<Q, bSweep ? EAABBQueryType::Sweep :
+				EAABBQueryType::Raycast>::Intersects(Start, QueryFastData, TOI, InstanceBounds, TAABB<Q, 3>(), QueryHalfExtents, Dir, InvDir, bParallel))
 			{
-				TSpatialVisitorData<TPayloadType> VisitData(Elem.Payload, true, InstanceBounds);
+				TSpatialVisitorData<TPayloadType, Q> VisitData(Elem.Payload, true, InstanceBounds);
 				const bool bContinue = (bSweep && Visitor.VisitSweep(VisitData, QueryFastData)) || (!bSweep && Visitor.VisitRaycast(VisitData, QueryFastData));
 				if (!bContinue)
 				{
@@ -516,7 +557,7 @@ struct TAABBTreeLeafArray : public TBoundsWrapperHelper<TPayloadType, T, bComput
 
 		const float Alpha = (float)Elems.Num() / 10.f;
 		const FLinearColor ColorByCount = FLinearColor::Green * (1.f - Alpha) + FLinearColor::Red * Alpha;
-		const FVec3 ColorAsVec = { ColorByCount.R, ColorByCount.G, ColorByCount.B };
+		const TVec3<T> ColorAsVec = { (T)ColorByCount.R, (T)ColorByCount.G, (T)ColorByCount.B };
 		
 		InInterface.Box(LeafBounds, ColorAsVec, InThickness);
 		for (const auto& Elem : Elems)
@@ -662,7 +703,7 @@ struct TAABBTreeNode
 	bool bDirtyNode : 1;
 
 #if !UE_BUILD_SHIPPING
-	void DebugDraw(ISpacialDebugDrawInterface<T>& InInterface, const TArray<TAABBTreeNode<T>>& Nodes, const FVec3& InLinearColor, float InThickness) const
+	void DebugDraw(ISpacialDebugDrawInterface<T>& InInterface, const TArray<TAABBTreeNode<T>>& Nodes, const TVec3<T>& InLinearColor, float InThickness) const
 	{
 		constexpr float ColorRatio = 0.75f;
 		constexpr float LineThicknessRatio = 0.75f;
@@ -796,8 +837,8 @@ public:
 	static constexpr int32 DefaultMaxChildrenInLeaf = 12;
 	static constexpr int32 DefaultMaxTreeDepth = 16;
 	static constexpr int32 DefaultMaxNumToProcess = 0; // 0 special value for processing all without timeslicing
-	static constexpr ESpatialAcceleration StaticType = std::is_same_v<TAABBTreeLeafArray<TPayloadType>, TLeafType> ? ESpatialAcceleration::AABBTree :
-		(std::is_same_v<TBoundingVolume<TPayloadType>, TLeafType> ? ESpatialAcceleration::AABBTreeBV : ESpatialAcceleration::Unknown);
+	static constexpr ESpatialAcceleration StaticType = std::is_same_v<TAABBTreeLeafArray<TPayloadType, true, T>, TLeafType> ? ESpatialAcceleration::AABBTree :
+		(std::is_same_v<TBoundingVolume<TPayloadType, T, 3>, TLeafType> ? ESpatialAcceleration::AABBTreeBV : ESpatialAcceleration::Unknown);
 	TAABBTree()
 		: ISpatialAcceleration<TPayloadType, T, 3>(StaticType)
 		, bDynamicTree(false)
@@ -947,6 +988,9 @@ public:
 
 	virtual TArray<TPayloadType> FindAllIntersections(const FAABB3& Box) const override { return FindAllIntersectionsImp(Box); }
 
+	template <typename Q>
+	TArray<TPayloadType> FindAllIntersections(const TAABB<Q, 3>& Box) const { return FindAllIntersectionsImp(Box); }
+
 	bool GetAsBoundsArray(TArray<TAABB<T, 3>>& AllBounds, int32 NodeIdx, int32 ParentNode, TAABB<T, 3>& Bounds)
 	{
 		if (Nodes[NodeIdx].bLeaf)
@@ -980,17 +1024,17 @@ public:
 		Raycast(Start, Dir, Length, ProxyVisitor);
 	}
 
-	template <typename SQVisitor>
-	void Raycast(const FVec3& Start, const FVec3& Dir, const FReal Length, SQVisitor& Visitor) const
+	template <typename Q, typename SQVisitor>
+	void Raycast(const TVec3<Q>& Start, const TVec3<Q>& Dir, const Q Length, SQVisitor& Visitor) const
 	{
-		FQueryFastData QueryFastData(Dir, Length);
-		QueryImp<EAABBQueryType::Raycast>(Start, QueryFastData, FVec3(), FAABB3(), Visitor, QueryFastData.Dir, QueryFastData.InvDir, QueryFastData.bParallel);
+		TQueryFastData<Q> QueryFastData(Dir, Length);
+		QueryImp<EAABBQueryType::Raycast>(Start, QueryFastData, TVec3<Q>(), TAABB<Q, 3>(), Visitor, QueryFastData.Dir, QueryFastData.InvDir, QueryFastData.bParallel);
 	}
 
-	template <typename SQVisitor>
-	bool RaycastFast(const FVec3& Start, FQueryFastData& CurData, SQVisitor& Visitor, const FVec3& Dir, const FVec3 InvDir, const bool bParallel[3]) const
+	template <typename Q, typename SQVisitor>
+	bool RaycastFast(const TVec3<Q>& Start, TQueryFastData<Q>& CurData, SQVisitor& Visitor, const TVec3<Q>& Dir, const TVec3<Q>& InvDir, const bool bParallel[3]) const
 	{
-		return QueryImp<EAABBQueryType::Raycast>(Start, CurData, TVec3<T>(), TAABB<T, 3>(), Visitor, Dir, InvDir, bParallel);
+		return QueryImp<EAABBQueryType::Raycast>(Start, CurData, TVec3<Q>(), TAABB<Q, 3>(), Visitor, Dir, InvDir, bParallel);
 	}
 
 	void Sweep(const FVec3& Start, const FVec3& Dir, const FReal Length, const FVec3 QueryHalfExtents, ISpatialVisitor<TPayloadType, FReal>& Visitor) const override
@@ -999,17 +1043,17 @@ public:
 		Sweep(Start, Dir, Length, QueryHalfExtents, ProxyVisitor);
 	}
 
-	template <typename SQVisitor>
-	void Sweep(const FVec3& Start, const FVec3& Dir, const FReal Length, const FVec3 QueryHalfExtents, SQVisitor& Visitor) const
+	template <typename Q, typename SQVisitor>
+	void Sweep(const TVec3<Q>& Start, const TVec3<Q>& Dir, const Q Length, const TVec3<Q>& QueryHalfExtents, SQVisitor& Visitor) const
 	{
-		FQueryFastData QueryFastData(Dir, Length);
-		QueryImp<EAABBQueryType::Sweep>(Start, QueryFastData, QueryHalfExtents, FAABB3(), Visitor, QueryFastData.Dir, QueryFastData.InvDir, QueryFastData.bParallel);
+		TQueryFastData<Q> QueryFastData(Dir, Length);
+		QueryImp<EAABBQueryType::Sweep>(Start, QueryFastData, QueryHalfExtents, TAABB<Q, 3>(), Visitor, QueryFastData.Dir, QueryFastData.InvDir, QueryFastData.bParallel);
 	}
 
-	template <typename SQVisitor>
-	bool SweepFast(const FVec3& Start, FQueryFastData& CurData, const FVec3 QueryHalfExtents, SQVisitor& Visitor, const FVec3& Dir, const FVec3 InvDir, const bool bParallel[3]) const
+	template <typename Q, typename SQVisitor>
+	bool SweepFast(const TVec3<Q>& Start, TQueryFastData<Q>& CurData, const TVec3<Q>& QueryHalfExtents, SQVisitor& Visitor, const TVec3<Q>& Dir, const TVec3<Q>& InvDir, const bool bParallel[3]) const
 	{
-		return QueryImp<EAABBQueryType::Sweep>(Start,CurData, QueryHalfExtents, FAABB3(), Visitor, Dir, InvDir, bParallel);
+		return QueryImp<EAABBQueryType::Sweep>(Start, CurData, QueryHalfExtents, TAABB<Q, 3>(), Visitor, Dir, InvDir, bParallel);
 	}
 
 	void Overlap(const FAABB3& QueryBounds, ISpatialVisitor<TPayloadType, FReal>& Visitor) const override
@@ -1018,18 +1062,18 @@ public:
 		Overlap(QueryBounds, ProxyVisitor);
 	}
 
-	template <typename SQVisitor>
-	void Overlap(const FAABB3& QueryBounds, SQVisitor& Visitor) const
+	template <typename Q, typename SQVisitor>
+	void Overlap(const TAABB<Q, 3>& QueryBounds, SQVisitor& Visitor) const
 	{
 		OverlapFast(QueryBounds, Visitor);
 	}
 
-	template <typename SQVisitor>
-	bool OverlapFast(const FAABB3& QueryBounds, SQVisitor& Visitor) const
+	template <typename Q, typename SQVisitor>
+	bool OverlapFast(const TAABB<Q, 3>& QueryBounds, SQVisitor& Visitor) const
 	{
 		//dummy variables to reuse templated path
-		FQueryFastDataVoid VoidData;
-		return QueryImp<EAABBQueryType::Overlap>(FVec3(), VoidData, FVec3(), QueryBounds, Visitor, VoidData.Dir, VoidData.InvDir, VoidData.bParallel);
+		TQueryFastDataVoid<Q> VoidData;
+		return QueryImp<EAABBQueryType::Overlap>(TVec3<Q>(), VoidData, TVec3<Q>(), QueryBounds, Visitor, VoidData.Dir, VoidData.InvDir, VoidData.bParallel);
 	}
 
 	// This is to make sure important parameters are not changed during inopportune times
@@ -1458,7 +1502,7 @@ public:
 		
 		TAABB<T, 3> NewBounds = InNewBounds;
 		NewBounds.Thicken(FAABBTreeCVars::DynamicTreeBoundingBoxPadding);
-		const FReal NewBoundsArea = NewBounds.GetArea();
+		const T NewBoundsArea = NewBounds.GetArea();
 
 		//Priority Q of indices to explore
 		PriorityQ.Reset();
@@ -1475,7 +1519,7 @@ public:
 		}
 
 		int32 BestSiblingIdx = RootNode;
-		FReal BestCost = WorkingAABB.GetArea();
+		T BestCost = WorkingAABB.GetArea();
 		PriorityQ.Emplace(RNode, RootNode, 0.0f);
 
 		while (PriorityQ.Num() - QIndex)
@@ -1483,7 +1527,7 @@ public:
 			// Pop from queue
 			const FNodeIndexAndCost NodeAndCost = PriorityQ[QIndex];
 			FNode& TestNode = NodeAndCost.template Get<0>();
-			const FReal SumDeltaCost = NodeAndCost.template Get<2>();
+			const T SumDeltaCost = NodeAndCost.template Get<2>();
 			QIndex++;
 
 			// TestSibling bounds union with new bounds
@@ -1499,12 +1543,12 @@ public:
 				bAddToLeaf = Leaves[LeafIdx].GetElementCount() < FAABBTreeCVars::DynamicTreeLeafCapacity;
 			}
 
-			const FReal TestSiblingArea = WorkingAABB.GetArea();
+			const T TestSiblingArea = WorkingAABB.GetArea();
 
 			WorkingAABB.GrowToInclude(NewBounds);
 
-			const FReal NewPotentialNodeArea = WorkingAABB.GetArea();
-			const FReal CostForChoosingNode = NewPotentialNodeArea + SumDeltaCost;
+			const T NewPotentialNodeArea = WorkingAABB.GetArea();
+			const T CostForChoosingNode = NewPotentialNodeArea + SumDeltaCost;
 			
 			if (bAddToLeaf)
 			{
@@ -1513,7 +1557,7 @@ public:
 				//CostForChoosingNode -= TestSiblingArea;
 			}
 			
-			const FReal NewDeltaCost = NewPotentialNodeArea - TestSiblingArea;
+			const T NewDeltaCost = NewPotentialNodeArea - TestSiblingArea;
 			// Did we get a better cost?
 			if (CostForChoosingNode < BestCost)
 			{
@@ -1523,8 +1567,8 @@ public:
 			}
 
 			// Lower bound of Children costs
-			const FReal NewCost = NewDeltaCost + SumDeltaCost;
-			const FReal ChildCostLowerBound = NewBoundsArea + NewCost;
+			const T NewCost = NewDeltaCost + SumDeltaCost;
+			const T ChildCostLowerBound = NewBoundsArea + NewCost;
 
 			if (!TestNode.bLeaf && ChildCostLowerBound < BestCost)
 			{
@@ -1545,7 +1589,7 @@ public:
 	{
 		int32 BestGrandChildToSwap = INDEX_NONE; // GrandChild of NodeIdx
 		int32 BestAuntToSwap = INDEX_NONE; // Aunt of BestGrandChildToSwap
-		FReal BestDeltaCost = 0.0f; // Negative values are cost reductions, doing nothing changes the cost with 0
+		T BestDeltaCost = (T)0; // Negative values are cost reductions, doing nothing changes the cost with 0
 
 		check(!Nodes[NodeIdx].bLeaf);
 		// Check both children of NodeIdx
@@ -1562,9 +1606,9 @@ public:
 				// Only the Mother's cost will change
 				TAABB<T, 3> NewMotherAABB{ Nodes[NodeIdx].ChildrenBounds[AuntLocalIdx]}; // Aunt will be under mother now
 				NewMotherAABB.GrowToInclude(Nodes[Mother].ChildrenBounds[GetSiblingIndex(GrandChild)]); // Add the Grandchild's sibling cost
-				FReal MotherCostWithoutRotation = Nodes[NodeIdx].ChildrenBounds[AuntLocalIdx ^ 1].GetArea();
-				FReal MotherCostWithRotation = NewMotherAABB.GetArea();
-				FReal DeltaCost = MotherCostWithRotation - MotherCostWithoutRotation;
+				T MotherCostWithoutRotation = Nodes[NodeIdx].ChildrenBounds[AuntLocalIdx ^ 1].GetArea();
+				T MotherCostWithRotation = NewMotherAABB.GetArea();
+				T DeltaCost = MotherCostWithRotation - MotherCostWithoutRotation;
 
 				if (DeltaCost < BestDeltaCost)
 				{
@@ -2817,8 +2861,8 @@ private:
 	 * @param bOverlapResult Result of the overlap function that will be used in the overlap fast
 	 * @return Boolean to check if we have used or not the cached overlapping leaves (for static we don't have the cache yet)
 	 */
-	template <EAABBQueryType Query, typename SQVisitor>
-	bool OverlapCached(const FAABB3& QueryBounds, SQVisitor& Visitor, bool& bOverlapResult) const
+	template <EAABBQueryType Query, typename Q, typename SQVisitor>
+	bool OverlapCached(const TAABB<Q, 3>& QueryBounds, SQVisitor& Visitor, bool& bOverlapResult) const
 	{
 		bool bCouldUseCache = false;
 		bOverlapResult = true;
@@ -2850,8 +2894,8 @@ private:
 		return bCouldUseCache;
 	}
 
-	template <EAABBQueryType Query, typename TQueryFastData, typename SQVisitor>
-	bool QueryImp(const FVec3& RESTRICT Start, TQueryFastData& CurData, const FVec3& QueryHalfExtents, const FAABB3& QueryBounds, SQVisitor& Visitor, const FVec3& Dir, const FVec3& InvDir, const bool bParallel[3]) const
+	template <EAABBQueryType Query, typename Q, typename SQVisitor>
+	bool QueryImp(const TVec3<Q>& RESTRICT Start, TQueryFastData<Q>& CurData, const TVec3<Q>& QueryHalfExtents, const TAABB<Q, 3>& QueryBounds, SQVisitor& Visitor, const TVec3<Q>& Dir, const TVec3<Q>& InvDir, const bool bParallel[3]) const
 	{
 		PHYSICS_CSV_CUSTOM_VERY_EXPENSIVE(PhysicsCounters, MaxDirtyElements, DirtyElements.Num(), ECsvCustomStatOp::Max);
 		PHYSICS_CSV_CUSTOM_VERY_EXPENSIVE(PhysicsCounters, MaxNumLeaves, Leaves.Num(), ECsvCustomStatOp::Max);
@@ -2860,7 +2904,7 @@ private:
 #if !WITH_EDITOR
 		//CSV_SCOPED_TIMING_STAT(ChaosPhysicsTimers, AABBTreeQuery)
 #endif
-		FReal TOI = 0;
+		Q TOI = 0;
 		{
 			//QUICK_SCOPE_CYCLE_COUNTER(QueryGlobal);
 			PHYSICS_CSV_SCOPED_VERY_EXPENSIVE(PhysicsVerbose, QueryImp_Global);
@@ -2871,10 +2915,10 @@ private:
 					continue;
 				}
 
-				const FAABB3 InstanceBounds(Elem.Bounds.Min(), Elem.Bounds.Max());
-				if(TAABBTreeIntersectionHelper<TQueryFastData,Query>::Intersects(Start, CurData, TOI, InstanceBounds, QueryBounds, QueryHalfExtents, Dir, InvDir, bParallel))
+				const TAABB<Q, 3> InstanceBounds(TVec3<Q>(Elem.Bounds.Min()), TVec3<Q>(Elem.Bounds.Max()));
+				if(TAABBTreeIntersectionHelper<Q, Query>::Intersects(Start, CurData, TOI, InstanceBounds, QueryBounds, QueryHalfExtents, Dir, InvDir, bParallel))
 				{
-					TSpatialVisitorData<TPayloadType> VisitData(Elem.Payload,true, InstanceBounds);
+					TSpatialVisitorData<TPayloadType, Q> VisitData(Elem.Payload, true, InstanceBounds);
 					bool bContinue;
 					if(Query == EAABBQueryType::Overlap)
 					{
@@ -2894,7 +2938,7 @@ private:
 
 		if (DirtyElementTree)
 		{
-			if (!DirtyElementTree->template QueryImp<Query, TQueryFastData, SQVisitor>(Start, CurData, QueryHalfExtents, QueryBounds, Visitor, Dir, InvDir, bParallel))
+			if (!DirtyElementTree->template QueryImp<Query, Q, SQVisitor>(Start, CurData, QueryHalfExtents, QueryBounds, Visitor, Dir, InvDir, bParallel))
 			{
 				return false;
 			}
@@ -2903,15 +2947,15 @@ private:
 		{	// Returns true if we should continue
 			auto IntersectAndVisit = [&](const FElement& Elem) -> bool
 			{
-				const FAABB3 InstanceBounds(Elem.Bounds.Min(), Elem.Bounds.Max());
+				const TAABB<Q, 3> InstanceBounds(TVec3<Q>(Elem.Bounds.Min()), TVec3<Q>(Elem.Bounds.Max()));
 				if (PrePreFilterHelper(Elem.Payload, Visitor))
 				{
 					return true;
 				}
 
-				if (TAABBTreeIntersectionHelper<TQueryFastData, Query>::Intersects(Start, CurData, TOI, InstanceBounds, QueryBounds, QueryHalfExtents, Dir, InvDir, bParallel))
+				if (TAABBTreeIntersectionHelper<Q, Query>::Intersects(Start, CurData, TOI, InstanceBounds, QueryBounds, QueryHalfExtents, Dir, InvDir, bParallel))
 				{
-					TSpatialVisitorData<TPayloadType> VisitData(Elem.Payload, true, InstanceBounds);
+					TSpatialVisitorData<TPayloadType, Q> VisitData(Elem.Payload, true, InstanceBounds);
 					bool bContinue;
 					if constexpr (Query == EAABBQueryType::Overlap)
 					{
@@ -2934,8 +2978,12 @@ private:
 			if (DirtyElements.Num() > 0)
 			{
 				bool bUseGrid = false;
+				const FVec3 GridStart(Start);
+				const FVec3 GridDir(CurData.Dir);
+				const FVec3 GridHalfExtents(QueryHalfExtents);
+				const FReal GridLength = CurData.CurrentLength;
 
-				if (DirtyElementGridEnabled() && CellHashToFlatArray.Num() > 0)
+				if (std::is_same_v<Q, FReal> && DirtyElementGridEnabled() && CellHashToFlatArray.Num() > 0)
 				{
 					if constexpr (Query == EAABBQueryType::Overlap)
 					{
@@ -2943,11 +2991,11 @@ private:
 					}
 					else if constexpr (Query == EAABBQueryType::Raycast)
 					{
-						bUseGrid = !TooManyRaycastQueryCells(Start, CurData.Dir, CurData.CurrentLength, DirtyElementGridCellSizeInv, DirtyElementMaxGridCellQueryCount);
+						bUseGrid = !TooManyRaycastQueryCells(GridStart, GridDir, GridLength, DirtyElementGridCellSizeInv, DirtyElementMaxGridCellQueryCount);
 					}
 					else if constexpr (Query == EAABBQueryType::Sweep)
 					{
-						bUseGrid = !TooManySweepQueryCells(QueryHalfExtents, Start, CurData.Dir, CurData.CurrentLength, DirtyElementGridCellSizeInv, DirtyElementMaxGridCellQueryCount);
+						bUseGrid = !TooManySweepQueryCells(GridHalfExtents, GridStart, GridDir, GridLength, DirtyElementGridCellSizeInv, DirtyElementMaxGridCellQueryCount);
 					}
 				}
 
@@ -2972,11 +3020,11 @@ private:
 					}
 					else if constexpr (Query == EAABBQueryType::Raycast)
 					{
-						DoForRaycastIntersectCells(Start, CurData.Dir, CurData.CurrentLength, DirtyElementGridCellSize, DirtyElementGridCellSizeInv, AddHashEntry);
+						DoForRaycastIntersectCells(GridStart, GridDir, GridLength, DirtyElementGridCellSize, DirtyElementGridCellSizeInv, AddHashEntry);
 					}
 					else if constexpr (Query == EAABBQueryType::Sweep)
 					{
-						DoForSweepIntersectCells(QueryHalfExtents, Start, CurData.Dir, CurData.CurrentLength, DirtyElementGridCellSize, DirtyElementGridCellSizeInv,
+						DoForSweepIntersectCells(GridHalfExtents, GridStart, GridDir, GridLength, DirtyElementGridCellSize, DirtyElementGridCellSizeInv,
 							[&](FReal X, FReal Y)
 							{
 								int32 QueryCellHash = HashCoordinates(X, Y, DirtyElementGridCellSizeInv);
@@ -3011,7 +3059,7 @@ private:
 		struct FNodeQueueEntry
 		{
 			int32 NodeIdx;
-			FReal TOI;
+			Q TOI;
 		};
 
 		// Caching is for now only available for dynanmic tree
@@ -3019,7 +3067,7 @@ private:
 		{
 			// For overlap query and dynamic tree we are using the cached overlapping leaves
 			bool bOverlapResult = true;
-			if (OverlapCached<Query, SQVisitor>(QueryBounds, Visitor, bOverlapResult))
+			if (OverlapCached<Query, Q, SQVisitor>(QueryBounds, Visitor, bOverlapResult))
 			{
 				return bOverlapResult;
 			}
@@ -3056,8 +3104,7 @@ private:
 		VectorRegister4Double Parallel;
 		VectorRegister4Double InvDirSimd;
 		VectorRegister4Double LengthSimd;
-
-		if constexpr (Query == EAABBQueryType::Raycast)
+		if constexpr (Query == EAABBQueryType::Raycast && std::is_same_v<Q, FReal>)
 		{
 			StartSimd = VectorLoadDouble3(&Start.X);
 			DirSimd = VectorLoadDouble3(&Dir.X);
@@ -3069,13 +3116,6 @@ private:
 		while (NodeStack.Num())
 		{
 			PHYSICS_CSV_SCOPED_VERY_EXPENSIVE(PhysicsVerbose, QueryImp_NodeTraverse);
-
-//#if !WITH_EDITOR
-//			if (Query == EAABBQueryType::Overlap)
-//			{
-//				CSV_CUSTOM_STAT(ChaosPhysicsTimers, AABBCheckCount, 1, ECsvCustomStatOp::Accumulate);
-//			}
-//#endif
 			const FNodeQueueEntry NodeEntry = NodeStack.Pop(EAllowShrinking::No);
 			if constexpr (Query != EAABBQueryType::Overlap)
 			{
@@ -3104,7 +3144,14 @@ private:
 						return false;
 					}
 				}
-				else if (Leaf.RaycastFastSimd(StartSimd, CurData, Visitor, DirSimd, InvDirSimd, Parallel, LengthSimd) == false)
+				else if constexpr (std::is_same_v<Q, FReal>)
+				{
+					if (Leaf.RaycastFastSimd(StartSimd, CurData, Visitor, DirSimd, InvDirSimd, Parallel, LengthSimd) == false)
+					{
+						return false;
+					}
+				}
+				else if (Leaf.RaycastFast(Start, CurData, Visitor, Dir, InvDir, bParallel) == false)
 				{
 					return false;
 				}
@@ -3117,8 +3164,8 @@ private:
 				if constexpr (Query != EAABBQueryType::Overlap)
 				{
 					bool bIntersect0, bIntersect1;
-					FReal TOI0, TOI1;
-					if constexpr (Query == EAABBQueryType::Raycast)
+					Q TOI0, TOI1;
+					if constexpr (Query == EAABBQueryType::Raycast && std::is_same_v<Q, FReal>)
 					{
 						FAABBVectorizedDouble AABBVectorized(Node.ChildrenBounds[0]);
 						VectorRegister4Double TOISimd;
@@ -3131,11 +3178,11 @@ private:
 					}
 					else
 					{				
-						FAABB3 AABB0(Node.ChildrenBounds[0].Min(), Node.ChildrenBounds[0].Max());
-						bIntersect0 = TAABBTreeIntersectionHelper<TQueryFastData, Query>::Intersects(Start, CurData, TOI0, AABB0, QueryBounds, QueryHalfExtents, Dir, InvDir, bParallel);
+						const TAABB<Q, 3> AABB0(TVec3<Q>(Node.ChildrenBounds[0].Min()), TVec3<Q>(Node.ChildrenBounds[0].Max()));
+						bIntersect0 = TAABBTreeIntersectionHelper<Q, Query>::Intersects(Start, CurData, TOI0, AABB0, QueryBounds, QueryHalfExtents, Dir, InvDir, bParallel);
 
-						FAABB3 AABB1(Node.ChildrenBounds[1].Min(), Node.ChildrenBounds[1].Max());
-						bIntersect1 = TAABBTreeIntersectionHelper<TQueryFastData, Query>::Intersects(Start, CurData, TOI1, AABB1, QueryBounds, QueryHalfExtents, Dir, InvDir, bParallel);
+						const TAABB<Q, 3> AABB1(TVec3<Q>(Node.ChildrenBounds[1].Min()), TVec3<Q>(Node.ChildrenBounds[1].Max()));
+						bIntersect1 = TAABBTreeIntersectionHelper<Q, Query>::Intersects(Start, CurData, TOI1, AABB1, QueryBounds, QueryHalfExtents, Dir, InvDir, bParallel);
 					}
 					if (bIntersect0 && bIntersect1)
 					{
@@ -3161,9 +3208,10 @@ private:
 				}
 				else
 				{
-					for (const TAABB<T, 3>&AABB : Node.ChildrenBounds)
+					for (const TAABB<T, 3>& AABB : Node.ChildrenBounds)
 					{
-						if (TAABBTreeIntersectionHelper<TQueryFastData, Query>::Intersects(Start, CurData, TOI, FAABB3(AABB.Min(), AABB.Max()), QueryBounds, QueryHalfExtents, Dir, InvDir, bParallel))
+						const TAABB<Q, 3> QueryNodeBounds(TVec3<Q>(AABB.Min()), TVec3<Q>(AABB.Max()));
+						if (TAABBTreeIntersectionHelper<Q, Query>::Intersects(Start, CurData, TOI, QueryNodeBounds, QueryBounds, QueryHalfExtents, Dir, InvDir, bParallel))
 						{
 							NodeStack.Emplace(FNodeQueueEntry{ Node.ChildrenNodes[Idx], TOI });
 						}
@@ -3270,8 +3318,8 @@ private:
 			SCOPE_CYCLE_COUNTER(STAT_AABBTreeTimeSliceSetup);
 
 			// Prepare to find the average and scaled variance of particle centers.
-			WorkSnapshot.AverageCenter = FVec3(0);
-			WorkSnapshot.ScaledCenterVariance = FVec3(0);
+			WorkSnapshot.AverageCenter = TVec3<T>(0);
+			WorkSnapshot.ScaledCenterVariance = TVec3<T>(0);
 
 			int32 Idx = 0;
 
@@ -3303,7 +3351,7 @@ private:
 						}
 						else
 						{
-							FReal NumElems = (FReal)(WorkSnapshot.Elems.Add(FElement{ Payload, ElemBounds }) + 1);
+							T NumElems = (T)(WorkSnapshot.Elems.Add(FElement{ Payload, ElemBounds }) + 1);
 							WorkSnapshot.Bounds.GrowToInclude(ElemBounds);
 
 							// Include the current particle in the average and scaled variance of the particle centers using Welford's method.
@@ -3697,22 +3745,23 @@ private:
 		this->SetAsyncTimeSlicingComplete(true);
 	}
 
-	TArray<TPayloadType> FindAllIntersectionsImp(const FAABB3& Intersection) const
+	template <typename Q>
+	TArray<TPayloadType> FindAllIntersectionsImp(const TAABB<Q, 3>& Intersection) const
 	{
 		struct FSimpleVisitor
 		{
 			FSimpleVisitor(TArray<TPayloadType>& InResults) : CollectedResults(InResults) {}
-			bool VisitOverlap(const TSpatialVisitorData<TPayloadType>& Instance)
+			bool VisitOverlap(const TSpatialVisitorData<TPayloadType, Q>& Instance)
 			{
 				CollectedResults.Add(Instance.Payload);
 				return true;
 			}
-			bool VisitSweep(const TSpatialVisitorData<TPayloadType>& Instance, FQueryFastData& CurData)
+			bool VisitSweep(const TSpatialVisitorData<TPayloadType, Q>& Instance, TQueryFastData<Q>& CurData)
 			{
 				check(false);
 				return true;
 			}
-			bool VisitRaycast(const TSpatialVisitorData<TPayloadType>& Instance, FQueryFastData& CurData)
+			bool VisitRaycast(const TSpatialVisitorData<TPayloadType, Q>& Instance, TQueryFastData<Q>& CurData)
 			{
 				check(false);
 				return true;
@@ -4006,7 +4055,7 @@ private:
 	 * Buffers for calculating the best candidate for tree insertion, reset per-calculation to avoid over allocation 
 	 * Tuple of Node/Index/Cost here avoids cache miss when accessing the node and its cost.
 	 */
-	using FNodeIndexAndCost = TTuple<FNode&, int32, FReal>;
+	using FNodeIndexAndCost = TTuple<FNode&, int32, T>;
 	TArray<FNodeIndexAndCost> PriorityQ;	
 
 	friend ::FChaosVDDataWrapperUtils;

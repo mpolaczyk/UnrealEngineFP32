@@ -526,8 +526,176 @@ namespace ChaosTest
 		}
 	}
 
+	template <typename T>
+	struct TPrecisionAABBTreeVisitor : ISpatialVisitor<int32, T>
+	{
+		bool Overlap(const TSpatialVisitorData<int32, T>& Instance) override
+		{
+			HitPayloads.Add(Instance.Payload);
+			return !bStopAfterFirst;
+		}
+
+		bool Raycast(const TSpatialVisitorData<int32, T>& Instance, TQueryFastData<T>&) override
+		{
+			HitPayloads.Add(Instance.Payload);
+			return !bStopAfterFirst;
+		}
+
+		bool Sweep(const TSpatialVisitorData<int32, T>& Instance, TQueryFastData<T>&) override
+		{
+			HitPayloads.Add(Instance.Payload);
+			return !bStopAfterFirst;
+		}
+
+		TArray<int32> HitPayloads;
+		bool bStopAfterFirst = false;
+	};
+
+	struct FAABBTreePrecisionResults
+	{
+		TArray<int32> InitialRayHits;
+		TArray<int32> InitialSweepHits;
+		TArray<int32> MovedRayHits;
+		TArray<int32> TouchingOverlapHits;
+		TArray<int32> NearBoundaryOverlapHits;
+		TArray<int32> MovedOverlapHits;
+		int32 EarlyExitOverlapCount = 0;
+	};
+
+	template <typename T>
+	void RunAABBTreePrecisionTest(FAABBTreePrecisionResults& OutResults)
+	{
+		using FLeaf = TAABBTreeLeafArray<int32, true, T>;
+		using FTree = TAABBTree<int32, FLeaf, true, T>;
+		FTree Spatial(typename FTree::EmptyInit{}, FTree::DefaultMaxChildrenInLeaf, FTree::DefaultMaxTreeDepth, FTree::DefaultMaxPayloadBounds, FTree::DefaultMaxNumToProcess, true);
+
+		const FVector3d EngineCenters[] =
+		{
+			FVector3d(0.0, 0.0, 0.0),
+			FVector3d(0.0, 2.0, 0.0),
+			FVector3d(3.0, 0.0, 0.0),
+			FVector3d(6.0, 1.25, 0.0),
+			FVector3d(10.0, 0.0, 0.0)
+		};
+		const FVector3d EngineHalfExtents(0.5, 0.5, 0.5);
+		const TVec3<T> HalfExtents(EngineHalfExtents);
+		const TVec3<T> Inflation((T)0.25);
+		const int32 NumBodies = UE_ARRAY_COUNT(EngineCenters);
+		TArray<TAABB<T, 3>> InflatedBounds;
+		InflatedBounds.Reserve(NumBodies);
+
+		for (int32 Payload = 0; Payload < NumBodies; ++Payload)
+		{
+			const TVec3<T> Center(EngineCenters[Payload]);
+			InflatedBounds.Emplace(Center - HalfExtents - Inflation, Center + HalfExtents + Inflation);
+			Spatial.UpdateElement(Payload, InflatedBounds.Last(), true);
+		}
+
+		const FVector3d EngineQueryMin(0.75, 0.75, -0.25);
+		const FVector3d EngineQueryMax(1.25, 0.75, 0.25);
+		const TAABB<T, 3> TouchingQuery{ TVec3<T>(EngineQueryMin), TVec3<T>(EngineQueryMax) };
+		TPrecisionAABBTreeVisitor<T> OverlapVisitor;
+		TSpatialVisitor<int32, T> OverlapProxy(OverlapVisitor);
+		Spatial.Overlap(TouchingQuery, OverlapProxy);
+		OutResults.TouchingOverlapHits = MoveTemp(OverlapVisitor.HitPayloads);
+
+		const FVector3d EngineNearBoundaryMin(0.75000006, 0.75, -0.25);
+		const FVector3d EngineNearBoundaryMax(1.25, 0.75, 0.25);
+		const TAABB<T, 3> NearBoundaryQuery{ TVec3<T>(EngineNearBoundaryMin), TVec3<T>(EngineNearBoundaryMax) };
+		TPrecisionAABBTreeVisitor<T> NearBoundaryVisitor;
+		TSpatialVisitor<int32, T> NearBoundaryProxy(NearBoundaryVisitor);
+		Spatial.Overlap(NearBoundaryQuery, NearBoundaryProxy);
+		OutResults.NearBoundaryOverlapHits = MoveTemp(NearBoundaryVisitor.HitPayloads);
+
+		const FVector3d EngineRayStart(-4.0, 0.0, 0.0);
+		const FVector3d EngineRayDir(1.0, 0.0, 0.0);
+		const TVec3<T> RayStart(EngineRayStart);
+		const TVec3<T> RayDir(EngineRayDir);
+		TPrecisionAABBTreeVisitor<T> RayVisitor;
+		TSpatialVisitor<int32, T> RayProxy(RayVisitor);
+		Spatial.Raycast(RayStart, RayDir, (T)20.0, RayProxy);
+		OutResults.InitialRayHits = MoveTemp(RayVisitor.HitPayloads);
+
+		TPrecisionAABBTreeVisitor<T> SweepVisitor;
+		TSpatialVisitor<int32, T> SweepProxy(SweepVisitor);
+		Spatial.Sweep(RayStart, RayDir, (T)20.0, TVec3<T>((T)0.25), SweepProxy);
+		OutResults.InitialSweepHits = MoveTemp(SweepVisitor.HitPayloads);
+
+		const FVector3d MovedCenter(3.0, 3.0, 0.0);
+		const TVec3<T> MovedPosition(MovedCenter);
+		InflatedBounds[2] = TAABB<T, 3>(MovedPosition - HalfExtents - Inflation, MovedPosition + HalfExtents + Inflation);
+		Spatial.UpdateElement(2, InflatedBounds[2], true);
+
+		TPrecisionAABBTreeVisitor<T> MovedRayVisitor;
+		TSpatialVisitor<int32, T> MovedRayProxy(MovedRayVisitor);
+		Spatial.Raycast(RayStart, RayDir, (T)20.0, MovedRayProxy);
+		OutResults.MovedRayHits = MoveTemp(MovedRayVisitor.HitPayloads);
+
+		const FVector3d EngineMovedQueryMin(2.5, 2.5, -0.5);
+		const FVector3d EngineMovedQueryMax(3.5, 3.5, 0.5);
+		const TAABB<T, 3> MovedQuery{ TVec3<T>(EngineMovedQueryMin), TVec3<T>(EngineMovedQueryMax) };
+		TPrecisionAABBTreeVisitor<T> MovedOverlapVisitor;
+		TSpatialVisitor<int32, T> MovedOverlapProxy(MovedOverlapVisitor);
+		Spatial.Overlap(MovedQuery, MovedOverlapProxy);
+		OutResults.MovedOverlapHits = MoveTemp(MovedOverlapVisitor.HitPayloads);
+
+		TPrecisionAABBTreeVisitor<T> EarlyExitVisitor;
+		EarlyExitVisitor.bStopAfterFirst = true;
+		TSpatialVisitor<int32, T> EarlyExitProxy(EarlyExitVisitor);
+		Spatial.Overlap(TAABB<T, 3>(TVec3<T>((T)-20), TVec3<T>((T)20)), EarlyExitProxy);
+		OutResults.EarlyExitOverlapCount = EarlyExitVisitor.HitPayloads.Num();
+	}
+
+	void AABBTreePrecisionTest()
+	{
+		FAABBTreePrecisionResults DoubleResults;
+		FAABBTreePrecisionResults FloatResults;
+		RunAABBTreePrecisionTest<FRealDouble>(DoubleResults);
+		RunAABBTreePrecisionTest<FRealSingle>(FloatResults);
+
+		auto SortHits = [](TArray<int32>& Hits)
+		{
+			Hits.Sort();
+		};
+		SortHits(DoubleResults.InitialRayHits);
+		SortHits(FloatResults.InitialRayHits);
+		SortHits(DoubleResults.InitialSweepHits);
+		SortHits(FloatResults.InitialSweepHits);
+		SortHits(DoubleResults.MovedRayHits);
+		SortHits(FloatResults.MovedRayHits);
+		SortHits(DoubleResults.TouchingOverlapHits);
+		SortHits(FloatResults.TouchingOverlapHits);
+		SortHits(DoubleResults.NearBoundaryOverlapHits);
+		SortHits(FloatResults.NearBoundaryOverlapHits);
+		SortHits(DoubleResults.MovedOverlapHits);
+		SortHits(FloatResults.MovedOverlapHits);
+
+		const TArray<int32> ExpectedInitialRayHits{ 0, 2, 3, 4 };
+		const TArray<int32> ExpectedInitialSweepHits{ 0, 2, 3, 4 };
+		const TArray<int32> ExpectedMovedRayHits{ 0, 3, 4 };
+		const TArray<int32> ExpectedTouchingOverlapHits{ 0 };
+		const TArray<int32> ExpectedNearBoundaryOverlapHits;
+		const TArray<int32> ExpectedMovedOverlapHits{ 2 };
+		EXPECT_EQ(DoubleResults.InitialRayHits, ExpectedInitialRayHits);
+		EXPECT_EQ(DoubleResults.InitialSweepHits, ExpectedInitialSweepHits);
+		EXPECT_EQ(DoubleResults.MovedRayHits, ExpectedMovedRayHits);
+		EXPECT_EQ(DoubleResults.TouchingOverlapHits, ExpectedTouchingOverlapHits);
+		EXPECT_EQ(DoubleResults.NearBoundaryOverlapHits, ExpectedNearBoundaryOverlapHits);
+		EXPECT_EQ(DoubleResults.MovedOverlapHits, ExpectedMovedOverlapHits);
+		EXPECT_EQ(DoubleResults.InitialRayHits, FloatResults.InitialRayHits);
+		EXPECT_EQ(DoubleResults.InitialSweepHits, FloatResults.InitialSweepHits);
+		EXPECT_EQ(DoubleResults.MovedRayHits, FloatResults.MovedRayHits);
+		EXPECT_EQ(DoubleResults.TouchingOverlapHits, FloatResults.TouchingOverlapHits);
+		EXPECT_EQ(DoubleResults.NearBoundaryOverlapHits, FloatResults.NearBoundaryOverlapHits);
+		EXPECT_EQ(DoubleResults.MovedOverlapHits, FloatResults.MovedOverlapHits);
+		EXPECT_EQ(DoubleResults.EarlyExitOverlapCount, 1);
+		EXPECT_EQ(FloatResults.EarlyExitOverlapCount, 1);
+	}
+
 	void AABBTreeTest()
 	{
+		AABBTreePrecisionTest();
+
 		using TreeType = TAABBTree<int32, TBoundingVolume<int32>>;
 		{
 			FImplicitObjectPtr Box;

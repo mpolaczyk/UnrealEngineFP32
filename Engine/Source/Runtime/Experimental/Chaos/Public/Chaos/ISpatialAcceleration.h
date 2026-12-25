@@ -12,22 +12,23 @@
 namespace Chaos
 {
 
-struct FQueryFastData
+template <typename T>
+struct TQueryFastData
 {
-	FQueryFastData(const FVec3& InDir, const FReal InLength)
+	TQueryFastData(const TVec3<T>& InDir, const T InLength)
 		: Dir(InDir)
 		, InvDir( (FMath::Abs(InDir[0]) < UE_SMALL_NUMBER) ? 0 : 1 / Dir[0], (FMath::Abs(InDir[1]) < UE_SMALL_NUMBER) ? 0 : 1 / Dir[1], (FMath::Abs(InDir[2]) < UE_SMALL_NUMBER) ? 0 : 1 / Dir[2])
 		, bParallel{ FMath::Abs(InDir[0]) < UE_SMALL_NUMBER, FMath::Abs(InDir[1]) < UE_SMALL_NUMBER, FMath::Abs(InDir[2]) < UE_SMALL_NUMBER }
 	{
-		CHAOS_ENSURE(InLength != 0.0f);
+		CHAOS_ENSURE(InLength != (T)0);
 		SetLength(InLength);
 	}
 
-	const FVec3& Dir;
-	const FVec3 InvDir;
+	const TVec3<T>& Dir;
+	const TVec3<T> InvDir;
 
-	FReal CurrentLength;
-	FReal InvCurrentLength;
+	T CurrentLength;
+	T InvCurrentLength;
 
 	const bool bParallel[3];
 
@@ -38,11 +39,11 @@ struct FQueryFastData
 	//compiler complaining about divide by 0, but we are guarding against it.
 	//Seems like it's trying to evaluate div independent of the guard?
 
-	void SetLength(const FReal InLength)
+	void SetLength(const T InLength)
 	{
 		CurrentLength = InLength;
 
-		if(InLength != 0.0f)
+		if(InLength != (T)0)
 		{
 			InvCurrentLength = 1 / InLength;
 		}
@@ -54,20 +55,30 @@ struct FQueryFastData
 
 
 protected:
-	FQueryFastData(const FVec3& InDummyDir)
+	TQueryFastData(const TVec3<T>& InDummyDir)
 		: Dir(InDummyDir)
 		, InvDir()
 		, bParallel{}
 	{}
 };
 
-//dummy struct for templatized paths
-struct FQueryFastDataVoid : public FQueryFastData
+template <typename T>
+struct TQueryFastDataVoid : public TQueryFastData<T>
 {
-	FQueryFastDataVoid() : FQueryFastData(DummyDir) {}
-	
-	FVec3 DummyDir;
+	TQueryFastDataVoid()
+		: TQueryFastData<T>(GetDummyDir())
+	{}
+
+private:
+	static const TVec3<T>& GetDummyDir()
+	{
+		static const TVec3<T> DummyDir((T)0);
+		return DummyDir;
+	}
 };
+
+using FQueryFastData = TQueryFastData<FReal>;
+using FQueryFastDataVoid = TQueryFastDataVoid<FReal>;
 
 template <typename T, int d>
 class TAABB;
@@ -96,18 +107,18 @@ public:
 /** A struct which is passed to spatial acceleration visitors whenever there are potential hits.
 	In production, this class will only contain a payload.
 */
-template <typename TPayloadType>
+template <typename TPayloadType, typename T = FReal>
 struct TSpatialVisitorData
 {
 	TPayloadType Payload;
-	TSpatialVisitorData(const TPayloadType& InPayload, const bool bInHasBounds = false, const FAABB3& InBounds = FAABB3::ZeroAABB())
+	TSpatialVisitorData(const TPayloadType& InPayload, const bool bInHasBounds = false, const TAABB<T, 3>& InBounds = TAABB<T, 3>::ZeroAABB())
 		: Payload(InPayload)
 #if CHAOS_DEBUG_DRAW
 		, bHasBounds(bInHasBounds)
 		, Bounds(InBounds)
 	{ }
 	bool bHasBounds;
-	FAABB3 Bounds;
+	TAABB<T, 3> Bounds;
 #else
 	{ }
 #endif
@@ -128,21 +139,21 @@ public:
 		@Instance - the instance we are potentially overlapping
 		Returns true to continue iterating through the acceleration structure
 	*/
-	virtual bool Overlap(const TSpatialVisitorData<TPayloadType>& Instance) = 0;
+	virtual bool Overlap(const TSpatialVisitorData<TPayloadType, T>& Instance) = 0;
 
 	/** Called whenever an instance in the acceleration structure may intersect with a raycast
 		@Instance - the instance we are potentially intersecting with a raycast
 		@CurData - the current query data. Call SetLength to update the length all future intersection tests will use. A blocking intersection should update this
 		Returns true to continue iterating through the acceleration structure
 	*/
-	virtual bool Raycast(const TSpatialVisitorData<TPayloadType>& Instance, FQueryFastData& CurData) = 0;
+	virtual bool Raycast(const TSpatialVisitorData<TPayloadType, T>& Instance, TQueryFastData<T>& CurData) = 0;
 
 	/** Called whenever an instance in the acceleration structure may intersect with a sweep
 		@Instance - the instance we are potentially intersecting with a sweep
 		@CurLength - the length all future intersection tests will use. A blocking intersection should update this
 		Returns true to continue iterating through the acceleration structure
 	*/
-	virtual bool Sweep(const TSpatialVisitorData<TPayloadType>& Instance, FQueryFastData& CurData) = 0;
+	virtual bool Sweep(const TSpatialVisitorData<TPayloadType, T>& Instance, TQueryFastData<T>& CurData) = 0;
 
 	UE_DEPRECATED(5.8, "Implement PrePreFilter instead")
 	virtual const void* GetQueryData() const final { return nullptr; }
@@ -151,7 +162,7 @@ public:
 	virtual const void* GetSimData() const final { return nullptr; }
 
 	UE_DEPRECATED(5.8, "Implement PrePreFilter instead")
-	virtual bool ShouldIgnore(const TSpatialVisitorData<TPayloadType>& Instance) const final { return false; }
+	virtual bool ShouldIgnore(const TSpatialVisitorData<TPayloadType, T>& Instance) const final { return false; }
 
 	virtual bool PrePreFilter(const TPayloadType& Payload) const { return false; }
 
@@ -461,17 +472,17 @@ class TSpatialVisitor
 public:
 	TSpatialVisitor(ISpatialVisitor<TPayloadType, T>& InVisitor)
 		: Visitor(InVisitor) {}
-	FORCEINLINE bool VisitOverlap(const TSpatialVisitorData<TPayloadType>& Instance)
+	FORCEINLINE bool VisitOverlap(const TSpatialVisitorData<TPayloadType, T>& Instance)
 	{
 		return Visitor.Overlap(Instance);
 	}
 
-	FORCEINLINE bool VisitRaycast(const TSpatialVisitorData<TPayloadType>& Instance, FQueryFastData& CurData)
+	FORCEINLINE bool VisitRaycast(const TSpatialVisitorData<TPayloadType, T>& Instance, TQueryFastData<T>& CurData)
 	{
 		return Visitor.Raycast(Instance, CurData);
 	}
 
-	FORCEINLINE bool VisitSweep(const TSpatialVisitorData<TPayloadType>& Instance, FQueryFastData& CurData)
+	FORCEINLINE bool VisitSweep(const TSpatialVisitorData<TPayloadType, T>& Instance, TQueryFastData<T>& CurData)
 	{
 		return Visitor.Sweep(Instance, CurData);
 	}
@@ -493,7 +504,7 @@ public:
 	}
 
 	UE_DEPRECATED(5.8, "If this is errors, your visitor is missing an implementation of PrePreFilter")
-	FORCEINLINE bool ShouldIgnore(const TSpatialVisitorData<TPayloadType>& Instance) const
+	FORCEINLINE bool ShouldIgnore(const TSpatialVisitorData<TPayloadType, T>& Instance) const
 	{
 		PRAGMA_DISABLE_DEPRECATION_WARNINGS
 		return Visitor.ShouldIgnore(Instance);
