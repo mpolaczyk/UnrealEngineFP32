@@ -1255,27 +1255,37 @@ void FAnimationRuntime::AccumulateRootSpaceRotationAdditiveToLocalPose(FAnimatio
 
 	// normalize
 	BaseAnimationPoseData.GetPose().NormalizeRotations();
+
+#if UE_FP32_ANIMATION
+	if (UE::Anim::Private::FNativeFP32Pose* BaseNativePose = BaseAnimationPoseData.TryGetNativePose())
+	{
+		BaseNativePose->CopyFromCompactPose(BaseAnimationPoseData.GetPose());
+	}
+#endif
 }
 
 void FAnimationRuntime::AccumulateAdditivePose(FAnimationPoseData& BaseAnimationPoseData, const FAnimationPoseData& AdditiveAnimationPoseData, float Weight, enum EAdditiveAnimationType AdditiveType)
 {
+	bool bNormalizeCompactPose = true;
 #if UE_FP32_ANIMATION
 	if (UE::Anim::Private::FNativeFP32Pose* BaseNativePose = BaseAnimationPoseData.TryGetNativePose())
 	{
 		if (AdditiveType == AAT_RotationOffsetMeshSpace)
 		{
 			AccumulateMeshSpaceRotationAdditiveToLocalPoseInternal(BaseAnimationPoseData.GetPose(), AdditiveAnimationPoseData.GetPose(), Weight);
+			BaseAnimationPoseData.GetPose().NormalizeRotations();
 			BaseNativePose->CopyFromCompactPose(BaseAnimationPoseData.GetPose());
+			bNormalizeCompactPose = false;
 		}
 		else
 		{
-			UE::Anim::Private::FNativeFP32Pose AdditiveNativePose;
-			AdditiveNativePose.CopyFromCompactPose(AdditiveAnimationPoseData.GetPose());
 			if (FAnimWeight::IsRelevant(Weight))
 			{
+				UE::Anim::Private::FNativeFP32Pose AdditiveNativePose;
+				AdditiveNativePose.CopyFromCompactPose(AdditiveAnimationPoseData.GetPose());
 #if INTEL_ISPC
 				TArray<FTransform3f>& BaseTransforms = BaseNativePose->GetMutableTransforms();
-				TArray<FTransform3f>& AdditiveTransforms = AdditiveNativePose.GetMutableTransforms();
+				const TArrayView<const FTransform3f> AdditiveTransforms = AdditiveNativePose.GetTransforms();
 				UE_AUTORTFM_OPEN_NO_VALIDATION
 				{
 					AutoRTFM::RecordOpenWrite(BaseTransforms.GetData(), BaseTransforms.Num() * sizeof(FTransform3f));
@@ -1286,18 +1296,26 @@ void FAnimationRuntime::AccumulateAdditivePose(FAnimationPoseData& BaseAnimation
 						BaseTransforms.Num());
 				};
 #else
+				const ScalarRegister VBlendWeight(Weight);
+				const bool bFullWeight = FAnimWeight::IsFullWeight(Weight);
 				for (int32 BoneIndex = 0; BoneIndex < BaseNativePose->Num(); ++BoneIndex)
 				{
 					FTransform3f& Base = BaseNativePose->GetMutableTransforms()[BoneIndex];
 					const FTransform3f& Additive = AdditiveNativePose.GetTransforms()[BoneIndex];
-					FTransform3f WeightedAdditive = Additive;
-					WeightedAdditive.ScaleTranslation(Weight);
-					WeightedAdditive.SetScale3D(Base.GetScale3D() * ((Additive.GetScale3D() * Weight) + FVector3f::OneVector));
-					Base.AccumulateWithAdditiveScale(WeightedAdditive);
+					if (bFullWeight)
+					{
+						Base.AccumulateWithAdditiveScale(Additive, VBlendWeight);
+					}
+					else
+					{
+						FTransform3f::BlendFromIdentityAndAccumulate(Base, Additive, VBlendWeight);
+					}
 				}
 #endif
-				BaseNativePose->CopyToCompactPose(BaseAnimationPoseData.GetPose());
 			}
+			UE::Anim::Private::NormalizeRotations(*BaseNativePose);
+			BaseNativePose->CopyToCompactPose(BaseAnimationPoseData.GetPose());
+			bNormalizeCompactPose = false;
 		}
 	}
 	else
@@ -1318,8 +1336,10 @@ void FAnimationRuntime::AccumulateAdditivePose(FAnimationPoseData& BaseAnimation
 
 	UE::Anim::Attributes::AccumulateAttributes(AdditiveAnimationPoseData.GetAttributes(), BaseAnimationPoseData.GetAttributes(), Weight, AdditiveType);
 	
-	// normalize
-	BaseAnimationPoseData.GetPose().NormalizeRotations();
+	if (bNormalizeCompactPose)
+	{
+		BaseAnimationPoseData.GetPose().NormalizeRotations();
+	}
 }
 
 void FAnimationRuntime::AccumulateLocalSpaceAdditivePoseInternal(FCompactPose& BasePose, const FCompactPose& AdditivePose, float Weight)

@@ -88,7 +88,8 @@ bool SamePose(
 	const std::vector<FTransform>& left,
 	const std::vector<FTransform>& right,
 	double tolerance,
-	const char* label)
+	const char* label,
+	bool allowOppositeRotationSign = false)
 {
 	bool pass = left.size() == right.size();
 	double maxError = 0.0;
@@ -100,12 +101,22 @@ bool SamePose(
 			left[bone].Rotation.V, left[bone].Translation.V, left[bone].Scale3D.V};
 		const double* rightParts[] = {
 			right[bone].Rotation.V, right[bone].Translation.V, right[bone].Scale3D.V};
+		double rotationSign = 1.0;
+		if (allowOppositeRotationSign)
+		{
+			double dot = 0.0;
+			for (int component = 0; component != 4; ++component)
+			{
+				dot += leftParts[0][component] * rightParts[0][component];
+			}
+			rotationSign = dot < 0.0 ? -1.0 : 1.0;
+		}
 		for (int vectorIndex = 0; vectorIndex != 3; ++vectorIndex)
 		{
 			for (int component = 0; component != 4; ++component)
 			{
 				const double a = leftParts[vectorIndex][component];
-				const double b = rightParts[vectorIndex][component];
+				const double b = rightParts[vectorIndex][component] * (vectorIndex == 0 ? rotationSign : 1.0);
 				const int part = vectorIndex * 4 + component;
 				pass &= SameScalar(a, b, tolerance);
 				if (std::isfinite(a) && std::isfinite(b) &&
@@ -147,6 +158,90 @@ bool LayoutCheck()
 	std::cout << "layout FTransform=" << sizeof(FTransform)
 		<< " FTransform3f=" << sizeof(FTransform3f) << ' '
 		<< (pass ? "pass" : "FAIL") << '\n';
+	return pass;
+}
+
+bool AdditiveCorrectnessCheck()
+{
+	constexpr int count = 4;
+	FTransform base = MakePose(0.9f);
+	SetQuaternion(base, 1.2, 0.0, 0.0, 1.6);
+	const std::vector<FTransform> original(count, base);
+	std::vector<FTransform> normalizedBase(1, base);
+	ispc::Stock_NormalizeRotations(normalizedBase.data(), 1);
+
+	FTransform identity{};
+	SetQuaternion(identity, 0.0, 0.0, 0.0, 1.0);
+	FTransform delta = MakePose(0.4f);
+	SetQuaternion(delta, 0.0, 0.8, 0.0, 0.6);
+	const std::vector<FTransform> additive = {identity, identity, delta, delta};
+	std::vector<FTransform> signedAdditive = additive;
+	for (int bone : {1, 3})
+	{
+		for (double& component : signedAdditive[bone].Rotation.V) component = -component;
+	}
+	std::vector<FTransform3f> nativeAdditive(count);
+	std::transform(signedAdditive.begin(), signedAdditive.end(), nativeAdditive.begin(), ToFloat);
+
+	bool pass = true;
+	constexpr float threshold = 0.00001f;
+	for (float weight : {0.0f, threshold, 0.37f, 1.0f - threshold, 1.0f})
+	{
+		std::cout << "additive weight=" << weight << '\n';
+		std::vector<FTransform> stock = original;
+		std::vector<FTransform> live = original;
+		if (weight >= 1.0f - threshold)
+		{
+			ispc::Stock_AccumulateWithAdditiveScale(stock.data(), signedAdditive.data(), weight, count);
+			ispc::AccumulateWithAdditiveScale(live.data(), signedAdditive.data(), weight, count);
+			pass &= SamePose(stock, live, 1e-12, "additive/default");
+		}
+		else if (weight > threshold)
+		{
+			// Stock uses the C++ blend-from-identity path at partial weights.
+			std::vector<FTransform> weighted = signedAdditive;
+			for (FTransform& value : weighted)
+			{
+				const double bias = value.Rotation.V[3] < 0.0 ? -1.0 : 1.0;
+				for (int i = 0; i != 4; ++i)
+				{
+					value.Rotation.V[i] *= weight;
+					value.Translation.V[i] *= weight;
+					value.Scale3D.V[i] *= weight;
+				}
+				value.Rotation.V[3] += bias * (1.0 - weight);
+			}
+			ispc::Stock_NormalizeRotations(weighted.data(), count);
+			ispc::Stock_AccumulateWithAdditiveScale(stock.data(), weighted.data(), 1.0f, count);
+		}
+
+		std::vector<FTransform3f> native(count, ToFloat(base));
+		ispc::AccumulateWithAdditiveScale3f(native.data(), nativeAdditive.data(), weight, count);
+		if (weight <= threshold)
+		{
+			const FTransform3f originalNative = ToFloat(base);
+			for (const FTransform3f& value : native)
+			{
+				const bool unchanged = std::memcmp(&value, &originalNative, sizeof(value)) == 0;
+				if (!unchanged) std::cout << "additive/irrelevant weight changed base pose\n";
+				pass &= unchanged;
+			}
+		}
+		ispc::NormalizeRotations3f(native.data(), count);
+		ispc::Stock_NormalizeRotations(stock.data(), count);
+		std::vector<FTransform> nativeAsDouble(count);
+		std::transform(native.begin(), native.end(), nativeAsDouble.begin(), ToDouble);
+
+		pass &= FinitePose(stock) && FinitePose(nativeAsDouble);
+		pass &= SamePose(stock, nativeAsDouble, 1e-6, "additive/native", true);
+		pass &= SamePose(
+			{normalizedBase[0], normalizedBase[0]},
+			{nativeAsDouble[0], nativeAsDouble[1]},
+			1e-6,
+			"additive/identity",
+			true);
+		pass &= SamePose({nativeAsDouble[2]}, {nativeAsDouble[3]}, 1e-6, "additive/sign", true);
+	}
 	return pass;
 }
 
@@ -385,6 +480,7 @@ int main(int argc, char* argv[])
 	}
 
 	bool pass = LayoutCheck() && CorrectnessCheck();
+	pass &= AdditiveCorrectnessCheck();
 	if (!validationOnly)
 	{
 		pass &= Benchmark();

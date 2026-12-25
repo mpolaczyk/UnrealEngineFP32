@@ -20,6 +20,16 @@ static const uniform float ZERO_ANIMWEIGHT_THRESH = DELTA;
 static const uniform struct FVector4 DefaultScale = { {1.f, 1.f, 1.f, 0.f} };
 static const uniform struct FVector4f DefaultScale3f = { {1.f, 1.f, 1.f, 0.f} };
 
+static inline uniform bool IsRelevant(const uniform float InWeight)
+{
+	return (InWeight > ZERO_ANIMWEIGHT_THRESH);
+}
+
+static inline uniform bool IsFullWeight(const uniform float InWeight)
+{
+	return (InWeight >= (1.f - ZERO_ANIMWEIGHT_THRESH));
+}
+
 struct FPerBoneBlendWeight
 {
 	int SourceIndex;
@@ -196,35 +206,45 @@ export void AccumulateWithAdditiveScale(uniform FTransform BasePose[],
 	}
 }
 
+static inline uniform FVector4f MultiplyAdditiveRotation3f(const uniform FVector4f& A, const uniform FVector4f& B)
+{
+	uniform FVector4f Result = VectorReplicate(A, 3) * B;
+	Result = VectorMultiplyAdd(VectorReplicate(A, 0) * VectorSwizzle(B, 3, 2, 1, 0), FLOAT_QMULTI_SIGN_MASK0, Result);
+	Result = VectorMultiplyAdd(VectorReplicate(A, 1) * VectorSwizzle(B, 2, 3, 0, 1), FLOAT_QMULTI_SIGN_MASK1, Result);
+	return VectorMultiplyAdd(VectorReplicate(A, 2) * VectorSwizzle(B, 1, 0, 3, 2), FLOAT_QMULTI_SIGN_MASK2, Result);
+}
+
 export void AccumulateWithAdditiveScale3f(uniform FTransform3f BasePose[],
 										 const uniform FTransform3f AdditivePose[],
 										 const uniform float BlendWeight,
 										 const uniform int NumBones)
 {
+	if (!IsRelevant(BlendWeight))
+	{
+		return;
+	}
+
+	const uniform bool bFullWeight = IsFullWeight(BlendWeight);
 	for(uniform int BoneIndex = 0; BoneIndex < NumBones; BoneIndex++)
 	{
 		const uniform FTransform3f Atom = AdditivePose[BoneIndex];
 		uniform FTransform3f Base = BasePose[BoneIndex];
 
-		const uniform FVector4f BlendedRotation = Atom.Rotation * BlendWeight;
+		uniform FVector4f BlendedRotation = Atom.Rotation * BlendWeight;
+		if (!bFullWeight)
+		{
+			const uniform float Bias = select(Atom.Rotation.V[3] >= 0.f, 1.f, -1.f);
+			BlendedRotation.V[3] += Bias * (1.f - BlendWeight);
+			BlendedRotation = NormalizeQuaternionFloat(BlendedRotation);
+		}
 		const uniform FVector4f TranslationResult = Base.Translation + (Atom.Translation * BlendWeight);
 		const uniform FVector4f WeightedScale = Atom.Scale3D * BlendWeight;
 		const uniform FVector4f Scale3DResult = VectorMultiply(Base.Scale3D, VectorAdd(WeightedScale, DefaultScale3f));
 
-		BasePose[BoneIndex].Rotation = AccumulateQuaternionShortestPathFloat(BlendedRotation, Base.Rotation);
+		BasePose[BoneIndex].Rotation = MultiplyAdditiveRotation3f(BlendedRotation, Base.Rotation);
 		BasePose[BoneIndex].Translation = TranslationResult;
 		BasePose[BoneIndex].Scale3D = Scale3DResult;
 	}
-}
-
-static inline uniform bool IsRelevant(const uniform float InWeight)
-{
-	return (InWeight > ZERO_ANIMWEIGHT_THRESH);
-}
-
-static inline uniform bool IsFullWeight(const uniform float InWeight)
-{
-	return (InWeight >= (1.f - ZERO_ANIMWEIGHT_THRESH));
 }
 
 static inline uniform bool IsNearlyEqual(const uniform float A, const uniform float B)

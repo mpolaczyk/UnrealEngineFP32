@@ -43,7 +43,7 @@ function Write-StockMinimal([string]$source, [string]$destination, [string[]]$na
 
 Write-StockMinimal `
   'Source/Runtime/Engine/Private/Animation/AnimationRuntime.ispc' `
-  (Join-Path $output 'AnimationRuntime_stock.ispc') @('BlendTransformOverwrite', 'BlendTransformAccumulate', 'LerpBoneTransforms')
+  (Join-Path $output 'AnimationRuntime_stock.ispc') @('BlendTransformOverwrite', 'BlendTransformAccumulate', 'LerpBoneTransforms', 'AccumulateWithAdditiveScale')
 Write-StockMinimal `
   'Source/Runtime/Engine/Private/Animation/BonePose.ispc' `
   (Join-Path $output 'BonePose_stock.ispc') @('NormalizeRotations')
