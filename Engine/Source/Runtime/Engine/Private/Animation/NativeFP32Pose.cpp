@@ -121,6 +121,18 @@ void FNativeFP32Pose::ConvertToLocalSpace(const FBoneContainer& RequiredBones)
 	}
 }
 
+void FNativeFP32Pose::CopyToComponentSpacePose(FCSPose<FCompactPose>& Pose) const
+{
+	if (!ensure(IsValid() && Pose.GetPose().GetNumBones() == Transforms.Num()))
+	{
+		return;
+	}
+	for (int32 BoneIndex = 0; BoneIndex < Transforms.Num(); ++BoneIndex)
+	{
+		Pose.SetComponentSpaceTransform(FCompactPoseBoneIndex(BoneIndex), FTransform(Transforms[BoneIndex]));
+	}
+}
+
 #if UE_FP32_ANIMATION
 UE::Anim::ENativePoseDecompressionResult DecompressPose3f(const UAnimBoneCompressionCodec& Codec, FAnimSequenceDecompressionContext& Context,
 	const BoneTrackArray& RotationPairs, const BoneTrackArray& TranslationPairs, const BoneTrackArray& ScalePairs,

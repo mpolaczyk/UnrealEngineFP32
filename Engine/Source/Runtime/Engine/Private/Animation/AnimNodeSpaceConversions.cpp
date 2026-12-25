@@ -46,17 +46,8 @@ void FAnimNode_ConvertComponentToLocalSpace::Evaluate_AnyThread(FPoseContext & O
 	Output.Curve = MoveTemp(InputCSPose.Curve);
 	Output.CustomAttributes = MoveTemp(InputCSPose.CustomAttributes);
 #if UE_FP32_ANIMATION
-	const int32 NumLocalBones = Output.Pose.GetNumBones();
-	if (InputCSPose.NativePose.IsValid() && InputCSPose.NativePose.Num() == NumLocalBones)
-	{
-		Output.NativePose = MoveTemp(InputCSPose.NativePose);
-		Output.NativePose.ConvertToLocalSpace(Output.Pose.GetBoneContainer());
-		Output.NativePose.CopyToCompactPose(Output.Pose);
-	}
-	else
-	{
-		Output.NativePose.CopyFromCompactPose(Output.Pose);
-	}
+	// Legacy controls may have modified the compact pose and left a mix of spaces.
+	Output.NativePose.CopyFromCompactPose(Output.Pose);
 #endif
 }
 
@@ -112,17 +103,10 @@ void FAnimNode_ConvertLocalToComponentSpace::EvaluateComponentSpace_AnyThread(FC
 	OutputCSPose.Curve = MoveTemp(InputPose.Curve);
 	OutputCSPose.CustomAttributes = MoveTemp(InputPose.CustomAttributes);
 #if UE_FP32_ANIMATION
-	const int32 NumComponentBones = OutputCSPose.Pose.GetPose().GetNumBones();
-	if (InputPose.NativePose.IsValid() && InputPose.NativePose.Num() == NumComponentBones)
-	{
-		OutputCSPose.NativePose = MoveTemp(InputPose.NativePose);
-	}
-	else
-	{
-		OutputCSPose.NativePose.CopyFromCompactPose(OutputCSPose.Pose.GetPose());
-	}
+	OutputCSPose.NativePose = MoveTemp(InputPose.NativePose);
+	OutputCSPose.NativePose.CopyFromCompactPose(OutputCSPose.Pose.GetPose());
 	OutputCSPose.NativePose.ConvertToComponentSpace(OutputCSPose.Pose.GetPose().GetBoneContainer());
-	OutputCSPose.NativePose.CopyToCompactPose(const_cast<FCompactPose&>(OutputCSPose.Pose.GetPose()));
+	OutputCSPose.NativePose.CopyToComponentSpacePose(OutputCSPose.Pose);
 #endif
 }
 

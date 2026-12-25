@@ -14,6 +14,7 @@ struct FAnimSequenceDecompressionContext;
 struct FBoneContainer;
 struct FCompactPoseBoneIndex;
 struct FCompactPose;
+template<class PoseType> struct FCSPose;
 
 namespace UE::Anim::Private
 {
@@ -77,6 +78,7 @@ public:
 	void CopyToCompactPose(FCompactPose& Pose) const;
 	void ConvertToComponentSpace(const FBoneContainer& RequiredBones);
 	void ConvertToLocalSpace(const FBoneContainer& RequiredBones);
+	void CopyToComponentSpacePose(FCSPose<FCompactPose>& Pose) const;
 
 private:
 	TArray<FTransform3f> Transforms;

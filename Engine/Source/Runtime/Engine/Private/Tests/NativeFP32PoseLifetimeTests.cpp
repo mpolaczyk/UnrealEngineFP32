@@ -110,6 +110,54 @@ bool FNativeFP32PoseLifetimeTest::RunTest(const FString& Parameters)
 	FAnimationPoseData ThirdData(Third);
 	FAnimationRuntime::BlendTwoPosesTogether(OtherData, ThirdData, 0.5f, OutputData);
 	CheckOutput(2.5);
+
+	USkeleton* ConversionSkeleton = NewObject<USkeleton>();
+	{
+		FReferenceSkeletonModifier Modifier(ConversionSkeleton);
+		Modifier.Add(FMeshBoneInfo(TEXT("root"), TEXT("root"), INDEX_NONE), FTransform::Identity);
+		Modifier.Add(FMeshBoneInfo(TEXT("child"), TEXT("child"), 0), FTransform(FQuat::Identity, FVector(10.0, 0.0, 0.0)));
+		Modifier.Add(FMeshBoneInfo(TEXT("grandchild"), TEXT("grandchild"), 1), FTransform(FQuat::Identity, FVector(20.0, 0.0, 0.0)));
+	}
+	const FBoneIndexType ConversionBones[] = { 0, 1, 2 };
+	FBoneContainer ConversionRequiredBones(ConversionBones, UE::Anim::FCurveFilterSettings(), *ConversionSkeleton);
+	FNativeFP32Pose LocalPose(3);
+	LocalPose.ResetToRefPose(ConversionRequiredBones);
+
+	FCSPose<FCompactPose> ConversionPose;
+	ConversionPose.InitPose(&ConversionRequiredBones);
+	LocalPose.ConvertToComponentSpace(ConversionRequiredBones);
+	TestTrue(TEXT("Repeated component conversion produces child translation"), LocalPose.GetTransforms()[1].GetTranslation().X == 10.0f);
+	TestTrue(TEXT("Repeated component conversion produces grandchild translation"), LocalPose.GetTransforms()[2].GetTranslation().X == 30.0f);
+
+	LocalPose.ConvertToLocalSpace(ConversionRequiredBones);
+	TestTrue(TEXT("Repeated local conversion restores child translation"), LocalPose.GetTransforms()[1].GetTranslation().X == 10.0f);
+	TestTrue(TEXT("Repeated local conversion restores grandchild translation"), LocalPose.GetTransforms()[2].GetTranslation().X == 20.0f);
+
+	for (int32 Repeat = 0; Repeat < 20; ++Repeat)
+	{
+		LocalPose.ConvertToComponentSpace(ConversionRequiredBones);
+		LocalPose.ConvertToLocalSpace(ConversionRequiredBones);
+	}
+	TestTrue(TEXT("Repeated native local/component round trips remain valid"), LocalPose.IsValid());
+	TestTrue(TEXT("Repeated round trip restores child pose"), LocalPose.GetTransforms()[1].GetTranslation().X == 10.0f);
+	TestTrue(TEXT("Repeated round trip restores grandchild pose"), LocalPose.GetTransforms()[2].GetTranslation().X == 20.0f);
+
+	FCompactPose LegacyPose;
+	LegacyPose.SetBoneContainer(&ConversionRequiredBones);
+	LocalPose.CopyToCompactPose(LegacyPose);
+	TestTrue(TEXT("Native output is usable by a subsequent legacy graph pose"), LegacyPose[FCompactPoseBoneIndex(1)].GetTranslation().X == 10.0);
+	TestTrue(TEXT("Legacy graph receives exact grandchild local pose"), LegacyPose[FCompactPoseBoneIndex(2)].GetTranslation().X == 20.0);
+
+	LocalPose.ConvertToComponentSpace(ConversionRequiredBones);
+	LocalPose.CopyToComponentSpacePose(ConversionPose);
+	TestTrue(TEXT("Local-to-component handoff marks root component"), ConversionPose.GetComponentSpaceFlags()[FCompactPoseBoneIndex(0)] == 1);
+	TestTrue(TEXT("Local-to-component handoff marks children component"), ConversionPose.GetComponentSpaceFlags()[FCompactPoseBoneIndex(2)] == 1);
+	const FCompactPoseBoneIndex Tip(2);
+	TestEqual(TEXT("Legacy read does not reapply parent"), ConversionPose.GetComponentSpaceTransform(Tip).GetTranslation().X, 30.0);
+	ConversionPose.SetComponentSpaceTransform(Tip, FTransform(FVector(35.0, 0.0, 0.0)));
+	FCSPose<FCompactPose>::ConvertComponentPosesToLocalPoses(MoveTemp(ConversionPose), LegacyPose);
+	LocalPose.CopyFromCompactPose(LegacyPose);
+	TestEqual(TEXT("Legacy edit reaches local native pose"), LocalPose.GetTransforms()[2].GetTranslation().X, 25.0f);
 #endif
 
 	TArray<FTransform3f> LayoutPose;
