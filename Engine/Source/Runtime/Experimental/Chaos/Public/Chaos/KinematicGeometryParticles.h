@@ -76,13 +76,13 @@ class TKinematicGeometryParticlesImp : public TGeometryParticlesImp<T, d, SimTyp
 		}
 		else
 		{
-			TArrayCollectionArray<TVector<FReal, d>> VDouble;
+			TArrayCollectionArray<TVector<FRealDouble, d>> VDouble;
 			VDouble.Resize(MV.Num());
 			for (int32 Index = 0; Index < MV.Num(); ++Index)
 			{
 				VDouble[Index] = MV[Index];
 			}
-			TArrayCollectionArray<TVector<FReal, d>> WDouble;
+			TArrayCollectionArray<TVector<FRealDouble, d>> WDouble;
 			WDouble.Resize(MW.Num());
 			for (int32 Index = 0; Index < MW.Num(); ++Index)
 			{

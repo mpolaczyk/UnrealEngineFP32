@@ -316,7 +316,7 @@ public:
 		if(Ar.CustomVer(FExternalPhysicsCustomObjectVersion::GUID) >= FExternalPhysicsCustomObjectVersion::KinematicCentersOfMass)
 		{
 			Ar << MCenterOfMass;
-			Ar << MRotationOfMass;
+			SerializeS24Array<TRotation<FRealDouble, d>>(Ar, MRotationOfMass);
 		}
 
 		Ar << MAcceleration << MAngularAcceleration << MLinearImpulseVelocity << MAngularImpulseVelocity;
@@ -326,14 +326,14 @@ public:
 		if (Ar.IsLoading() && Ar.CustomVer(FFortniteMainBranchObjectVersion::GUID) < FFortniteMainBranchObjectVersion::ChaosInertiaConvertedToVec3
 			&& Ar.CustomVer(FUE5ReleaseStreamObjectVersion::GUID) < FUE5ReleaseStreamObjectVersion::ChaosInertiaConvertedToVec3)
 		{
-			TArray<PMatrix<T, d, d>> IArray;
-			TArray<PMatrix<T, d, d>> InvIArray;
+			TArray<PMatrix<FRealDouble, d, d>> IArray;
+			TArray<PMatrix<FRealDouble, d, d>> InvIArray;
 			Ar << IArray << InvIArray;
 
 			for (int32 Idx = 0; Idx < IArray.Num(); ++Idx)
 			{
-				MI.Add(IArray[Idx].GetDiagonal());
-				MInvI.Add(InvIArray[Idx].GetDiagonal());
+				MI.Add(TVec3<FRealSingle>(IArray[Idx].GetDiagonal()));
+				MInvI.Add(TVec3<FRealSingle>(InvIArray[Idx].GetDiagonal()));
 			}
 		}
 		else
@@ -347,12 +347,14 @@ public:
 			MInvIConditioning[Index] = TVec3<FRealSingle>(1);
 		}
 		
-		Ar << MM << MInvM;
+		SerializeS24Array<FRealDouble>(Ar, MM);
+		SerializeS24Array<FRealDouble>(Ar, MInvM);
 
 		Ar.UsingCustomVersion(FExternalPhysicsCustomObjectVersion::GUID);
 		if (Ar.CustomVer(FExternalPhysicsCustomObjectVersion::GUID) >= FExternalPhysicsCustomObjectVersion::AddDampingToRigids)
 		{
-			Ar << MLinearEtherDrag << MAngularEtherDrag;
+			SerializeS24Array<FRealDouble>(Ar, MLinearEtherDrag);
+			SerializeS24Array<FRealDouble>(Ar, MAngularEtherDrag);
 		}
 
 		Ar << MCollisionParticles << LegacyData.MCollisionGroup << LegacyIslandIndex << LegacyData.MDisabled << LegacyData.MObjectState << MSleepType;
@@ -370,6 +372,38 @@ public:
 	UE_DEPRECATED(5.3, "No longer supported") int32& IslandIndex(const int32 Index) { static int32 Dummy = INDEX_NONE; return Dummy; }
 
 private:
+	// Preserve the double-runtime archive types without changing the particle arrays' runtime storage.
+	template<typename ArchiveType, typename RuntimeType>
+	static void SerializeS24Array(FChaosArchive& Ar, TArrayCollectionArray<RuntimeType>& Values)
+	{
+		if constexpr (std::is_same_v<ArchiveType, RuntimeType>)
+		{
+			Ar << Values;
+		}
+		else
+		{
+			TArrayCollectionArray<ArchiveType> ArchiveValues;
+			if (!Ar.IsLoading())
+			{
+				ArchiveValues.Reserve(Values.Num());
+				for (const RuntimeType& Value : Values)
+				{
+					ArchiveValues.Add(ArchiveType(Value));
+				}
+			}
+
+			Ar << ArchiveValues;
+			if (Ar.IsLoading() && !Ar.IsError())
+			{
+				Values.Resize(ArchiveValues.Num());
+				for (int32 Index = 0; Index < ArchiveValues.Num(); ++Index)
+				{
+					Values[Index] = RuntimeType(ArchiveValues[Index]);
+				}
+			}
+		}
+	}
+
 	// Used during serialization to avoid bumping the file version as we switch to aggregated strunctures like FRigidParticleCoreData.
 	// Note: Only serialized data is needed here and not all data is serialized so some elements in the aggregates are not represented.
 	struct FLegacyData

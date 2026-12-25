@@ -19,6 +19,7 @@
 #include "Chaos/ChaosPerfTest.h"
 #include "Chaos/HeightField.h"
 #include "Misc/Paths.h"
+#include "Misc/Base64.h"
 #include "HAL/FileManager.h"
 #include "Chaos/BoundingVolumeHierarchy.h"
 namespace
@@ -420,6 +421,157 @@ namespace ChaosTest
 			EXPECT_EQ(TestParticles.Acceleration(1), Particles.Acceleration(1));
 			EXPECT_EQ(TestParticles.GetX(0), Particles.GetX(0));
 			EXPECT_EQ(TestParticles.GetX(1), Particles.GetX(1));
+		}
+	}
+
+	namespace
+	{
+		template<typename T>
+		TArray<uint8> RoundTripPositionArray()
+		{
+			TParticles<T, 3> Original;
+			Original.AddParticles(2);
+			Original.SetX(0, TVector<T, 3>(T(1.1), T(-2.5), T(3.75)));
+			Original.SetX(1, TVector<T, 3>(T(-4.5), T(5.25), T(-6.75)));
+
+			TArray<uint8> S24Data;
+			TArrayCollectionArray<TVector<T, 3>> Positions;
+			{
+				FMemoryWriter Writer(S24Data);
+				bool bSerialize = true;
+				Positions.Resize(2);
+				Positions[0] = Original.GetX(0);
+				Positions[1] = Original.GetX(1);
+				Writer << bSerialize << Positions;
+			}
+
+			TArray<uint8> Data;
+			{
+				FMemoryWriter Writer(Data);
+				Original.Serialize(Writer);
+			}
+			EXPECT_EQ(Data, S24Data);
+			EXPECT_EQ(Original.GetX(0), Positions[0]);
+			EXPECT_EQ(Original.GetX(1), Positions[1]);
+
+			TParticles<T, 3> Loaded;
+			{
+				FMemoryReader Reader(Data);
+				Loaded.Serialize(Reader);
+				EXPECT_EQ(Reader.Tell(), Reader.TotalSize());
+			}
+
+			const TVector<T, 3> ExpectedPosition = TVector<T, 3>(TVector<FRealSingle, 3>(Original.GetX(0)));
+			EXPECT_EQ(Loaded.GetX(0), ExpectedPosition);
+			EXPECT_EQ(Loaded.GetX(1), Original.GetX(1));
+			return Data;
+		}
+
+		// Captured from the unchanged S24 double-runtime serializers before adding the float bridge.
+		constexpr ANSICHAR S24Version49[] =
+			"AQAAAAIAAAAAAKA/AAAgwAAAcEAAABBAAABgwAAAmEACAAAAAAAAAAAAAAACAAAAAAAAAAAAwD8AAAAAAADQPwAAAAAAANg/AAAAAAAA4D8AAAAAAADAPwAAAAAAANA/AAAAAAAA2D8AAAAAAADgPwIAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAIAAAAAAKC/AAAgwAAAcMAAAKA/AAAgQAAAcEAAABDAAABgwAAAmMAAABBAAABgQAAAmEACAAAAAACAPgAAYMAAADBAAAAQQAAAwL8AAJhAAACgPwAAkMAAAHBAAABQQAAAIMAAALhAAgAAAAEAAAABAAAAAgAAAAAAAAACAAAAAACAPgAAAD8AAEA/AACgPwAAwD8AAOA/AgAAAAAAgL4AAAC/AABAvwAAoL8AAMC/AADgvwIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAgAAAAAAoD8AACDAAABwQAAAEEAAAGDAAACYQAIAAAAAAAAAAADAPwAAAAAAANA/AAAAAAAA2D8AAAAAAADgPwAAAAAAAMA/AAAAAAAA0D8AAAAAAADYPwAAAAAAAOA/AgAAAAAAgD4AAAA/AABAPwAAoD8AAMA/AADgPwIAAAAAAIC+AAAAvwAAQL8AAKC/AADAvwAA4L8CAAAAAAAAPwAAgD8AAMA/AAAgQAAAQEAAAGBAAgAAAAAAAL8AAIC/AADAvwAAIMAAAEDAAABgwAIAAAAAAABAAACAQAAAAEEAAABAAACAQAAAAEECAAAAAAAAPwAAgD4AAAA+AAAAPwAAgD4AAAA+AgAAAAAAAAAAAABAAAAAAAAACEACAAAAAAAAAAAA4D8AAAAAAADYPwIAAAAAAAAAAADAPwAAAAAAAPI/AgAAAAAAAAAAANA/AAAAAAAA9D8CAAAAAAAAAAAAAAACAAAA//////////8CAAAAAAAAAAAAAAACAAAAAAAAAAAAAAACAAAAAAACAAAAAAACAAAAAADgPwAAAMAAAIhAAAAwQAAAQMAAAKhAAgAAAAAAAAAAAMA/AAAAAAAA0D8AAAAAAADYPwAAAAAAAOA/AAAAAAAAwD8AAAAAAADQPwAAAAAAANg/AAAAAAAA4D8CAAAAAACAPgAAAD8AAEA/AACgPwAAwD8AAOA/AgAAAAAAgL4AAAC/AABAvwAAoL8AAMC/AADgvw==";
+		constexpr ANSICHAR S24Version50[] =
+			"AQAAAAIAAAAAAKA/AAAgwAAAcEAAABBAAABgwAAAmEACAAAAAAAAAAAAAAACAAAAAAAAPgAAgD4AAMA+AAAAPwAAAD4AAIA+AADAPgAAAD8CAAAAAAAAAAAAAAACAAAAAAAAAAAAAAACAAAAAACgvwAAIMAAAHDAAACgPwAAIEAAAHBAAAAQwAAAYMAAAJjAAAAQQAAAYEAAAJhAAgAAAAAAgD4AAGDAAAAwQAAAEEAAAMC/AACYQAAAoD8AAJDAAABwQAAAUEAAACDAAAC4QAIAAAABAAAAAQAAAAIAAAAAAAAAAgAAAAAAgD4AAAA/AABAPwAAoD8AAMA/AADgPwIAAAAAAIC+AAAAvwAAQL8AAKC/AADAvwAA4L8CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAIAAAAAAKA/AAAgwAAAcEAAABBAAABgwAAAmEACAAAAAAAAAAAAwD8AAAAAAADQPwAAAAAAANg/AAAAAAAA4D8AAAAAAADAPwAAAAAAANA/AAAAAAAA2D8AAAAAAADgPwIAAAAAAIA+AAAAPwAAQD8AAKA/AADAPwAA4D8CAAAAAACAvgAAAL8AAEC/AACgvwAAwL8AAOC/AgAAAAAAAD8AAIA/AADAPwAAIEAAAEBAAABgQAIAAAAAAAC/AACAvwAAwL8AACDAAABAwAAAYMACAAAAAAAAQAAAgEAAAABBAAAAQAAAgEAAAABBAgAAAAAAAD8AAIA+AAAAPgAAAD8AAIA+AAAAPgIAAAAAAAAAAAAAQAAAAAAAAAhAAgAAAAAAAAAAAOA/AAAAAAAA2D8CAAAAAAAAAAAAwD8AAAAAAADyPwIAAAAAAAAAAADQPwAAAAAAAPQ/AgAAAAAAAAAAAAAAAgAAAP//////////AgAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAgAAAAAAAgAAAAAAAgAAAAAA4D8AAADAAACIQAAAMEAAAEDAAACoQAIAAAAAAAA+AACAPgAAwD4AAAA/AAAAPgAAgD4AAMA+AAAAPwIAAAAAAIA+AAAAPwAAQD8AAKA/AADAPwAA4D8CAAAAAACAvgAAAL8AAEC/AACgvwAAwL8AAOC/";
+
+		template<typename T>
+		void RoundTripRigidParticleArchive(const int32 Version, const TArray<uint8>& S24Data)
+		{
+			constexpr int32 ParticleCount = 2;
+			TPBDRigidParticles<T, 3> Original;
+			Original.AddParticles(ParticleCount);
+
+			for (int32 Index = 0; Index < ParticleCount; ++Index)
+			{
+				const T Offset = static_cast<T>(Index);
+				const TVector<T, 3> Position(T(1.25) + Offset, T(-2.5) - Offset, T(3.75) + Offset);
+				const TVector<T, 3> Velocity(T(0.25) + Offset, T(0.5) + Offset, T(0.75) + Offset);
+				const TRotation<T, 3> Rotation = TRotation<T, 3>::FromElements(T(0.125), T(0.25), T(0.375), T(0.5));
+
+				Original.SetX(Index, Position);
+				Original.SetP(Index, Position + TVector<T, 3>(T(0.5)));
+				Original.SetR(Index, Rotation);
+				Original.SetV(Index, Velocity);
+				Original.SetW(Index, -Velocity);
+				Original.SetQ(Index, Rotation);
+				Original.SetPreV(Index, Velocity);
+				Original.SetPreW(Index, -Velocity);
+				Original.CenterOfMass(Index) = Position;
+				Original.RotationOfMass(Index) = Rotation;
+				Original.Acceleration(Index) = Velocity;
+				Original.AngularAcceleration(Index) = -Velocity;
+				Original.LinearImpulseVelocity(Index) = Velocity * T(2);
+				Original.AngularImpulseVelocity(Index) = -Velocity * T(2);
+				Original.I(Index) = TVec3<FRealSingle>(2, 4, 8);
+				Original.InvI(Index) = TVec3<FRealSingle>(0.5f, 0.25f, 0.125f);
+				Original.M(Index) = T(2) + Offset;
+				Original.InvM(Index) = T(0.5) - Offset * T(0.125);
+				Original.LinearEtherDrag(Index) = T(0.125) + Offset;
+				Original.AngularEtherDrag(Index) = T(0.25) + Offset;
+				Original.AllLocalBounds()[Index] = TAABB<T, 3>(-Position.GetAbs(), Position.GetAbs());
+				Original.AllWorldSpaceInflatedBounds()[Index] = TAABB<T, 3>(Position - TVector<T, 3>(T(1)), Position + TVector<T, 3>(T(1)));
+				Original.AllHasBounds()[Index] = true;
+				Original.SleepType(Index) = ESleepType::MaterialSleep;
+			}
+
+			TPBDRigidParticles<T, 3> Loaded;
+			{
+				FMemoryReader RawReader(S24Data);
+				RawReader.SetCustomVersions(FCurrentCustomVersions::GetAll());
+				RawReader.SetCustomVersion(FUE5ReleaseStreamObjectVersion::GUID, Version, FName(TEXT("UE5ReleaseStream")));
+				FChaosArchive Reader(RawReader);
+				Loaded.Serialize(Reader);
+				ASSERT_FALSE(Reader.IsError());
+				ASSERT_EQ(RawReader.Tell(), RawReader.TotalSize());
+			}
+
+			ASSERT_EQ(Loaded.Size(), ParticleCount);
+			for (int32 Index = 0; Index < ParticleCount; ++Index)
+			{
+				EXPECT_EQ(Loaded.GetX(Index), Original.GetX(Index));
+				EXPECT_EQ(Loaded.GetP(Index), Original.GetP(Index));
+				EXPECT_EQ(Loaded.GetR(Index), Original.GetR(Index));
+				EXPECT_EQ(Loaded.GetV(Index), Original.GetV(Index));
+				EXPECT_EQ(Loaded.GetW(Index), Original.GetW(Index));
+				EXPECT_EQ(Loaded.GetQ(Index), Original.GetQ(Index));
+				EXPECT_EQ(Loaded.GetPreV(Index), Original.GetPreV(Index));
+				EXPECT_EQ(Loaded.GetPreW(Index), Original.GetPreW(Index));
+				EXPECT_EQ(Loaded.RotationOfMass(Index), Original.RotationOfMass(Index));
+				EXPECT_EQ(Loaded.M(Index), Original.M(Index));
+				EXPECT_EQ(Loaded.InvM(Index), Original.InvM(Index));
+				EXPECT_EQ(Loaded.LinearEtherDrag(Index), Original.LinearEtherDrag(Index));
+				EXPECT_EQ(Loaded.AngularEtherDrag(Index), Original.AngularEtherDrag(Index));
+			}
+
+			TArray<uint8> Data;
+			{
+				FMemoryWriter RawWriter(Data);
+				RawWriter.SetCustomVersions(FCurrentCustomVersions::GetAll());
+				RawWriter.SetCustomVersion(FUE5ReleaseStreamObjectVersion::GUID, Version, FName(TEXT("UE5ReleaseStream")));
+				RawWriter.SetShouldSkipUpdateCustomVersion(true);
+				FChaosArchive Writer(RawWriter);
+				Loaded.Serialize(Writer);
+				ASSERT_FALSE(Writer.IsError());
+			}
+			EXPECT_EQ(Data, S24Data);
+		}
+
+	}
+
+	void ParticlePrecisionSerialization()
+	{
+		const TArray<uint8> DoublePositions = RoundTripPositionArray<FRealDouble>();
+		const TArray<uint8> SinglePositions = RoundTripPositionArray<FRealSingle>();
+		ASSERT_EQ(DoublePositions.Num(), SinglePositions.Num());
+		EXPECT_EQ(FMemory::Memcmp(DoublePositions.GetData(), SinglePositions.GetData(), DoublePositions.Num()), 0);
+
+		for (const int32 Version : {49, 50})
+		{
+			SCOPED_TRACE(Version);
+			TArray<uint8> S24Data;
+			ASSERT_TRUE(FBase64::Decode(ANSI_TO_TCHAR(Version == 49 ? S24Version49 : S24Version50), S24Data));
+			ASSERT_EQ(S24Data.Num(), Version == 49 ? 940 : 876);
+			RoundTripRigidParticleArchive<FRealDouble>(Version, S24Data);
+			RoundTripRigidParticleArchive<FRealSingle>(Version, S24Data);
 		}
 	}
 

@@ -101,11 +101,11 @@ namespace Chaos
 			}
 			else
 			{
-				TArrayCollectionArray<TRotation<FReal, d>> RDouble;
+				TArrayCollectionArray<TRotation<FRealDouble, d>> RDouble;
 				RDouble.Resize(MR.Num());
 				for (int32 Index = 0; Index < MR.Num(); ++Index)
 				{
-					RDouble[Index] = TRotation<FReal, d >(MR[Index]);
+					RDouble[Index] = TRotation<FRealDouble, d >(MR[Index]);
 				}
 
 				Ar << RDouble;

@@ -411,7 +411,7 @@ FChaosArchive& operator<<(FChaosArchive& Ar, TArray<T, TAllocator>& Array)
 	return Ar;
 }
 
-FORCEINLINE FChaosArchive& operator<<(FChaosArchive& Ar, Chaos::FReal& Real)
+FORCEINLINE FChaosArchive& operator<<(FChaosArchive& Ar, Chaos::FRealDouble& Real)
 {
 	// we need to check if we are storing doubles or floats
 	if (Ar.UEVer() >= EUnrealEngineObjectUE5Version::LARGE_WORLD_COORDINATES)
@@ -423,11 +423,11 @@ FORCEINLINE FChaosArchive& operator<<(FChaosArchive& Ar, Chaos::FReal& Real)
 	{
 		// in that case data is stored as float and we need to read it as such		
 		//ensure(Ar.IsLoading()); // this case should normally only happening when reading 
-		FRealSingle RealSingle = (FRealSingle)Real; 
+		FRealSingle RealSingle = Ar.IsLoading() ? 0.0f : static_cast<FRealSingle>(Real);
 		operator<<((FArchive&)Ar, RealSingle);
 		if(Ar.IsLoading())
 		{
-			Real = (FReal)RealSingle;
+			Real = static_cast<FRealDouble>(RealSingle);
 		}
 	}
 	return Ar;

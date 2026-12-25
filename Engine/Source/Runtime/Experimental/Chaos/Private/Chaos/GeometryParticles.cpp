@@ -126,7 +126,9 @@ namespace Chaos
 		Ar << SerializableGeometryParticles;
 	}
 
-	template class TGeometryParticlesImp<FReal, 3, EGeometryParticlesSimType::RigidBodySim>;
+	template class TGeometryParticlesImp<FRealDouble, 3, EGeometryParticlesSimType::RigidBodySim>;
+	template void TGeometryParticlesImp<FRealSingle, 3, EGeometryParticlesSimType::RigidBodySim>::UpdateShapesArray(int32);
+	template void TGeometryParticlesImp<FRealSingle, 3, EGeometryParticlesSimType::RigidBodySim>::SerializeGeometryParticleHelper(FChaosArchive&, TGeometryParticlesImp<FRealSingle, 3, EGeometryParticlesSimType::RigidBodySim>*);
 	template class TGeometryParticlesImp<FRealSingle, 3, EGeometryParticlesSimType::Other>;
 	template class TGeometryParticlesImp<FRealDouble, 3, EGeometryParticlesSimType::Other>;
 }

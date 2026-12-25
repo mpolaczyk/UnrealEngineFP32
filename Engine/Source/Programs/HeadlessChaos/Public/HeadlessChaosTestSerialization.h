@@ -24,6 +24,8 @@ namespace ChaosTest {
 
 	void RigidParticlesSerialization();
 
+	void ParticlePrecisionSerialization();
+
 	void BVHParticlesSerialization();
 
 	void GeometryCollectionSerialization();

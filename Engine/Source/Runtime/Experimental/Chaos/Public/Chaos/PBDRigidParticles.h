@@ -233,23 +233,23 @@ class TPBDRigidParticles : public TRigidParticles<T, d>
 		}
 		else
 		{
-			TArrayCollectionArray<TRotation<FReal, d>> QDouble;
+			TArrayCollectionArray<TRotation<FRealDouble, d>> QDouble;
 			QDouble.Resize(MQ.Num());
 			for (int32 Index = 0; Index < MQ.Num(); ++Index)
 			{
-				QDouble[Index] = TRotation<FReal, d >(MQ[Index]);
+				QDouble[Index] = TRotation<FRealDouble, d >(MQ[Index]);
 			}
-			TArrayCollectionArray<TVector<FReal, d>> PreVDouble;
+			TArrayCollectionArray<TVector<FRealDouble, d>> PreVDouble;
 			PreVDouble.Resize(MPreV.Num());
 			for (int32 Index = 0; Index < MPreV.Num(); ++Index)
 			{
-				PreVDouble[Index] = TVector<FReal, d >(MPreV[Index]);
+				PreVDouble[Index] = TVector<FRealDouble, d >(MPreV[Index]);
 			}
-			TArrayCollectionArray<TVector<FReal, d>> PreWDouble;
+			TArrayCollectionArray<TVector<FRealDouble, d>> PreWDouble;
 			PreWDouble.Resize(MPreW.Num());
 			for (int32 Index = 0; Index < MPreW.Num(); ++Index)
 			{
-				PreWDouble[Index] = TVector<FReal, d >(MPreW[Index]);
+				PreWDouble[Index] = TVector<FRealDouble, d >(MPreW[Index]);
 			}
 
 			Ar << QDouble << PreVDouble << PreWDouble;

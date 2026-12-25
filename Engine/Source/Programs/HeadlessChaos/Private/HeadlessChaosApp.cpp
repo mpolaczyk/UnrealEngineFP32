@@ -148,6 +148,10 @@ TEST(SerializationTests, Serialization) {
 	SUCCEED();
 }
 
+TEST(SerializationTests, ParticlePrecisionSerialization) {
+	ChaosTest::ParticlePrecisionSerialization();
+}
+
 TEST(BroadphaseTests, Broadphase) {
 	ChaosTest::BPPerfTest();
 	//ChaosTest::SpatialAccelerationDirtyAndGlobalQueryStrestTest();
