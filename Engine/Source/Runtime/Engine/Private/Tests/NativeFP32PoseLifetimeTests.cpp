@@ -19,6 +19,7 @@ static_assert(alignof(FTransform3f) >= 16, "Native FP32 pose atom alignment must
 #include "Animation/AnimationPoseData.h"
 #include "Animation/Skeleton.h"
 #include "AnimationRuntime.h"
+#include "Engine/SkeletalMesh.h"
 #include "ReferenceSkeleton.h"
 #endif
 
@@ -158,6 +159,31 @@ bool FNativeFP32PoseLifetimeTest::RunTest(const FString& Parameters)
 	FCSPose<FCompactPose>::ConvertComponentPosesToLocalPoses(MoveTemp(ConversionPose), LegacyPose);
 	LocalPose.CopyFromCompactPose(LegacyPose);
 	TestEqual(TEXT("Legacy edit reaches local native pose"), LocalPose.GetTransforms()[2].GetTranslation().X, 25.0f);
+
+	USkeletalMesh* Mesh = NewObject<USkeletalMesh>();
+	Mesh->SetSkeleton(ConversionSkeleton);
+	Mesh->SetRefSkeleton(ConversionSkeleton->GetReferenceSkeleton());
+	const TArray<FTransform>& LocalBones = Mesh->GetRefSkeleton().GetRefBonePose();
+	const FTransform Sentinel(FVector(-123.0, 0.0, 0.0));
+	for (const TArray<FBoneIndexType>& Required : { TArray<FBoneIndexType>{0, 1, 2}, TArray<FBoneIndexType>{0, 1}, TArray<FBoneIndexType>{} })
+	{
+		TArray<FTransform> LegacyOutput;
+		LegacyOutput.Init(Sentinel, 3);
+		TArray<FTransform3f> NativeInput, NativeOutput;
+		NativeInput.SetNumUninitialized(3);
+		NativeInput[0] = FTransform3f(LocalBones[0]);
+		for (FBoneIndexType Index : Required)
+		{
+			NativeInput[Index] = FTransform3f(LocalBones[Index]);
+		}
+		NativeOutput.Init(FTransform3f(Sentinel), 3);
+		Mesh->FillComponentSpaceTransforms(LocalBones, Required, LegacyOutput);
+		Mesh->FillComponentSpaceTransforms(NativeInput, Required, NativeOutput);
+		for (int32 Index = 0; Index < 3; ++Index)
+		{
+			TestTrue(TEXT("Native fill matches legacy including untouched bones"), FTransform(NativeOutput[Index]).Equals(LegacyOutput[Index]));
+		}
+	}
 #endif
 
 	TArray<FTransform3f> LayoutPose;

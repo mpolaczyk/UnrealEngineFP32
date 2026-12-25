@@ -2589,22 +2589,28 @@ void USkeletalMeshComponent::PerformAnimationProcessing(const USkeletalMesh* InS
 		}
 
 		// Fill SpaceBases from LocalAtoms
-		InSkeletalMesh->FillComponentSpaceTransforms(OutBoneSpaceTransforms, FillComponentSpaceTransformsRequiredBones, OutSpaceBases);
-
 #if UE_FP32_ANIMATION
+		// An empty required list still writes the root in the legacy fill.
+		if (FillComponentSpaceTransformsRequiredBones.IsEmpty())
+		{
+			InSkeletalMesh->FillComponentSpaceTransforms(OutBoneSpaceTransforms, FillComponentSpaceTransformsRequiredBones, OutSpaceBases);
+			return;
+		}
 		TArray<FTransform3f> NativeBoneSpaceTransforms;
 		NativeBoneSpaceTransforms.SetNumUninitialized(OutBoneSpaceTransforms.Num());
-		for (int32 BoneIndex = 0; BoneIndex < OutBoneSpaceTransforms.Num(); ++BoneIndex)
+		for (const FBoneIndexType BoneIndex : FillComponentSpaceTransformsRequiredBones)
 		{
 			NativeBoneSpaceTransforms[BoneIndex] = FTransform3f(OutBoneSpaceTransforms[BoneIndex]);
 		}
 		TArray<FTransform3f> NativeComponentSpaceTransforms;
 		NativeComponentSpaceTransforms.SetNumUninitialized(OutSpaceBases.Num());
 		InSkeletalMesh->FillComponentSpaceTransforms(NativeBoneSpaceTransforms, FillComponentSpaceTransformsRequiredBones, NativeComponentSpaceTransforms);
-		for (int32 BoneIndex = 0; BoneIndex < OutSpaceBases.Num(); ++BoneIndex)
+		for (const FBoneIndexType BoneIndex : FillComponentSpaceTransformsRequiredBones)
 		{
 			OutSpaceBases[BoneIndex] = FTransform(NativeComponentSpaceTransforms[BoneIndex]);
 		}
+#else
+		InSkeletalMesh->FillComponentSpaceTransforms(OutBoneSpaceTransforms, FillComponentSpaceTransformsRequiredBones, OutSpaceBases);
 #endif
 	}
 }

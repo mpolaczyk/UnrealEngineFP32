@@ -556,21 +556,37 @@ void USkinnedAsset::FillComponentSpaceTransforms(const TArray<FTransform3f>& InB
 												 TArray<FTransform3f>& OutComponentSpaceTransforms) const
 {
 	const int32 NumBones = InBoneSpaceTransforms.Num();
-	checkf(GetRefSkeleton().GetNum() == NumBones, TEXT("RefSkeleton bone count mismatches native FP32 input"));
-	checkf(GetRefSkeleton().GetNum() == OutComponentSpaceTransforms.Num(), TEXT("RefSkeleton bone count mismatches native FP32 output"));
+	checkf(GetRefSkeleton().GetNum() == NumBones, TEXT("RefSkeleton bone count (%d) mismatches native FP32 input (%d): %s"), GetRefSkeleton().GetNum(), NumBones, *GetPathName());
+	checkf(GetRefSkeleton().GetNum() == OutComponentSpaceTransforms.Num(), TEXT("RefSkeleton bone count (%d) mismatches native FP32 output (%d): %s"), GetRefSkeleton().GetNum(), OutComponentSpaceTransforms.Num(), *GetPathName());
 	if (NumBones == 0)
 	{
 		return;
 	}
 
+	checkf(InFillComponentSpaceTransformsRequiredBones.Num() == 0 || InFillComponentSpaceTransformsRequiredBones[0] == 0,
+		TEXT("Native FP32 component-space required bones must start with root bone"));
 	OutComponentSpaceTransforms[0] = InBoneSpaceTransforms[0];
+#if DO_GUARD_SLOW
+	TArray<uint8, TInlineAllocator<256>> BoneProcessed;
+	BoneProcessed.AddZeroed(NumBones);
+	BoneProcessed[0] = 1;
+#endif
 	for (int32 i = 1; i < InFillComponentSpaceTransformsRequiredBones.Num(); ++i)
 	{
 		const int32 BoneIndex = InFillComponentSpaceTransformsRequiredBones[i];
+		checkf(BoneIndex >= 0 && BoneIndex < NumBones,
+			TEXT("Native FP32 component-space required bone index %d is outside the pose"), BoneIndex);
 		const int32 ParentIndex = GetRefSkeleton().GetParentIndex(BoneIndex);
-		check(ParentIndex != INDEX_NONE);
+		checkf(ParentIndex >= 0 && ParentIndex < BoneIndex,
+			TEXT("Native FP32 component-space hierarchy is not parent-before-child: bone %d parent %d"), BoneIndex, ParentIndex);
+#if DO_GUARD_SLOW
+		checkSlow(BoneProcessed[ParentIndex] == 1);
+		BoneProcessed[BoneIndex] = 1;
+#endif
 		OutComponentSpaceTransforms[BoneIndex] = InBoneSpaceTransforms[BoneIndex] * OutComponentSpaceTransforms[ParentIndex];
 		OutComponentSpaceTransforms[BoneIndex].NormalizeRotation();
+		checkSlow(OutComponentSpaceTransforms[BoneIndex].IsRotationNormalized());
+		checkSlow(!OutComponentSpaceTransforms[BoneIndex].ContainsNaN());
 	}
 }
 
