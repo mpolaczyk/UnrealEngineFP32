@@ -2540,8 +2540,8 @@ void UGeometryCollectionComponent::UpdateRepStateAndDynamicData()
 							{
 								FGeometryCollectionRepStateData::FReleasedData& Data = LocalRepStateData.ReleasedData.AddDefaulted_GetRef();
 								Data.TransformIndex = TransformIndex;
-								Data.LinearVelocity = ParticleHandle->GetV();
-								Data.AngularVelocityInDegreesPerSecond = FMath::RadiansToDegrees(ParticleHandle->GetW());
+								Data.LinearVelocity = FVector(ParticleHandle->GetV());
+								Data.AngularVelocityInDegreesPerSecond = FVector(FMath::RadiansToDegrees(ParticleHandle->GetW()));
 							}
 						}
 
@@ -2580,10 +2580,10 @@ void UGeometryCollectionComponent::UpdateRepStateAndDynamicData()
 				FGeometryCollectionRepDynamicData::FClusterData& Data = LocalRepDynamicData.ClusterData.AddDefaulted_GetRef();
 				Data.TransformIndex = Root.TransformIndex;
 				Data.bIsInternalCluster = Root.Handle->InternalCluster();
-				Data.Position = Root.Handle->GetX();
-				Data.EulerRotation = Root.Handle->GetR().Rotator().Euler();
-				Data.LinearVelocity = Root.Handle->GetV();
-				Data.AngularVelocityInDegreesPerSecond = FMath::RadiansToDegrees(Root.Handle->GetW());
+				Data.Position = FVector(Root.Handle->GetX());
+				Data.EulerRotation = FVector(Root.Handle->GetR().Rotator().Euler());
+				Data.LinearVelocity = FVector(Root.Handle->GetV());
+				Data.AngularVelocityInDegreesPerSecond = FVector(FMath::RadiansToDegrees(Root.Handle->GetW()));
 				Data.LastUpdatedVersion = LocalRepDynamicData.Version + 1;
 			}
 

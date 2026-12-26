@@ -269,20 +269,47 @@ namespace Chaos
 	static FMatrix GetLocalSpaceToWorld(const ::Chaos::FClothingSimulationSolver& Solver)
 	{
 		return FMatrix(
-			FVector(Solver.GetLocalSpaceScale(), 0., 0.),
-			FVector(0., Solver.GetLocalSpaceScale(), 0.),
-			FVector(0., 0., Solver.GetLocalSpaceScale()),
-			Solver.GetLocalSpaceLocation());
+			FVector(static_cast<float>(Solver.GetLocalSpaceScale()), 0.f, 0.f),
+			FVector(0.f, static_cast<float>(Solver.GetLocalSpaceScale()), 0.f),
+			FVector(0.f, 0.f, static_cast<float>(Solver.GetLocalSpaceScale())),
+			FVector(
+				static_cast<float>(Solver.GetLocalSpaceLocation().X),
+				static_cast<float>(Solver.GetLocalSpaceLocation().Y),
+				static_cast<float>(Solver.GetLocalSpaceLocation().Z)));
 	}
 
-	static FVector GetWorldPosition(const ::Chaos::FClothingSimulationSolver& Solver, const ::Chaos::Softs::FSolverVec3& SolverPosition)
+	static FVector3d GetWorldPosition(const ::Chaos::FClothingSimulationSolver& Solver, const ::Chaos::Softs::FSolverVec3& SolverPosition)
 	{
-		return FVector(SolverPosition) * Solver.GetLocalSpaceScale() + Solver.GetLocalSpaceLocation();
+		const double Scale = static_cast<double>(Solver.GetLocalSpaceScale());
+		return FVector3d(
+			static_cast<double>(SolverPosition.X) * Scale + static_cast<double>(Solver.GetLocalSpaceLocation().X),
+			static_cast<double>(SolverPosition.Y) * Scale + static_cast<double>(Solver.GetLocalSpaceLocation().Y),
+			static_cast<double>(SolverPosition.Z) * Scale + static_cast<double>(Solver.GetLocalSpaceLocation().Z));
 	}
 
-	static FVector GetWorldVector(const ::Chaos::FClothingSimulationSolver& Solver, const ::Chaos::Softs::FSolverVec3& SolverVector)
+	static FVector3d GetWorldVector(const ::Chaos::FClothingSimulationSolver& Solver, const ::Chaos::Softs::FSolverVec3& SolverVector)
 	{
-		return FVector(SolverVector) * Solver.GetLocalSpaceScale();
+		const double Scale = static_cast<double>(Solver.GetLocalSpaceScale());
+		return FVector3d(
+			static_cast<double>(SolverVector.X) * Scale,
+			static_cast<double>(SolverVector.Y) * Scale,
+			static_cast<double>(SolverVector.Z) * Scale);
+	}
+
+	static FVector3d ToUEVector(const FVec3& Vector)
+	{
+		return FVector3d(
+			static_cast<double>(Vector.X),
+			static_cast<double>(Vector.Y),
+			static_cast<double>(Vector.Z));
+	}
+
+	static FVector ToUEPoint(const FVec3& Vector)
+	{
+		return FVector(
+			static_cast<double>(Vector.X),
+			static_cast<double>(Vector.Y),
+			static_cast<double>(Vector.Z));
 	}
 
 	static void DrawText(FCanvas* Canvas, const FSceneView* SceneView, const FVector& Pos, const FText& Text, const FLinearColor& Color, const float Scale = 1.f)
@@ -306,6 +333,11 @@ namespace Chaos
 		{
 			FDebugDrawQueue::GetInstance().DrawDebugString(Pos, Text.ToString(), nullptr, Color.ToFColor(true), KINDA_SMALL_NUMBER, true, 0.75f * Scale);
 		}
+	}
+
+	static void DrawText(FCanvas* Canvas, const FSceneView* SceneView, const FVec3& Pos, const FText& Text, const FLinearColor& Color, const float Scale)
+	{
+		DrawText(Canvas, SceneView, FVector(static_cast<double>(Pos.X), static_cast<double>(Pos.Y), static_cast<double>(Pos.Z)), Text, Color, Scale);
 	}
 
 #if WITH_EDITOR
@@ -671,7 +703,7 @@ namespace Chaos
 		}
 
 		// Draw local space
-		DrawText(Context.Canvas, Context.SceneView, Solver->GetLocalSpaceLocation() + FVec3(2.), LOCTEXT("SimulationSpace", "Simulation Space"), FLinearColor::White, 1.5f);
+		DrawText(Context.Canvas, Context.SceneView, ToUEVector(Solver->GetLocalSpaceLocation()) + FVector3d(2., 2., 2.), LOCTEXT("SimulationSpace", "Simulation Space"), FLinearColor::White, 1.5f);
 
 		// Draw reference spaces
 		for (const FClothingSimulationCloth* const Cloth : Solver->GetCloths())
@@ -683,7 +715,7 @@ namespace Chaos
 			}
 			const FRigidTransform3& ReferenceSpaceTransform = Cloth->GetReferenceSpaceTransform();
 			check(Cloth->GetMesh());
-			DrawText(Context.Canvas, Context.SceneView, ReferenceSpaceTransform.GetLocation() + FVec3(-2.), FText::FromName(Cloth->GetMesh()->GetReferenceBoneName()), FLinearColor::White, 1.5f);
+			DrawText(Context.Canvas, Context.SceneView, ToUEVector(ReferenceSpaceTransform.GetLocation()) + FVector3d(-2., -2., -2.), FText::FromName(Cloth->GetMesh()->GetReferenceBoneName()), FLinearColor::White, 1.5f);
 		}
 	}
 
@@ -707,6 +739,11 @@ namespace Chaos
 			PDI->DrawPoint(Pos, Color, Thickness, Chaos::Private::GetDepthPriority());
 		}
 #endif
+	}
+
+	static void DrawPoint(FPrimitiveDrawInterface* PDI, const FVec3& Pos, const FLinearColor& Color, const UMaterial* ClothMaterialVertex, const float Thickness = 1.f)
+	{
+		DrawPoint(PDI, FVector(static_cast<float>(Pos.X), static_cast<float>(Pos.Y), static_cast<float>(Pos.Z)), Color, ClothMaterialVertex, Thickness);
 	}
 
 	static void DrawLine(FPrimitiveDrawInterface* PDI, const FVector& Pos0, const FVector& Pos1, const FLinearColor& Color)
@@ -749,6 +786,14 @@ namespace Chaos
 		DrawLine(PDI, ArrowTransformMatrix.TransformPosition(FVector(ArrowLength, 0, 0)), ArrowTransformMatrix.TransformPosition(FVector(ArrowLength - ArrowSize, -ArrowSize, -ArrowSize)), Color);
 	}
 
+	static void DrawArrow(FPrimitiveDrawInterface* PDI, const FVec3& StartLocation, const FVec3& EndLocation, const FLinearColor& Color)
+	{
+		DrawArrow(PDI,
+			FVector(static_cast<float>(StartLocation.X), static_cast<float>(StartLocation.Y), static_cast<float>(StartLocation.Z)),
+			FVector(static_cast<float>(EndLocation.X), static_cast<float>(EndLocation.Y), static_cast<float>(EndLocation.Z)),
+			Color);
+	}
+
 	static void DrawArc(FPrimitiveDrawInterface* PDI, const FVector& Base, const FVector& X, const FVector& Y, ::Chaos::FReal MinAngle, float MaxAngle, ::Chaos::FReal Radius, const FLinearColor& Color)
 	{
 		static const int32 Sections = 10;
@@ -786,19 +831,34 @@ namespace Chaos
 #endif
 	}
 
-	static void DrawSphere(FPrimitiveDrawInterface* PDI, const ::Chaos::TSphere<::Chaos::FReal, 3>& Sphere, const FQuat& Rotation, const FVector& Position, const FReal Scale, const FLinearColor& Color, const FMaterialRenderProxy* SolidMaterial = nullptr)
+	static void DrawSphere(FPrimitiveDrawInterface* PDI, const FVec3& Center, const FQuat& Rotation, const FReal Radius, const FLinearColor& Color, const FMaterialRenderProxy* SolidMaterial = nullptr)
 	{
-		const FVec3 Center = Position + Rotation.RotateVector(Scale * FVec3(Sphere.GetCenterf()));
+		DrawSphere(PDI, FVector(static_cast<double>(Center.X), static_cast<double>(Center.Y), static_cast<double>(Center.Z)), Rotation, Radius, Color, SolidMaterial);
+	}
+
+	static void DrawSphere(FPrimitiveDrawInterface* PDI, const ::Chaos::TSphere<::Chaos::FReal, 3>& Sphere, const FQuat4d& Rotation, const FVector3d& Position, const FReal Scale, const FLinearColor& Color, const FMaterialRenderProxy* SolidMaterial = nullptr)
+	{
+		const FVector3d SphereCenter(static_cast<double>(Sphere.GetCenterf().X), static_cast<double>(Sphere.GetCenterf().Y), static_cast<double>(Sphere.GetCenterf().Z));
+		const FVector3d Center = Position + Rotation.RotateVector(static_cast<double>(Scale) * SphereCenter);
 		const FReal Radius = Sphere.GetRadiusf() * Scale;
 		DrawSphere(PDI, Center, Rotation, Radius, Color, SolidMaterial);
 	}
 
-	static void DrawBox(FPrimitiveDrawInterface* PDI, const ::Chaos::FAABB3& Box, const FQuat& Rotation, const FVector& Position, FReal Scale,  const FLinearColor& Color)
+	static void DrawBox(FPrimitiveDrawInterface* PDI, const ::Chaos::FAABB3& Box, const FQuat4d& Rotation, const FVector3d& Position, FReal Scale,  const FLinearColor& Color)
 	{
 		if (!PDI)
 		{
-			const FVec3 Center = Position + Rotation.RotateVector(Scale * Box.GetCenter());
-			FDebugDrawQueue::GetInstance().DrawDebugBox(Center, Scale * Box.Extents() * 0.5f, Rotation, Color.ToFColor(true), false, KINDA_SMALL_NUMBER, Chaos::Private::GetDepthPriority(), 0.f);
+			const FVector3d BoxCenter(static_cast<double>(Box.GetCenter().X), static_cast<double>(Box.GetCenter().Y), static_cast<double>(Box.GetCenter().Z));
+			const FVector3d Center = Position + Rotation.RotateVector(static_cast<double>(Scale) * BoxCenter);
+			FDebugDrawQueue::GetInstance().DrawDebugBox(
+				FVector(Center),
+				FVector(static_cast<double>(Scale) * Box.Extents().X * 0.5, static_cast<double>(Scale) * Box.Extents().Y * 0.5, static_cast<double>(Scale) * Box.Extents().Z * 0.5),
+				FQuat(Rotation),
+				Color.ToFColor(true),
+				false,
+				KINDA_SMALL_NUMBER,
+				Chaos::Private::GetDepthPriority(),
+				0.f);
 			return;
 		}
 #if WITH_EDITOR
@@ -807,14 +867,18 @@ namespace Chaos
 #endif
 	}
 
-	static void DrawCapsule(FPrimitiveDrawInterface* PDI, const ::Chaos::FCapsule& Capsule, const FQuat& Rotation, const FVector& Position, FReal Scale, const FLinearColor& Color)
+	static void DrawCapsule(FPrimitiveDrawInterface* PDI, const ::Chaos::FCapsule& Capsule, const FQuat4d& Rotation, const FVector3d& Position, FReal Scale, const FLinearColor& Color)
 	{
 		const FReal Radius = Scale * Capsule.GetRadiusf();
 		const FReal HalfHeight = Scale * Capsule.GetHeightf() * 0.5f + Radius;
-		const FVec3 Center = Position + Rotation.RotateVector(Scale * FVec3(Capsule.GetCenterf()));
+		const FVector3d CapsuleCenter(static_cast<double>(Capsule.GetCenterf().X), static_cast<double>(Capsule.GetCenterf().Y), static_cast<double>(Capsule.GetCenterf().Z));
+		const FVector3d Center = Position + Rotation.RotateVector(static_cast<double>(Scale) * CapsuleCenter);
 		if (!PDI)
 		{
-			const FQuat Orientation = FQuat::FindBetweenNormals(FVec3::UpVector, Capsule.GetAxis());
+			const FQuat4d Orientation = FQuat4d::FindBetweenNormals(FVector3d(0., 0., 1.), FVector3d(
+				static_cast<double>(Capsule.GetAxis().X),
+				static_cast<double>(Capsule.GetAxis().Y),
+				static_cast<double>(Capsule.GetAxis().Z)));
 			FDebugDrawQueue::GetInstance().DrawDebugCapsule(Center, HalfHeight, Radius, Rotation * Orientation, Color.ToFColor(true), false, KINDA_SMALL_NUMBER, Chaos::Private::GetDepthPriority(), 0.f);
 			return;
 		}
@@ -886,16 +950,18 @@ namespace Chaos
 		}
 	}
 
-	static void DrawTaperedCylinder(FPrimitiveDrawInterface* PDI, const ::Chaos::FTaperedCylinder& TaperedCylinder, const FQuat& Rotation, const FVector& Position, const FReal Scale, const FLinearColor& Color)
+	static void DrawTaperedCylinder(FPrimitiveDrawInterface* PDI, const ::Chaos::FTaperedCylinder& TaperedCylinder, const FQuat4d& Rotation, const FVector3d& Position, const FReal Scale, const FLinearColor& Color)
 	{
 		const FReal Radius1 = Scale * TaperedCylinder.GetRadius1();
 		const FReal Radius2 = Scale * TaperedCylinder.GetRadius2();
-		const FVector Position1 = Position + Rotation.RotateVector(Scale * TaperedCylinder.GetX1());
-		const FVector Position2 = Position + Rotation.RotateVector(Scale * TaperedCylinder.GetX2());
+		const FVector3d X1(static_cast<double>(TaperedCylinder.GetX1().X), static_cast<double>(TaperedCylinder.GetX1().Y), static_cast<double>(TaperedCylinder.GetX1().Z));
+		const FVector3d X2(static_cast<double>(TaperedCylinder.GetX2().X), static_cast<double>(TaperedCylinder.GetX2().Y), static_cast<double>(TaperedCylinder.GetX2().Z));
+		const FVector3d Position1 = Position + Rotation.RotateVector(static_cast<double>(Scale) * X1);
+		const FVector3d Position2 = Position + Rotation.RotateVector(static_cast<double>(Scale) * X2);
 		DrawTaperedCylinder(PDI, Position1, Position2, Radius1, Radius2, 12, Color);
 	}
 
-	static void DrawExtrudedTaperedCapsule(FPrimitiveDrawInterface* PDI, const ::Chaos::FExtrudedTaperedCapsule& TaperedCapsule, const FQuat& Rotation, const FVector& Position, const FReal Scale, const FLinearColor& Color)
+	static void DrawExtrudedTaperedCapsule(FPrimitiveDrawInterface* PDI, const ::Chaos::FExtrudedTaperedCapsule& TaperedCapsule, const FQuat4d& Rotation, const FVector3d& Position, const FReal Scale, const FLinearColor& Color)
 	{
 		const float ScaledHalfLength = TaperedCapsule.GetHalfLength() * Scale;
 		const float ScaledLength = 2.f * ScaledHalfLength;
@@ -1019,7 +1085,7 @@ namespace Chaos
 		}
 	}
 
-	static void DrawConvex(FPrimitiveDrawInterface* PDI, const ::Chaos::FConvex& Convex, const FQuat& Rotation, const FVector& Position, const FReal Scale, const FLinearColor& Color)
+	static void DrawConvex(FPrimitiveDrawInterface* PDI, const ::Chaos::FConvex& Convex, const FQuat4d& Rotation, const FVector3d& Position, const FReal Scale, const FLinearColor& Color)
 	{
 		const TArray<FConvex::FPlaneType>& Planes = Convex.GetFaces();
 		for (int32 PlaneIndex1 = 0; PlaneIndex1 < Planes.Num(); ++PlaneIndex1)
@@ -1096,7 +1162,7 @@ namespace Chaos
 		}
 	}
 
-	static void DrawSkinnedLevelSet(FPrimitiveDrawInterface* PDI, const TWeightedLatticeImplicitObject<FLevelSet>& SkinnedLevelSet, const FQuat& Rotation, const FVector& Position, const FReal Scale, const FMaterialRenderProxy* MaterialRenderProxy)
+	static void DrawSkinnedLevelSet(FPrimitiveDrawInterface* PDI, const TWeightedLatticeImplicitObject<FLevelSet>& SkinnedLevelSet, const FQuat4d& Rotation, const FVector3d& Position, const FReal Scale, const FMaterialRenderProxy* MaterialRenderProxy)
 	{
 #if WITH_EDITOR
 		if (PDI && MaterialRenderProxy)
@@ -1121,7 +1187,7 @@ namespace Chaos
 
 			if (Private::DrawSkinnedLattice)
 			{
-				const Chaos::TUniformGrid<double, 3>& LatticeGrid = SkinnedLevelSet.GetGrid();
+				const Chaos::TUniformGrid<Chaos::FReal, 3>& LatticeGrid = SkinnedLevelSet.GetGrid();
 				const Chaos::TArrayND<Chaos::FVec3, 3>& DeformedPoints = SkinnedLevelSet.GetDeformedPoints();
 				const Chaos::TArrayND<bool, 3>& EmptyCells = SkinnedLevelSet.GetEmptyCells();
 				const FColor LatticeColor = FColor::Cyan;
@@ -1389,7 +1455,7 @@ namespace Chaos
 						if (ShouldDrawParticle(ParticleIndex))
 						{
 							const FVector Pos0 = GetWorldPosition(*Solver, Positions[ParticleIndex]);
-							const FVector Pos1 = Pos0 + GravityVectorLengthMultiplier * GetWorldVector(*Solver, ExternalForces->GetScaledGravity(ParticleIndex));
+							const FVector Pos1 = Pos0 + GravityVectorLengthMultiplier * FVector(GetWorldVector(*Solver, ExternalForces->GetScaledGravity(ParticleIndex)));
 							DrawArrow(Context.PDI, Pos0, Pos1, FLinearColor::Red);
 						}
 					}
@@ -1397,16 +1463,22 @@ namespace Chaos
 				else
 				{
 					const FRigidTransform3& ReferenceSpaceTransform = Cloth->GetReferenceSpaceTransform();
-					const FVector Pos0 = ReferenceSpaceTransform.GetLocation();
-					const FVector Pos1 = Pos0 + GravityVectorLengthMultiplier * GetWorldVector(*Solver, ExternalForces->GetScaledGravity(0));
+					const FVector Pos0(
+						static_cast<double>(ReferenceSpaceTransform.GetLocation().X),
+						static_cast<double>(ReferenceSpaceTransform.GetLocation().Y),
+						static_cast<double>(ReferenceSpaceTransform.GetLocation().Z));
+					const FVector Pos1 = Pos0 + GravityVectorLengthMultiplier * FVector(GetWorldVector(*Solver, ExternalForces->GetScaledGravity(0)));
 					DrawArrow(Context.PDI, Pos0, Pos1, FLinearColor::Red);
 				}
 			}
 			else
 			{
 				const FRigidTransform3& ReferenceSpaceTransform = Cloth->GetReferenceSpaceTransform();
-				const FVector Pos0 = ReferenceSpaceTransform.GetLocation();
-				const FVector Pos1 = Pos0 + GravityVectorLengthMultiplier * GetWorldVector(*Solver, Cloth->GetGravity(Solver));
+				const FVector Pos0(
+					static_cast<double>(ReferenceSpaceTransform.GetLocation().X),
+					static_cast<double>(ReferenceSpaceTransform.GetLocation().Y),
+					static_cast<double>(ReferenceSpaceTransform.GetLocation().Z));
+				const FVector Pos1 = Pos0 + GravityVectorLengthMultiplier * FVector(GetWorldVector(*Solver, Cloth->GetGravity(Solver)));
 				DrawArrow(Context.PDI, Pos0, Pos1, FLinearColor::Red);
 			}
 		}
@@ -1723,7 +1795,7 @@ namespace Chaos
 					const FVector Pos1 = GetWorldPosition(*Solver, Positions[Edge[1] - Offset]);
 					const FLinearColor& Color = (Triangles.Num() > 1) ? ClosedEdgeColor : OpenedEdgeColor;
 
-					DrawLine(Context.PDI, Pos0, Pos1, Color);
+					DrawLine(Context.PDI, ToUEPoint(Pos0), ToUEPoint(Pos1), Color);
 				}
 			}
 		}
@@ -1913,7 +1985,7 @@ namespace Chaos
 					const FVec3 Pos0 = GetWorldPosition(*Solver, Positions[Index]);
 					const FVec3 Pos1 = Pos0 + GetWorldVector(*Solver, Velocities[Index]) / DefaultFPS;  // Velocity per frame if running at DefaultFPS
 
-					DrawLine(Context.PDI, Pos0, Pos1, bIsKinematic ? FLinearColor::Black : FLinearColor::Yellow);
+					DrawLine(Context.PDI, ToUEPoint(Pos0), ToUEPoint(Pos1), bIsKinematic ? FLinearColor::Black : FLinearColor::Yellow);
 				}
 			}
 		}
@@ -1956,15 +2028,15 @@ namespace Chaos
 						switch (Object->GetType())
 						{
 						case ImplicitObjectType::Sphere:
-							DrawSphere(Context.PDI, Object->GetObjectChecked<FSphere>(), Rotation, Position, Solver->GetLocalSpaceScale(), Color);
+							DrawSphere(Context.PDI, Object->GetObjectChecked<FSphere>(), FQuat4d(Rotation), ToUEVector(Position), Solver->GetLocalSpaceScale(), Color);
 							break;
 
 						case ImplicitObjectType::Box:
-							DrawBox(Context.PDI, Object->GetObjectChecked<TBox<FReal, 3>>().BoundingBox(), Rotation, Position, Solver->GetLocalSpaceScale(), Color);
+							DrawBox(Context.PDI, Object->GetObjectChecked<TBox<FReal, 3>>().BoundingBox(), FQuat4d(Rotation), ToUEVector(Position), Solver->GetLocalSpaceScale(), Color);
 							break;
 
 						case ImplicitObjectType::Capsule:
-							DrawCapsule(Context.PDI, Object->GetObjectChecked<FCapsule>(), Rotation, Position, Solver->GetLocalSpaceScale(), Color);
+							DrawCapsule(Context.PDI, Object->GetObjectChecked<FCapsule>(), FQuat4d(Rotation), ToUEVector(Position), Solver->GetLocalSpaceScale(), Color);
 							break;
 
 						case ImplicitObjectType::Union:  // Union only used as old style tapered capsules
@@ -1975,11 +2047,11 @@ namespace Chaos
 									switch (SubObject->GetType())
 									{
 									case ImplicitObjectType::Sphere:
-										DrawSphere(Context.PDI, SubObject->GetObjectChecked<FSphere>(), Rotation, Position, Solver->GetLocalSpaceScale(), Color);
+										DrawSphere(Context.PDI, SubObject->GetObjectChecked<FSphere>(), FQuat4d(Rotation), ToUEVector(Position), Solver->GetLocalSpaceScale(), Color);
 										break;
 
 									case ImplicitObjectType::TaperedCylinder:
-										DrawTaperedCylinder(Context.PDI, SubObject->GetObjectChecked<FTaperedCylinder>(), Rotation, Position, Solver->GetLocalSpaceScale(), Color);
+										DrawTaperedCylinder(Context.PDI, SubObject->GetObjectChecked<FTaperedCylinder>(), FQuat4d(Rotation), ToUEVector(Position), Solver->GetLocalSpaceScale(), Color);
 										break;
 
 									default:
@@ -1996,27 +2068,29 @@ namespace Chaos
 								const FVec3 X2 = TaperedCapsule.GetX2();
 								const FReal Radius1 = TaperedCapsule.GetRadius1();
 								const FReal Radius2 = TaperedCapsule.GetRadius2();
-								DrawSphere(Context.PDI, FSphere(X1, Radius1), Rotation, Position, Solver->GetLocalSpaceScale(), Color);
-								DrawSphere(Context.PDI, FSphere(X2, Radius2), Rotation, Position, Solver->GetLocalSpaceScale(), Color);
-								DrawTaperedCylinder(Context.PDI, FTaperedCylinder(X1, X2, Radius1, Radius2), Rotation, Position, Solver->GetLocalSpaceScale(), Color);
+								DrawSphere(Context.PDI, FSphere(X1, Radius1), FQuat4d(Rotation), ToUEVector(Position), Solver->GetLocalSpaceScale(), Color);
+								DrawSphere(Context.PDI, FSphere(X2, Radius2), FQuat4d(Rotation), ToUEVector(Position), Solver->GetLocalSpaceScale(), Color);
+								DrawTaperedCylinder(Context.PDI, FTaperedCylinder(X1, X2, Radius1, Radius2), FQuat4d(Rotation), ToUEVector(Position), Solver->GetLocalSpaceScale(), Color);
 								if (TaperedCapsule.IsOneSided())
 								{
 									const FVec3 Center = Position + Rotation.RotateVector(Solver->GetLocalSpaceScale() * .5 * (X1 + X2));
 									const FVec3 NormalEnd = Center + Rotation.RotateVector(Solver->GetLocalSpaceScale() * .5 * (Radius1 + Radius2) * TaperedCapsule.GetOneSidedPlaneNormal());
-									DrawLine(Context.PDI, Center, NormalEnd, Color);
+									DrawLine(Context.PDI, ToUEVector(Center), ToUEVector(NormalEnd), Color);
 								}
 							}
 							break;
 
 						case ImplicitObjectType::Convex:
-							DrawConvex(Context.PDI, Object->GetObjectChecked<FConvex>(), Rotation, Position, Solver->GetLocalSpaceScale(), Color);
+							DrawConvex(Context.PDI, Object->GetObjectChecked<FConvex>(), FQuat4d(Rotation), ToUEVector(Position), Solver->GetLocalSpaceScale(), Color);
 							break;
 
 						case ImplicitObjectType::Transformed: // Transformed only used for levelsets
 							if (Object->GetObjectChecked<TImplicitObjectTransformed<FReal, 3>>().GetGeometry()->GetType() == ImplicitObjectType::LevelSet)
 							{
 								const TRigidTransform<FReal, 3>& Transform = Object->GetObjectChecked<TImplicitObjectTransformed<FReal, 3>>().GetTransform();
-								const FTransform CombinedTransform = Transform * FTransform(Rotation, Position, FVector(Solver->GetLocalSpaceScale()));
+								const FTransform3d CombinedTransform =
+									FTransform3d(Transform) *
+									FTransform3d(FQuat4d(Rotation), ToUEVector(Position), FVector3d(static_cast<double>(Solver->GetLocalSpaceScale())));
 								const FLevelSet& LevelSet = Object->GetObjectChecked<TImplicitObjectTransformed<FReal, 3>>().GetGeometry()->GetObjectChecked<FLevelSet>();
 								const FMaterialRenderProxy* MaterialRenderProxy =
 #if WITH_EDITOR
@@ -2036,13 +2110,13 @@ namespace Chaos
 #else
 									nullptr;
 #endif
-								DrawSkinnedLevelSet(Context.PDI, WeightedLevelset, Rotation, Position, Solver->GetLocalSpaceScale(), MaterialRenderProxy);
+								DrawSkinnedLevelSet(Context.PDI, WeightedLevelset, FQuat4d(Rotation), ToUEVector(Position), Solver->GetLocalSpaceScale(), MaterialRenderProxy);
 
 							}
 							break;
 						case (ImplicitObjectType::MLLevelSet):
 							{
-								const FTransform CombinedTransform = FTransform(Rotation, Position);
+								const FTransform3d CombinedTransform = FTransform3d(FQuat4d(Rotation), ToUEVector(Position));
 								const FMLLevelSet& MLLevelSet = Object->GetObjectChecked<FMLLevelSet>();
 								const FMaterialRenderProxy* MaterialRenderProxy =
 #if WITH_EDITOR
@@ -2069,11 +2143,11 @@ namespace Chaos
 						case ImplicitObjectType::ExtrudedTaperedCapsule:
 						{
 							const FExtrudedTaperedCapsule& Capsule = Object->GetObjectChecked<FExtrudedTaperedCapsule>();
-							DrawExtrudedTaperedCapsule(Context.PDI, Capsule, Rotation, Position, Solver->GetLocalSpaceScale(), Color);
+							DrawExtrudedTaperedCapsule(Context.PDI, Capsule, FQuat4d(Rotation), ToUEVector(Position), Solver->GetLocalSpaceScale(), Color);
 						}
 						break;
 						default:
-							DrawCoordinateSystem(Context.PDI, Rotation, Position);  // Draw everything else as a coordinate for now
+							DrawCoordinateSystem(Context.PDI, FQuat4d(Rotation), ToUEVector(Position));  // Draw everything else as a coordinate for now
 							break;
 						}
 					}
@@ -2105,20 +2179,20 @@ namespace Chaos
 			FVec3 TangentU, TangentV;
 			Normal.FindBestAxisVectors(TangentU, TangentV);
 
-			DrawLine(Context.PDI, Pos0 + TangentU, Pos0 + TangentV, FLinearColor::Black);
-			DrawLine(Context.PDI, Pos0 + TangentU, Pos0 - TangentV, FLinearColor::Black);
-			DrawLine(Context.PDI, Pos0 - TangentU, Pos0 - TangentV, FLinearColor::Black);
-			DrawLine(Context.PDI, Pos0 - TangentU, Pos0 + TangentV, FLinearColor::Black);
+			DrawLine(Context.PDI, ToUEPoint(Pos0 + TangentU), ToUEPoint(Pos0 + TangentV), FLinearColor::Black);
+			DrawLine(Context.PDI, ToUEPoint(Pos0 + TangentU), ToUEPoint(Pos0 - TangentV), FLinearColor::Black);
+			DrawLine(Context.PDI, ToUEPoint(Pos0 - TangentU), ToUEPoint(Pos0 - TangentV), FLinearColor::Black);
+			DrawLine(Context.PDI, ToUEPoint(Pos0 - TangentU), ToUEPoint(Pos0 + TangentV), FLinearColor::Black);
 
 			// Draw normal
 			static const FLinearColor Brown(0.1f, 0.05f, 0.f);
 			const FVec3 Pos1 = Pos0 + NormalLength * Normal;
-			DrawLine(Context.PDI, Pos0, Pos1, Brown);
+			DrawLine(Context.PDI, ToUEPoint(Pos0), ToUEPoint(Pos1), Brown);
 
 			if (bDrawPhis)
 			{
 				const FVec3 PhiLocation = Pos0 - Solver->GetCollisionPhis()[i] * Normal;
-				DrawLine(Context.PDI, Pos0, PhiLocation, Brown);
+				DrawLine(Context.PDI, ToUEPoint(Pos0), ToUEPoint(PhiLocation), Brown);
 				DrawPoint(Context.PDI, PhiLocation, FLinearColor::Red, nullptr, 5);
 			}
 		}
@@ -2432,7 +2506,7 @@ namespace Chaos
 
 						const FVec3 Pos0 = GetWorldPosition(Solver, P1);
 						const FVec3 Pos1 = GetWorldPosition(Solver, P2);
-						DrawLine(PDI, Pos0, Pos1, DrawColor);
+						DrawLine(PDI, ToUEPoint(Pos0), ToUEPoint(Pos1), DrawColor);
 					}
 				}
 			}
@@ -2450,7 +2524,7 @@ namespace Chaos
 					const FVec3 Pos0 = GetWorldPosition(Solver, P1);
 					const FVec3 Pos1 = GetWorldPosition(Solver, P2);
 
-					DrawLine(PDI, Pos0, Pos1, FLinearColor::Black);
+					DrawLine(PDI, ToUEPoint(Pos0), ToUEPoint(Pos1), FLinearColor::Black);
 				}
 			}
 		}
@@ -2689,7 +2763,7 @@ namespace Chaos
 
 				const FVec3 Pos0 = GetWorldPosition(Solver, P1);
 				const FVec3 Pos1 = GetWorldPosition(Solver, P2);
-				DrawLine(Context.PDI, Pos0, Pos1, FLinearColor(Multiplier[0], Multiplier[1], Multiplier[2]));
+				DrawLine(Context.PDI, ToUEPoint(Pos0), ToUEPoint(Pos1), FLinearColor(Multiplier[0], Multiplier[1], Multiplier[2]));
 			}
 		}
 	}
@@ -2716,7 +2790,7 @@ namespace Chaos
 
 				const FVec3 Pos0 = GetWorldPosition(Solver, P1);
 				const FVec3 Pos1 = GetWorldPosition(Solver, P);
-				DrawLine(Context.PDI, Pos0, Pos1, FLinearColor(Multiplier[0], Multiplier[1], Multiplier[2]));
+				DrawLine(Context.PDI, ToUEPoint(Pos0), ToUEPoint(Pos1), FLinearColor(Multiplier[0], Multiplier[1], Multiplier[2]));
 			}
 		}
 	}
@@ -2855,7 +2929,7 @@ namespace Chaos
 
 				const FVec3 Pos0 = GetWorldPosition(Solver, P1);
 				const FVec3 Pos1 = GetWorldPosition(Solver, P2);
-				DrawLine(Context.PDI, Pos0, Pos1, bIsBuckled ? FLinearColor::Red : FLinearColor::Blue);
+				DrawLine(Context.PDI, ToUEPoint(Pos0), ToUEPoint(Pos1), bIsBuckled ? FLinearColor::Red : FLinearColor::Blue);
 			}
 		}
 	}
@@ -2882,7 +2956,7 @@ namespace Chaos
 
 				const FVec3 Pos0 = GetWorldPosition(Solver, P1);
 				const FVec3 Pos1 = GetWorldPosition(Solver, P2);
-				DrawLine(Context.PDI, Pos0, Pos1, FLinearColor::MakeFromHSV8(RestAngle > 0 ? 170 : 0, ColorSat, 255));
+				DrawLine(Context.PDI, ToUEPoint(Pos0), ToUEPoint(Pos1), FLinearColor::MakeFromHSV8(RestAngle > 0 ? 170 : 0, ColorSat, 255));
 			}
 		}
 	}
@@ -3081,7 +3155,7 @@ namespace Chaos
 							const FVec3 Pos0 = GetWorldPosition(*Solver, KinematicPos);
 							const FVec3 Pos1 = GetWorldPosition(*Solver, DynamicPos);
 
-							DrawLine(Context.PDI, Pos0, Pos1, Color);
+							DrawLine(Context.PDI, ToUEPoint(Pos0), ToUEPoint(Pos1), Color);
 #if WITH_EDITOR
 							DrawPoint(Context.PDI, Pos1, Color, FMaterials::GetInstance().GetClothMaterialVertex());
 #else
@@ -3092,7 +3166,7 @@ namespace Chaos
 							if (Length > SMALL_NUMBER)
 							{
 								const FVec3 Pos2 = Pos1 + GetWorldVector(*Solver, Direction * (TargetLength - Length));
-								DrawLine(Context.PDI, Pos1, Pos2, DarkenedColor);
+								DrawLine(Context.PDI, ToUEPoint(Pos1), ToUEPoint(Pos2), DarkenedColor);
 							}
 						}
 					}
@@ -3167,7 +3241,7 @@ namespace Chaos
 					const bool bIsKinematic = bIsKinematic0 || bIsKinematic1 || bIsKinematic2;
 
 					const FVec3 Force = GetWorldVector(*Solver, FVec3(VelocityField->CalculateForce(Positions, Velocities, ElementIndex)) * ForceLength);
-					DrawLine(Context.PDI, Position, Position + Force, bIsKinematic ? FColor::Cyan : FColor::Green);
+					DrawLine(Context.PDI, ToUEPoint(Position), ToUEPoint(Position + Force), bIsKinematic ? FColor::Cyan : FColor::Green);
 				}
 			}
 		}
@@ -3202,8 +3276,11 @@ namespace Chaos
 			if (VelocityField)
 			{
 				const FRigidTransform3& ReferenceSpaceTransform = Cloth->GetReferenceSpaceTransform();
-				const FVector Pos0 = ReferenceSpaceTransform.GetLocation();
-				const FVector Pos1 = Pos0 + LengthScale * GetWorldVector(*Solver, VelocityField->GetVelocity());
+				const FVector Pos0(
+					static_cast<double>(ReferenceSpaceTransform.GetLocation().X),
+					static_cast<double>(ReferenceSpaceTransform.GetLocation().Y),
+					static_cast<double>(ReferenceSpaceTransform.GetLocation().Z));
+				const FVector Pos1 = Pos0 + LengthScale * FVector(GetWorldVector(*Solver, VelocityField->GetVelocity()));
 				DrawArrow(Context.PDI, Pos0, Pos1, FLinearColor::Blue);
 			}
 		}
@@ -3217,9 +3294,9 @@ namespace Chaos
 		}
 
 		// Draw local space
-		DrawCoordinateSystem(Context.PDI, FQuat::Identity, Solver->GetLocalSpaceLocation(), 5.f * Solver->GetLocalSpaceScale() * LocalSpaceLengthScale, 0.25f);
-		DrawCoordinateSystem(Context.PDI, Solver->GetLocalSpaceRotation(), Solver->GetLocalSpaceLocation(), 7.f * Solver->GetLocalSpaceScale() * LocalSpaceLengthScale, 0.5f);
-		DrawText(nullptr, nullptr, Solver->GetLocalSpaceLocation() + FVec3(2.), LOCTEXT("SimulationSpace", "Simulation Space"), FLinearColor::White, 1.5f);
+		DrawCoordinateSystem(Context.PDI, FQuat4d::Identity, ToUEVector(Solver->GetLocalSpaceLocation()), 5.f * Solver->GetLocalSpaceScale() * LocalSpaceLengthScale, 0.25f);
+		DrawCoordinateSystem(Context.PDI, FQuat4d(Solver->GetLocalSpaceRotation()), ToUEVector(Solver->GetLocalSpaceLocation()), 7.f * Solver->GetLocalSpaceScale() * LocalSpaceLengthScale, 0.5f);
+		DrawText(nullptr, nullptr, ToUEVector(Solver->GetLocalSpaceLocation()) + FVector3d(2., 2., 2.), LOCTEXT("SimulationSpace", "Simulation Space"), FLinearColor::White, 1.5f);
 
 		// Draw reference spaces
 		for (const FClothingSimulationCloth* const Cloth : Solver->GetCloths())
@@ -3230,9 +3307,9 @@ namespace Chaos
 				continue;
 			}
 			const FRigidTransform3& ReferenceSpaceTransform = Cloth->GetReferenceSpaceTransform();
-			DrawCoordinateSystem(Context.PDI, ReferenceSpaceTransform.GetRotation(), ReferenceSpaceTransform.GetLocation(), 10.f * Solver->GetLocalSpaceScale() * LocalSpaceLengthScale);
+			DrawCoordinateSystem(Context.PDI, FQuat4d(ReferenceSpaceTransform.GetRotation()), ToUEVector(ReferenceSpaceTransform.GetLocation()), 10.f * Solver->GetLocalSpaceScale() * LocalSpaceLengthScale);
 			check(Cloth->GetMesh());
-			DrawText(nullptr, nullptr, ReferenceSpaceTransform.GetLocation() + FVec3(-2.), FText::FromName(Cloth->GetMesh()->GetReferenceBoneName()), FLinearColor::White, 1.5f);
+			DrawText(nullptr, nullptr, ToUEVector(ReferenceSpaceTransform.GetLocation()) + FVector3d(-2., -2., -2.), FText::FromName(Cloth->GetMesh()->GetReferenceBoneName()), FLinearColor::White, 1.5f);
 		}
 	}
 
@@ -3254,12 +3331,21 @@ namespace Chaos
 			const FRigidTransform3& ReferenceSpaceTransform = Cloth->GetReferenceSpaceTransform();
 			const EChaosSoftsSimulationSpace VelocityScaleSpace = (EChaosSoftsSimulationSpace)FClothingSimulationCloth::GetVelocityScaleSpace(Cloth->GetConfig()->GetProperties(Cloth->GetLODIndex(Solver)), (int32)EChaosSoftsSimulationSpace::ReferenceBoneSpace);
 
-			const FVector OriginalVelocity = FVector(Solver->GetOriginalReferenceSpaceVelocity(GroupId));
-			const FVector OriginalAngularVelocity = FVector(Solver->GetOriginalReferenceSpaceAngularVelocity(GroupId));
-			const FVector AppliedVelocity = FVector(Solver->GetAppliedReferenceSpaceVelocity(GroupId));
-			const FVector AppliedAngularVelocity = FVector(Solver->GetAppliedReferenceSpaceAngularVelocity(GroupId));
+			const FVec3 OriginalVelocityChaos = Solver->GetOriginalReferenceSpaceVelocity(GroupId);
+			const FVec3 OriginalAngularVelocityChaos = Solver->GetOriginalReferenceSpaceAngularVelocity(GroupId);
+			const FVec3 AppliedVelocityChaos = Solver->GetAppliedReferenceSpaceVelocity(GroupId);
+			const FVec3 AppliedAngularVelocityChaos = Solver->GetAppliedReferenceSpaceAngularVelocity(GroupId);
+			const FVector3d OriginalVelocity(static_cast<double>(OriginalVelocityChaos.X), static_cast<double>(OriginalVelocityChaos.Y), static_cast<double>(OriginalVelocityChaos.Z));
+			const FVector3d OriginalAngularVelocity(static_cast<double>(OriginalAngularVelocityChaos.X), static_cast<double>(OriginalAngularVelocityChaos.Y), static_cast<double>(OriginalAngularVelocityChaos.Z));
+			const FVector3d AppliedVelocity(static_cast<double>(AppliedVelocityChaos.X), static_cast<double>(AppliedVelocityChaos.Y), static_cast<double>(AppliedVelocityChaos.Z));
+			const FVector3d AppliedAngularVelocity(static_cast<double>(AppliedAngularVelocityChaos.X), static_cast<double>(AppliedAngularVelocityChaos.Y), static_cast<double>(AppliedAngularVelocityChaos.Z));
 
-			const FQuat& VelocityScaleSpaceRot = VelocityScaleSpace == EChaosSoftsSimulationSpace::WorldSpace ? FQuat::Identity : (VelocityScaleSpace == EChaosSoftsSimulationSpace::ComponentSpace ? FQuat(Solver->GetLocalSpaceRotation()) : ReferenceSpaceTransform.GetRotation());
+			const FQuat4d VelocityScaleSpaceRot =
+				(VelocityScaleSpace == EChaosSoftsSimulationSpace::WorldSpace)
+				? FQuat4d::Identity
+				: (VelocityScaleSpace == EChaosSoftsSimulationSpace::ComponentSpace
+					? FQuat4d(Solver->GetLocalSpaceRotation())
+					: FQuat4d(ReferenceSpaceTransform.GetRotation()));
 			
 			const FVector XDir = VelocityScaleSpaceRot.RotateVector(FVector::ForwardVector);
 			const FVector YDir = VelocityScaleSpaceRot.RotateVector(FVector::RightVector);
@@ -3273,30 +3359,31 @@ namespace Chaos
 			const FReal YApplied = FVector::DotProduct(AppliedVelocity, YDir);
 			const FReal ZApplied = FVector::DotProduct(AppliedVelocity, ZDir);
 
-			DrawArrow(Context.PDI, ReferenceSpaceTransform.GetLocation(), ReferenceSpaceTransform.GetLocation() + LengthScale * AppliedVelocity , FLinearColor::White);
-			DrawArrow(Context.PDI, ReferenceSpaceTransform.GetLocation(), ReferenceSpaceTransform.GetLocation() + LengthScale * XApplied * XDir, FLinearColor::Red);
-			DrawArrow(Context.PDI, ReferenceSpaceTransform.GetLocation(), ReferenceSpaceTransform.GetLocation() + LengthScale * YApplied * YDir, FLinearColor::Green);
-			DrawArrow(Context.PDI, ReferenceSpaceTransform.GetLocation(), ReferenceSpaceTransform.GetLocation() + LengthScale * ZApplied * ZDir, FLinearColor::Blue);
+			const FVector3d VelocityReferenceLocation = ToUEVector(ReferenceSpaceTransform.GetLocation());
+			DrawArrow(Context.PDI, VelocityReferenceLocation, VelocityReferenceLocation + LengthScale * AppliedVelocity , FLinearColor::White);
+			DrawArrow(Context.PDI, VelocityReferenceLocation, VelocityReferenceLocation + LengthScale * XApplied * XDir, FLinearColor::Red);
+			DrawArrow(Context.PDI, VelocityReferenceLocation, VelocityReferenceLocation + LengthScale * YApplied * YDir, FLinearColor::Green);
+			DrawArrow(Context.PDI, VelocityReferenceLocation, VelocityReferenceLocation + LengthScale * ZApplied * ZDir, FLinearColor::Blue);
 
 			// Draw OrigVelocity lighter
 			constexpr float OrigColorScale = 0.5f;
-			DrawArrow(Context.PDI, ReferenceSpaceTransform.GetLocation(), ReferenceSpaceTransform.GetLocation() + LengthScale * OriginalVelocity, FLinearColor::White * OrigColorScale);
+			DrawArrow(Context.PDI, VelocityReferenceLocation, VelocityReferenceLocation + LengthScale * OriginalVelocity, FLinearColor::White * OrigColorScale);
 			if (XOrig > XApplied)
 			{
-				DrawArrow(Context.PDI, ReferenceSpaceTransform.GetLocation() + LengthScale * XApplied * XDir, ReferenceSpaceTransform.GetLocation() + LengthScale * XOrig * XDir, FLinearColor::Red * OrigColorScale);
+				DrawArrow(Context.PDI, VelocityReferenceLocation + LengthScale * XApplied * XDir, VelocityReferenceLocation + LengthScale * XOrig * XDir, FLinearColor::Red * OrigColorScale);
 			}
 			if (YOrig > YApplied)
 			{
-				DrawArrow(Context.PDI, ReferenceSpaceTransform.GetLocation() + LengthScale * YApplied * YDir, ReferenceSpaceTransform.GetLocation() + LengthScale * YOrig * YDir, FLinearColor::Green * OrigColorScale);
+				DrawArrow(Context.PDI, VelocityReferenceLocation + LengthScale * YApplied * YDir, VelocityReferenceLocation + LengthScale * YOrig * YDir, FLinearColor::Green * OrigColorScale);
 			}
 			if (ZOrig > ZApplied)
 			{
-				DrawArrow(Context.PDI, ReferenceSpaceTransform.GetLocation() + LengthScale * ZApplied * ZDir, ReferenceSpaceTransform.GetLocation() + LengthScale * ZOrig * ZDir, FLinearColor::Blue * OrigColorScale);
+				DrawArrow(Context.PDI, VelocityReferenceLocation + LengthScale * ZApplied * ZDir, VelocityReferenceLocation + LengthScale * ZOrig * ZDir, FLinearColor::Blue * OrigColorScale);
 			}
 
 
-			DrawArrow(Context.PDI, ReferenceSpaceTransform.GetLocation(), ReferenceSpaceTransform.GetLocation() + OriginalAngularVelocity, FLinearColor::Yellow * OrigColorScale);
-			DrawArrow(Context.PDI, ReferenceSpaceTransform.GetLocation(), ReferenceSpaceTransform.GetLocation() + AppliedAngularVelocity, FLinearColor::Yellow);
+			DrawArrow(Context.PDI, VelocityReferenceLocation, VelocityReferenceLocation + OriginalAngularVelocity, FLinearColor::Yellow * OrigColorScale);
+			DrawArrow(Context.PDI, VelocityReferenceLocation, VelocityReferenceLocation + AppliedAngularVelocity, FLinearColor::Yellow);
 
 			// Text
 			const FText Label = FText::Format(FText::FromString("VelocityScale\nV: {0} ({1})\nX: {2} ({3})\nY: {4} ({5})\nZ: {6} ({7})\nA: {8} ({9})"),
@@ -3305,7 +3392,7 @@ namespace Chaos
 				FText::AsNumber(YApplied), FText::AsNumber(YOrig),
 				FText::AsNumber(ZApplied), FText::AsNumber(ZOrig),
 				FText::AsNumber(AppliedAngularVelocity.Length()), FText::AsNumber(OriginalAngularVelocity.Length()));
-			DrawText(nullptr, nullptr, ReferenceSpaceTransform.GetLocation() + FVec3(5.), Label, FLinearColor::White, 1.5f);
+			DrawText(nullptr, nullptr, VelocityReferenceLocation + FVector3d(5., 5., 5.), Label, FLinearColor::White, 1.5f);
 		}
 	}
 
@@ -3359,10 +3446,14 @@ namespace Chaos
 						static const FLinearColor Brown(0.1f, 0.05f, 0.f);
 						static const FLinearColor Red(0.3f, 0.f, 0.f);
 						const FTriangle Triangle(P0, P1, P2);
-						const FVector Normal = FlipNormals[Index] ? -Triangle.GetNormal() : Triangle.GetNormal();
+						const FVec3 TriangleNormal = Triangle.GetNormal();
+						const FVector Normal(
+							static_cast<double>(FlipNormals[Index] ? -TriangleNormal.X : TriangleNormal.X),
+							static_cast<double>(FlipNormals[Index] ? -TriangleNormal.Y : TriangleNormal.Y),
+							static_cast<double>(FlipNormals[Index] ? -TriangleNormal.Z : TriangleNormal.Z));
 
 						// Draw point to surface line (=normal)
-						const FVector Pos1 = Pos0 + GetWorldVector(*Solver, Height * Normal);
+						const FVector Pos1 = Pos0 + FVector(GetWorldVector(*Solver, Height * Normal));
 						DrawPoint(Context.PDI, Pos0, Brown, nullptr, 2.f);
 						DrawLine(Context.PDI, Pos0, Pos1, FlipNormals[Index] ? Red : Brown);
 
@@ -3903,7 +3994,7 @@ namespace Chaos
 						const FVec3 Pos0 = GetWorldPosition(*Solver, P1);
 						const FVec3 Pos1 = GetWorldPosition(*Solver, P2);
 						const FLinearColor& ConstraintColor = bIsActive ? ActiveConstraintColor : InactiveConstraintColor;
-						DrawLine(Context.PDI, Pos0, Pos1, ConstraintColor);
+						DrawLine(Context.PDI, ToUEPoint(Pos0), ToUEPoint(Pos1), ConstraintColor);
 						DrawPoint(Context.PDI, Pos0, ConstraintColor, nullptr);
 						DrawPoint(Context.PDI, Pos1, ConstraintColor, nullptr);
 					}
@@ -3936,7 +4027,7 @@ namespace Chaos
 						const FVec3 Pos0 = GetWorldPosition(*Solver, P1);
 						const FVec3 Pos1 = GetWorldPosition(*Solver, P);
 						const FLinearColor& ConstraintColor = bIsActive ? ActiveConstraintColor : InactiveConstraintColor;
-						DrawLine(Context.PDI, Pos0, Pos1, ConstraintColor);
+						DrawLine(Context.PDI, ToUEPoint(Pos0), ToUEPoint(Pos1), ConstraintColor);
 						DrawPoint(Context.PDI, Pos0, ConstraintColor, nullptr);
 						DrawPoint(Context.PDI, Pos1, ConstraintColor, nullptr);
 					}
@@ -3973,7 +4064,7 @@ namespace Chaos
 						const FVec3 Pos0 = GetWorldPosition(*Solver, Ps);
 						const FVec3 Pos1 = GetWorldPosition(*Solver, Pt);
 						const FLinearColor& ConstraintColor = bIsActive ? ActiveConstraintColor : InactiveConstraintColor;
-						DrawLine(Context.PDI, Pos0, Pos1, ConstraintColor);
+						DrawLine(Context.PDI, ToUEPoint(Pos0), ToUEPoint(Pos1), ConstraintColor);
 						DrawPoint(Context.PDI, Pos0, ConstraintColor, nullptr);
 						DrawPoint(Context.PDI, Pos1, ConstraintColor, nullptr);
 					}
@@ -4004,7 +4095,7 @@ namespace Chaos
 						const FVec3 Pos0 = GetWorldPosition(*Solver, P1);
 						const FVec3 Pos1 = GetWorldPosition(*Solver, P);
 						const FLinearColor& ConstraintColor = IsActive[ConstraintIndex] ? ActiveConstraintColor : InactiveConstraintColor;
-						DrawLine(Context.PDI, Pos0, Pos1, ConstraintColor);
+						DrawLine(Context.PDI, ToUEPoint(Pos0), ToUEPoint(Pos1), ConstraintColor);
 						DrawPoint(Context.PDI, Pos0, ConstraintColor, nullptr);
 						DrawPoint(Context.PDI, Pos1, ConstraintColor, nullptr);
 					}

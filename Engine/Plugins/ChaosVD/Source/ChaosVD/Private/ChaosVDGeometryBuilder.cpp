@@ -396,8 +396,11 @@ bool FChaosVDGeometryBuilder::DoesImplicitContainType(const Chaos::FImplicitObje
 
 bool FChaosVDGeometryBuilder::HasNegativeScale(const Chaos::FRigidTransform3& InTransform)
 {
-	const FVector ScaleSignVector = InTransform.GetScale3D().GetSignVector();
-	return ScaleSignVector.X * ScaleSignVector.Y * ScaleSignVector.Z < 0;
+	const auto Scale = InTransform.GetScale3D();
+	const Chaos::FReal ScaleSignX = FMath::Sign(static_cast<Chaos::FReal>(Scale.X));
+	const Chaos::FReal ScaleSignY = FMath::Sign(static_cast<Chaos::FReal>(Scale.Y));
+	const Chaos::FReal ScaleSignZ = FMath::Sign(static_cast<Chaos::FReal>(Scale.Z));
+	return ScaleSignX * ScaleSignY * ScaleSignZ < 0;
 }
 
 void FChaosVDGeometryBuilder::CreateMeshesFromImplicit_Internal(const Chaos::FImplicitObject* InRootImplicitObject, const Chaos::FImplicitObject* InLeafImplicitObject, TArray<TPair<TSharedPtr<FChaosVDExtractedGeometryDataHandle>, TSharedPtr<Chaos::VD::FChaosVDImplicitObjectView>>>& OutMeshDataHandles, Chaos::VD::FChaosVDImplicitObjectView* Root, const int32 DesiredLODCount, const Chaos::FRigidTransform3& InTransform, const int32 ParentShapeInstanceIndex, int32 AvailableShapeDataNum)
@@ -984,8 +987,9 @@ TSharedPtr<FChaosVDExtractedGeometryDataHandle> FChaosVDGeometryBuilder::Extract
 		}
 
 		EChaosVDGeometryTransformGeneratorFlags TransformUpdateFlags = Chaos::VisualDebugger::Cvars::bDeduplicateSimpleGeometry ? EChaosVDGeometryTransformGeneratorFlags::UseScaleForSize : EChaosVDGeometryTransformGeneratorFlags::None;
-		AdjustedTransformForImplicit(ImplicitObjectToProcess, ExtractedTransform, TransformUpdateFlags);
-		MeshDataHandle->SetTransform(ExtractedTransform);
+		FTransform UnrealExtractedTransform(ExtractedTransform);
+		AdjustedTransformForImplicit(ImplicitObjectToProcess, UnrealExtractedTransform, TransformUpdateFlags);
+		MeshDataHandle->SetTransform(Chaos::FRigidTransform3(UnrealExtractedTransform));
 
 		return MeshDataHandle;
 	}

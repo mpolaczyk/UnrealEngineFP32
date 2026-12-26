@@ -28,15 +28,22 @@ namespace GeometryCollectionDebugDraw
 	void AddSphere(FKAggregateGeom& AggGeom, const Chaos::FImplicitSphere3& Sphere, const Chaos::FRigidTransform3& Transform)
 	{
 		FKSphereElem& SphereElem = AggGeom.SphereElems.AddDefaulted_GetRef();
-		SphereElem.Center = Transform.TransformPosition(FVector3d(Sphere.GetCenterf()));
+		{
+			const Chaos::FVec3 Center = Transform.TransformPosition(Chaos::FVec3(Sphere.GetCenterf()));
+			SphereElem.Center = FVector(static_cast<double>(Center.X), static_cast<double>(Center.Y), static_cast<double>(Center.Z));
+		}
 		SphereElem.Radius = (Transform.GetScale3D().Z * Sphere.GetRadiusf());
 	}
 
 	void AddCapsule(FKAggregateGeom& AggGeom, const Chaos::FImplicitCapsule3& Capsule, const Chaos::FRigidTransform3& Transform)
 	{
 		FKSphylElem& CapsuleElem = AggGeom.SphylElems.AddDefaulted_GetRef();
-		CapsuleElem.Center = Transform.TransformPosition(FVector3d(Capsule.GetCenterf()));
-		CapsuleElem.Rotation = (Transform.GetRotation() * FRotationMatrix::MakeFromZ(Capsule.GetAxis())).Rotator();
+		{
+			const Chaos::FVec3 Center = Transform.TransformPosition(Chaos::FVec3(Capsule.GetCenterf()));
+			CapsuleElem.Center = FVector(static_cast<double>(Center.X), static_cast<double>(Center.Y), static_cast<double>(Center.Z));
+			const FQuat TransformRotation(static_cast<double>(Transform.GetRotation().X), static_cast<double>(Transform.GetRotation().Y), static_cast<double>(Transform.GetRotation().Z), static_cast<double>(Transform.GetRotation().W));
+			CapsuleElem.Rotation = (TransformRotation * FRotationMatrix::MakeFromZ(FVector(Capsule.GetAxis())).ToQuat()).Rotator();
+		}
 		CapsuleElem.Length = (Transform.GetScale3D().Z * Capsule.GetHeightf());
 		CapsuleElem.Radius = (Transform.GetScale3D().X * Capsule.GetRadiusf());
 	}
@@ -44,8 +51,12 @@ namespace GeometryCollectionDebugDraw
 	void AddBox(FKAggregateGeom& AggGeom, const Chaos::FImplicitBox3& Box, const Chaos::FRigidTransform3& Transform)
 	{
 		FKBoxElem& BoxElem = AggGeom.BoxElems.AddDefaulted_GetRef();
-		BoxElem.Center = Transform.TransformPosition(Box.Center());
-		BoxElem.Rotation = Transform.Rotator();
+		{
+			const Chaos::FVec3 Center = Transform.TransformPosition(Chaos::FVec3(Box.Center()));
+			BoxElem.Center = FVector(static_cast<double>(Center.X), static_cast<double>(Center.Y), static_cast<double>(Center.Z));
+			const FQuat TransformRotation(static_cast<double>(Transform.GetRotation().X), static_cast<double>(Transform.GetRotation().Y), static_cast<double>(Transform.GetRotation().Z), static_cast<double>(Transform.GetRotation().W));
+			BoxElem.Rotation = TransformRotation.Rotator();
+		}
 		BoxElem.X = Transform.GetScale3D().X * Box.Extents().X;
 		BoxElem.Y = Transform.GetScale3D().Y * Box.Extents().Y;
 		BoxElem.Z = Transform.GetScale3D().Z * Box.Extents().Z;
@@ -57,7 +68,8 @@ namespace GeometryCollectionDebugDraw
 		ConvexElem.VertexData.Reserve(Convex.GetVertices().Num());
 		for (const FVector3f& Vtx : Convex.GetVertices())
 		{
-			ConvexElem.VertexData.Emplace(Transform.TransformPosition(FVector(Vtx)));
+			const Chaos::FVec3 Vertex = Transform.TransformPosition(Chaos::FVec3(Vtx));
+			ConvexElem.VertexData.Emplace(FVector(static_cast<double>(Vertex.X), static_cast<double>(Vertex.Y), static_cast<double>(Vertex.Z)));
 		}
 		for (int32 PlaneIndex = 0; PlaneIndex < Convex.NumPlanes(); PlaneIndex++)
 		{

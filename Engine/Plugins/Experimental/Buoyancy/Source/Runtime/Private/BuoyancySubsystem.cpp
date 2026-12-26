@@ -1012,12 +1012,16 @@ void FBuoyancySubsystemSimCallback::OnPreSimulate_Internal()
 			SplineKeyCache.ForEachSplineKey([this](const FBuoyancyWaterSplineData& WaterSpline, const FVector& LocalPos, float SplineKey)
 			{
 				// Draw a box representing this spline's grid cell
-				const FVector WorldPos = WaterSpline.Transform.TransformPosition(LocalPos);
+				const Chaos::FVec3 WorldPosChaos = WaterSpline.Transform.TransformPosition(
+					Chaos::FVec3(static_cast<Chaos::FReal>(LocalPos.X), static_cast<Chaos::FReal>(LocalPos.Y), static_cast<Chaos::FReal>(LocalPos.Z)));
+				const FVector WorldPos(static_cast<float>(WorldPosChaos.X), static_cast<float>(WorldPosChaos.Y), static_cast<float>(WorldPosChaos.Z));
 				Chaos::FDebugDrawQueue::GetInstance().DrawDebugBox(WorldPos, FVector(SplineKeyCache.GetGridSize() * .5f), FQuat::Identity, FColor::White, false, -1.f, -1, 1.f);
 
 				// Draw an arrow from the center to the closest
 				const FVector ClosestPointLocal = WaterSpline.Position.Eval(SplineKey);
-				const FVector ClosestPoint = WaterSpline.Transform.TransformPosition(ClosestPointLocal);
+				const Chaos::FVec3 ClosestPointChaos = WaterSpline.Transform.TransformPosition(
+					Chaos::FVec3(static_cast<Chaos::FReal>(ClosestPointLocal.X), static_cast<Chaos::FReal>(ClosestPointLocal.Y), static_cast<Chaos::FReal>(ClosestPointLocal.Z)));
+				const FVector ClosestPoint(static_cast<float>(ClosestPointChaos.X), static_cast<float>(ClosestPointChaos.Y), static_cast<float>(ClosestPointChaos.Z));
 				Chaos::FDebugDrawQueue::GetInstance().DrawDebugDirectionalArrow(WorldPos, ClosestPoint, 20.f, FColor::Silver, false, -1.f, -1, 1.f);
 			});
 		}
@@ -1177,22 +1181,46 @@ bool FBuoyancySubsystemSimCallback::QuerySpline(
 		}
 		else
 		{
-			const FVector ParticleLocalPos = WaterSpline.Transform.InverseTransformPosition(QueryPos);
+			const FVector3f QueryPosForSpline(
+				static_cast<float>(QueryPos.X),
+				static_cast<float>(QueryPos.Y),
+				static_cast<float>(QueryPos.Z));
+			#if UE_FP32_CHAOS_REAL
+						const auto ParticleLocalPos = WaterSpline.Transform.InverseTransformPosition(FVector3f(QueryPosForSpline));
+			#else
+						const auto ParticleLocalPos = WaterSpline.Transform.InverseTransformPosition(FVector3d(QueryPosForSpline));
+			#endif
 			float ParticleDistance;
-			ClosestSplineKey = WaterSpline.Position.FindNearest(ParticleLocalPos, ParticleDistance);
+			const FVector3d ParticleLocalPosUE(
+				static_cast<double>(ParticleLocalPos.X),
+				static_cast<double>(ParticleLocalPos.Y),
+				static_cast<double>(ParticleLocalPos.Z));
+			ClosestSplineKey = WaterSpline.Position.FindNearest(ParticleLocalPosUE, ParticleDistance);
 		}
 	}
 	{
 		SCOPE_CYCLE_COUNTER(STAT_BuoyancySubsystem_SplineEvaluation_Eval)
-		ClosestPoint = WaterSpline.Transform.TransformPosition(WaterSpline.Position.Eval(ClosestSplineKey));
+		const FVector ClosestPointEvaluated = WaterSpline.Position.Eval(ClosestSplineKey);
+		const Chaos::FVec3 ClosestPointChaos = WaterSpline.Transform.TransformPosition(
+			Chaos::FVec3(static_cast<Chaos::FReal>(ClosestPointEvaluated.X), static_cast<Chaos::FReal>(ClosestPointEvaluated.Y), static_cast<Chaos::FReal>(ClosestPointEvaluated.Z)));
+		ClosestPoint = FVector(
+			static_cast<float>(ClosestPointChaos.X),
+			static_cast<float>(ClosestPointChaos.Y),
+			static_cast<float>(ClosestPointChaos.Z));
 	}
 
 	// Get water surface level and normal
 	// Don't build interaction if outside of water body
 	{			
 		// Find water surface at the nearest point on the spline			
-		ClosestPointDerivative = WaterSpline.Transform.TransformVector(
-		WaterSpline.Position.EvalDerivative(ClosestSplineKey));
+		const FVector Derivative =
+			WaterSpline.Position.EvalDerivative(ClosestSplineKey);
+		const Chaos::FVec3 ClosestPointDerivativeChaos = WaterSpline.Transform.TransformVector(
+			Chaos::FVec3(static_cast<Chaos::FReal>(Derivative.X), static_cast<Chaos::FReal>(Derivative.Y), static_cast<Chaos::FReal>(Derivative.Z)));
+		ClosestPointDerivative = FVector(
+			static_cast<float>(ClosestPointDerivativeChaos.X),
+			static_cast<float>(ClosestPointDerivativeChaos.Y),
+			static_cast<float>(ClosestPointDerivativeChaos.Z));
 
 		// Water normal direction depends on body type
 		if (WaterSpline.BodyType == EWaterBodyType::River)
@@ -1273,20 +1301,29 @@ bool FBuoyancySubsystemSimCallback::QuerySpline(
 			bool bFirst = true;
 			for (float SplineKey = ClosestSplineKey - .1f; SplineKey <= ClosestSplineKey + .1f; SplineKey += .05f)
 			{
-				const FVector SplinePoint = WaterSpline.Transform.TransformPosition(WaterSpline.Position.Eval(SplineKey));
+				const FVector SplinePointEvaluated = WaterSpline.Position.Eval(SplineKey);
+				const Chaos::FVec3 SplinePointChaos = WaterSpline.Transform.TransformPosition(
+					Chaos::FVec3(static_cast<Chaos::FReal>(SplinePointEvaluated.X), static_cast<Chaos::FReal>(SplinePointEvaluated.Y), static_cast<Chaos::FReal>(SplinePointEvaluated.Z)));
+				const FVector SplinePoint(static_cast<float>(SplinePointChaos.X), static_cast<float>(SplinePointChaos.Y), static_cast<float>(SplinePointChaos.Z));
 				if (bFirst)
 				{
 					bFirst = false;
 				}
 				else
 				{
-					Chaos::FDebugDrawQueue::GetInstance().DrawDebugDirectionalArrow(PrevPoint, SplinePoint, 15.f, SplineColor, false, -1.f, -1, 3.f);
+					Chaos::FDebugDrawQueue::GetInstance().DrawDebugDirectionalArrow(
+						FVector3d(static_cast<double>(PrevPoint.X), static_cast<double>(PrevPoint.Y), static_cast<double>(PrevPoint.Z)),
+						FVector3d(static_cast<double>(SplinePoint.X), static_cast<double>(SplinePoint.Y), static_cast<double>(SplinePoint.Z)),
+						15.f, SplineColor, false, -1.f, -1, 3.f);
 				}
 				PrevPoint = SplinePoint;
 			}
 
 			// Draw water surface normal at the surface point
-			Chaos::FDebugDrawQueue::GetInstance().DrawDebugDirectionalArrow(SurfacePoint, SurfacePoint + (WaterN * 100.f), 20.f, FColor::Green, false, -1.f, -1, 3.f);
+			const FVector3d SurfacePointUE(static_cast<double>(SurfacePoint.X), static_cast<double>(SurfacePoint.Y), static_cast<double>(SurfacePoint.Z));
+			const Chaos::FVec3 SurfacePointEndChaos = SurfacePoint + (WaterN * 100.f);
+			const FVector3d SurfacePointEndUE(static_cast<double>(SurfacePointEndChaos.X), static_cast<double>(SurfacePointEndChaos.Y), static_cast<double>(SurfacePointEndChaos.Z));
+			Chaos::FDebugDrawQueue::GetInstance().DrawDebugDirectionalArrow(SurfacePointUE, SurfacePointEndUE, 20.f, FColor::Green, false, -1.f, -1, 3.f);
 		}
 #endif
 	}
@@ -1315,7 +1352,8 @@ void FBuoyancySubsystemSimCallback::TrackInteraction(
 	if (WaterSpline.ShouldSampleFromShallowWaterSimulation())
 	{
 		// eval shallow water - closest point is just the current point adjusted upward in Z
-		const FVector ParticlePos = RigidParticle->XCom();
+		const Chaos::FVec3 ParticlePosChaos = RigidParticle->XCom();
+		const FVector ParticlePos(static_cast<float>(ParticlePosChaos.X), static_cast<float>(ParticlePosChaos.Y), static_cast<float>(ParticlePosChaos.Z));
 		FVector WaterVelocity;
 		float WaterHeight;
 		float WaterDepth;
@@ -1345,7 +1383,8 @@ void FBuoyancySubsystemSimCallback::TrackInteraction(
 		FVector WaterN = FVector::ZeroVector;
 		
 		// Find water surface at the nearest point on the spline
-		const FVector ParticlePos = RigidParticle->XCom();
+		const Chaos::FVec3 ParticlePosChaos = RigidParticle->XCom();
+		const FVector ParticlePos(static_cast<float>(ParticlePosChaos.X), static_cast<float>(ParticlePosChaos.Y), static_cast<float>(ParticlePosChaos.Z));
 		bool IsInslideSpline = QuerySpline(ParticlePos, WaterSpline, ClosestSplineKey, ClosestPoint, ClosestPointDerivative, WaterN);
 		if (!IsInslideSpline)
 		{
@@ -1510,7 +1549,10 @@ void FBuoyancySubsystemSimCallback::ProcessAccurateInteraction(Chaos::FPBDRigids
 			Chaos::FVec3 DeltaWDrag = (WorldInvI * DragTorque) * DeltaSeconds;
 
 			// Linear: project drag delta-V onto relative velocity direction
-			const Chaos::FVec3 RelativeV = WaterSampler->GetAverageWaterVelocity() - Interaction.RigidParticle->GetV();
+			const Chaos::FVec3 RelativeV(
+				static_cast<Chaos::FReal>(WaterSampler->GetAverageWaterVelocity().X - Interaction.RigidParticle->GetV().X),
+				static_cast<Chaos::FReal>(WaterSampler->GetAverageWaterVelocity().Y - Interaction.RigidParticle->GetV().Y),
+				static_cast<Chaos::FReal>(WaterSampler->GetAverageWaterVelocity().Z - Interaction.RigidParticle->GetV().Z));
 			const float RelVMag = RelativeV.Size();
 			if (RelVMag > UE_SMALL_NUMBER)
 			{
@@ -1581,7 +1623,11 @@ void FBuoyancySubsystemSimCallback::ProcessAccurateInteraction(Chaos::FPBDRigids
 						
 			// #todo(dmp): Split out submersion since we don't need norm here- only deltav and deltaw
 			// #todo(dmp): output the perimeter of intersection
-			Submersion.Vel = FMath::Lerp(Submersion.Vel, WaterSampler->GetAverageWaterVelocity(), VolRatio);
+			const FVector WaterVelocity = WaterSampler->GetAverageWaterVelocity();
+			Submersion.Vel = FMath::Lerp(
+				Submersion.Vel,
+				Chaos::FVec3(static_cast<Chaos::FReal>(WaterVelocity.X), static_cast<Chaos::FReal>(WaterVelocity.Y), static_cast<Chaos::FReal>(WaterVelocity.Z)),
+				VolRatio);
 			
 			Submersion.HasIntegratedQuantities = true;
 			Submersion.DeltaV = FMath::Lerp(Submersion.DeltaV, DeltaV, VolRatio);
@@ -1664,7 +1710,7 @@ void FBuoyancySubsystemSimCallback::ProcessInteraction(Chaos::FPBDRigidsEvolutio
 	}
 }
 
-void FBuoyancySubsystemSimCallback::AddSurfaceTouchCallback(FBuoyancyInteraction& Interaction, FBuoyancySubmersion& Submersion, float TotalVol, float SubmergedVol, FVector SubmergedCoM)
+void FBuoyancySubsystemSimCallback::AddSurfaceTouchCallback(FBuoyancyInteraction& Interaction, FBuoyancySubmersion& Submersion, float TotalVol, float SubmergedVol, Chaos::FVec3 SubmergedCoM)
 {
 	// If this is a surface touch record it for callback, if 
 	if (BuoyancySettings->SurfaceTouchCallbackFlags != 0 &&
@@ -1866,8 +1912,8 @@ void FBuoyancySubsystemSimCallback::GenerateCallbackData()
 					Submersion.Particle->PhysicsProxy(),
 					WaterContact.Water->PhysicsProxy(),
 					WaterContact.Vol,
-					WaterContact.CoM,
-					WaterContact.Vel
+					FVector3d(static_cast<double>(WaterContact.CoM.X), static_cast<double>(WaterContact.CoM.Y), static_cast<double>(WaterContact.CoM.Z)),
+					FVector3d(static_cast<double>(WaterContact.Vel.X), static_cast<double>(WaterContact.Vel.Y), static_cast<double>(WaterContact.Vel.Z))
 				});
 			}
 		}
@@ -1902,8 +1948,8 @@ void FBuoyancySubsystemSimCallback::GenerateCallbackData()
 						Submersion.Particle->PhysicsProxy(),
 						WaterContact.Water->PhysicsProxy(),
 						WaterContact.Vol,
-						WaterContact.CoM,
-						WaterContact.Vel
+						FVector3d(static_cast<double>(WaterContact.CoM.X), static_cast<double>(WaterContact.CoM.Y), static_cast<double>(WaterContact.CoM.Z)),
+						FVector3d(static_cast<double>(WaterContact.Vel.X), static_cast<double>(WaterContact.Vel.Y), static_cast<double>(WaterContact.Vel.Z))
 					});
 				}
 			}

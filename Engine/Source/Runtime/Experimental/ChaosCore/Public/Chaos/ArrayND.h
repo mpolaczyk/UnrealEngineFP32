@@ -255,6 +255,19 @@ class TArrayND<T, 3> : public TArrayNDBase<TArrayND<T, 3>, T, 3>
 	}
 	FORCEINLINE TArrayND(const TVec3<int32>& Counts, const TArray<T>& Array)
 	    : Base(Counts, Array) { check(Counts.Product() == Array.Num()); }
+	template<typename U>
+	FORCEINLINE TArrayND(const TVec3<int32>& Counts, const TArray<U>& Array)
+	    : TArrayND(Counts, [&Array]() {
+	        TArray<T> Converted;
+	        Converted.Reserve(Array.Num());
+	        for (const U& Value : Array)
+	        {
+	            Converted.Add(static_cast<T>(Value));
+	        }
+	        return Converted;
+	    }())
+	{
+	}
 	FORCEINLINE TArrayND(const TArrayND<T, 3>& Other) = delete;
 	FORCEINLINE TArrayND(TArrayND<T, 3>&& Other)
 	    : Base(MoveTemp(Other)) {}

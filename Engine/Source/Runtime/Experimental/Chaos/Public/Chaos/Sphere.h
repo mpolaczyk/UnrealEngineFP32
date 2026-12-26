@@ -82,10 +82,19 @@ namespace Chaos
 			return Margin;
 		}
 
-		virtual T PhiWithNormal(const TVector<T, d>& InSamplePoint, TVector<T, d>& OutNormal) const override
+		T PhiWithNormalTyped(const TVector<T, d>& InSamplePoint, TVector<T, d>& OutNormal) const
 		{
 			OutNormal = InSamplePoint - Center;
 			return OutNormal.SafeNormalize() - GetRadiusf();
+		}
+
+		virtual FReal PhiWithNormal(const FVec3& InSamplePoint, FVec3& OutNormal) const override
+		{
+			TVector<T, d> TypedSample(static_cast<T>(InSamplePoint.X), static_cast<T>(InSamplePoint.Y), static_cast<T>(InSamplePoint.Z));
+			TVector<T, d> TypedNormal;
+			const T Result = PhiWithNormalTyped(TypedSample, TypedNormal);
+			OutNormal = FVec3(static_cast<FReal>(TypedNormal.X), static_cast<FReal>(TypedNormal.Y), static_cast<FReal>(TypedNormal.Z));
+			return static_cast<FReal>(Result);
 		}
 
 		bool Intersects(const TSphere<T, d>& Other) const
@@ -101,13 +110,27 @@ namespace Chaos
 			return Result;
 		}
 
-		virtual bool Raycast(const TVector<T, d>& StartPoint, const TVector<T, d>& Dir, const T Length, const T Thickness, T& OutTime, TVector<T, d>& OutPosition, TVector<T, d>& OutNormal, int32& OutFaceIndex) const override
+		bool RaycastTyped(const TVector<T, d>& StartPoint, const TVector<T, d>& Dir, const T Length, const T Thickness, T& OutTime, TVector<T, d>& OutPosition, TVector<T, d>& OutNormal, int32& OutFaceIndex) const
 		{
 			OutFaceIndex = INDEX_NONE;
 			return Raycasts::RaySphere(StartPoint, Dir, Length, Thickness, Center, GetRadiusf(), OutTime, OutPosition, OutNormal);
 		}
 
-		virtual Pair<TVector<T, d>, bool> FindClosestIntersectionImp(const TVector<T, d>& StartPoint, const TVector<T, d>& EndPoint, const T Thickness) const override
+		virtual bool Raycast(const FVec3& StartPoint, const FVec3& Dir, const FReal Length, const FReal Thickness, FReal& OutTime, FVec3& OutPosition, FVec3& OutNormal, int32& OutFaceIndex) const override
+		{
+			TVector<T, d> TypedStart(static_cast<T>(StartPoint.X), static_cast<T>(StartPoint.Y), static_cast<T>(StartPoint.Z));
+			TVector<T, d> TypedDir(static_cast<T>(Dir.X), static_cast<T>(Dir.Y), static_cast<T>(Dir.Z));
+			T TypedTime;
+			TVector<T, d> TypedPosition;
+			TVector<T, d> TypedNormal;
+			const bool Result = RaycastTyped(TypedStart, TypedDir, static_cast<T>(Length), static_cast<T>(Thickness), TypedTime, TypedPosition, TypedNormal, OutFaceIndex);
+			OutTime = static_cast<FReal>(TypedTime);
+			OutPosition = FVec3(static_cast<FReal>(TypedPosition.X), static_cast<FReal>(TypedPosition.Y), static_cast<FReal>(TypedPosition.Z));
+			OutNormal = FVec3(static_cast<FReal>(TypedNormal.X), static_cast<FReal>(TypedNormal.Y), static_cast<FReal>(TypedNormal.Z));
+			return Result;
+		}
+
+		Pair<TVector<T, d>, bool> FindClosestIntersectionImpTyped(const TVector<T, d>& StartPoint, const TVector<T, d>& EndPoint, const T Thickness) const
 		{
 			TVector<T, d> Direction = EndPoint - StartPoint;
 			T Length = Direction.Size();
@@ -150,6 +173,14 @@ namespace Chaos
 			return MakePair(TVector<T, d>(Root2 * Direction + StartPoint), true);
 		}
 
+		virtual Pair<FVec3, bool> FindClosestIntersectionImp(const FVec3& StartPoint, const FVec3& EndPoint, const FReal Thickness) const override
+		{
+			TVector<T, d> TypedStart(static_cast<T>(StartPoint.X), static_cast<T>(StartPoint.Y), static_cast<T>(StartPoint.Z));
+			TVector<T, d> TypedEnd(static_cast<T>(EndPoint.X), static_cast<T>(EndPoint.Y), static_cast<T>(EndPoint.Z));
+			const Pair<TVector<T, d>, bool> Result = FindClosestIntersectionImpTyped(TypedStart, TypedEnd, static_cast<T>(Thickness));
+			return MakePair(FVec3(static_cast<FReal>(Result.First.X), static_cast<FReal>(Result.First.Y), static_cast<FReal>(Result.First.Z)), Result.Second);
+		}
+
 		TVector<T, d> Support(const TVector<T, d>& Direction, const T Thickness, int32& VertexIndex) const
 		{
 			//We want N / ||N|| and to avoid inf
@@ -184,9 +215,11 @@ namespace Chaos
 			return Center * Scale;
 		}
 
-		virtual const TAABB<T, d> BoundingBox() const override
+		virtual const FAABB3 BoundingBox() const override
 		{
-			return TAABB<T,d>(Center - FVec3f(GetRadiusf()),Center + FVec3f(GetRadiusf()));
+			const FVec3 TypedCenter(static_cast<FReal>(Center.X), static_cast<FReal>(Center.Y), static_cast<FReal>(Center.Z));
+			const FVec3 Extents(static_cast<FReal>(GetRadiusf()));
+			return FAABB3(TypedCenter - Extents, TypedCenter + Extents);
 		}
 
 		virtual FAABB3 CalculateTransformedBounds(const FRigidTransform3& Transform) const override

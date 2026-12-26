@@ -169,7 +169,7 @@ namespace BuoyancyAlgorithms
 	// Given an OOBB and a water level, generate another OOBB which is 1. entirely contained
 	// within the input OOBB and 2. entirely contains the portion of the OOBB which is submerged
 	// below the water level.
-	bool ComputeSubmergedBounds(const FVector& SurfacePointLocal, const FVector& SurfaceNormalLocal, const Chaos::FAABB3& RigidBox, Chaos::FAABB3& OutSubmergedBounds);
+	bool ComputeSubmergedBounds(const Chaos::FVec3& SurfacePointLocal, const Chaos::FVec3& SurfaceNormalLocal, const Chaos::FAABB3& RigidBox, Chaos::FAABB3& OutSubmergedBounds);
 
 	// Given a bounds object, recursively subdivide it in eighths to a fixed maximum depth and
 	// a fixed minimum smallest subdivision volume.
@@ -207,32 +207,32 @@ namespace BuoyancyAlgorithms
 	// find intersection points between a plane and aabbox
 	template <typename ShapeType>
 	void FindAllIntersectionPoints(const Chaos::FVec3& WaterP, const Chaos::FVec3& WaterN, const ShapeType& BoxShape,
-		const TArray<FVector, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxVerticesPerShape>> &WorldVertexPosition,
+		const TArray<Chaos::FVec3, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxVerticesPerShape>> &WorldVertexPosition,
 		const TArray<bool, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxVerticesPerShape>> &VertexIsUnderwater,
-		TArray<FVector, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxEdgesPerShape>>& EdgeIntersectionPoints,
+		TArray<Chaos::FVec3, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxEdgesPerShape>>& EdgeIntersectionPoints,
 		int32& NumIntersections,
-		TArray<FVector, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxIntersectionPointsPerShape>>& OutOrderedIntersectionPoints, FVector& OutIntersectionCenter);
+		TArray<Chaos::FVec3, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxIntersectionPointsPerShape>>& OutOrderedIntersectionPoints, Chaos::FVec3& OutIntersectionCenter);
 
 	// sort intersection points by angle
 	void SortIntersectionPointsByAngle(const Chaos::FVec3& WaterN, const Chaos::FVec3& IntersectionCenter,
-		const TArray<FVector, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxEdgesPerShape>>& EdgeIntersectionPoints,
+		const TArray<Chaos::FVec3, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxEdgesPerShape>>& EdgeIntersectionPoints,
 		int32 NumIntersections,
-		TArray<FVector, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxIntersectionPointsPerShape>>& OutOrderedIntersectionPoints);
+		TArray<Chaos::FVec3, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxIntersectionPointsPerShape>>& OutOrderedIntersectionPoints);
 
 	bool EdgePlaneIntersection(const Chaos::FVec3& WaterP, const Chaos::FVec3& WaterN, const Chaos::FVec3& V0, const Chaos::FVec3& V1, Chaos::FVec3& IntersectionPoint);
 
 	// compute area and volume of a tet from a triangle and center point on mesh
-	FORCEINLINE void ComputeTriangleAreaAndVolume(const FVector &V0, const FVector &V1, const FVector &V2,
-		const FVector &MeshCenterPoint, FVector& OutTriangleBaryCenter, FVector& OutNormal, float& OutArea, float& OutVolume)
+	FORCEINLINE void ComputeTriangleAreaAndVolume(const Chaos::FVec3 &V0, const Chaos::FVec3 &V1, const Chaos::FVec3 &V2,
+		const Chaos::FVec3 &MeshCenterPoint, Chaos::FVec3& OutTriangleBaryCenter, Chaos::FVec3& OutNormal, float& OutArea, float& OutVolume)
 	{
 		// compute center of triangle
 		OutTriangleBaryCenter = (V0 + V1 + V2) / 3.;
 
 		// add up the volume of the tet created by this triangle and the center of the box
-		const FVector A = V0 - MeshCenterPoint;
-		const FVector B = V1 - MeshCenterPoint;
-		const FVector C = V2 - MeshCenterPoint;
-		const FVector N = A.Cross(B);
+		const Chaos::FVec3 A = V0 - MeshCenterPoint;
+		const Chaos::FVec3 B = V1 - MeshCenterPoint;
+		const Chaos::FVec3 C = V2 - MeshCenterPoint;
+		const Chaos::FVec3 N = A.Cross(B);
 
 		OutVolume = FMath::Abs((N.Dot(C)) / 6.f);
 
@@ -249,19 +249,25 @@ namespace BuoyancyAlgorithms
 	// compute the force the fluid exerts on a triangle
 	FORCEINLINE void ComputeFluidForceForTriangle(const float WaterDrag, const float WaterLift,
 		const float WaterDensity, const float DeltaSeconds,
-		const Chaos::FVec3& ParticleV, const Chaos::FVec3& ParticleW, const FVector WorldCoM,
-		const FVector &TriBaryCenter, const FVector &TriNormal, const float TriArea, const float TetVolume,
-		const FVector &WaterVelocity, const FVector &WaterP, const FVector &WaterN,
+		const Chaos::FVec3& ParticleV, const Chaos::FVec3& ParticleW, const Chaos::FVec3& WorldCoM,
+		const Chaos::FVec3 &TriBaryCenter, const Chaos::FVec3 &TriNormal, const float TriArea, const float TetVolume,
+		const Chaos::FVec3 &WaterVelocity, const Chaos::FVec3 &WaterP, const Chaos::FVec3 &WaterN,
 		FVector& OutTotalWorldForce, FVector& OutTotalWorldTorque)
 	{
 		OutTotalWorldForce = FVector(0, 0, 0);
 		OutTotalWorldTorque = FVector(0, 0, 0);
 
-		const Chaos::FVec3 WorldForcePosition = TriBaryCenter;
-		const Chaos::FVec3 WorldCOMToForcePos = WorldForcePosition - WorldCoM;
+		const Chaos::FVec3 WorldCoMVec(static_cast<Chaos::FReal>(WorldCoM.X), static_cast<Chaos::FReal>(WorldCoM.Y), static_cast<Chaos::FReal>(WorldCoM.Z));
+		const Chaos::FVec3 TriBaryCenterVec(static_cast<Chaos::FReal>(TriBaryCenter.X), static_cast<Chaos::FReal>(TriBaryCenter.Y), static_cast<Chaos::FReal>(TriBaryCenter.Z));
+		const Chaos::FVec3 TriNormalVec(static_cast<Chaos::FReal>(TriNormal.X), static_cast<Chaos::FReal>(TriNormal.Y), static_cast<Chaos::FReal>(TriNormal.Z));
+		const Chaos::FVec3 WaterVelocityVec(static_cast<Chaos::FReal>(WaterVelocity.X), static_cast<Chaos::FReal>(WaterVelocity.Y), static_cast<Chaos::FReal>(WaterVelocity.Z));
+		const Chaos::FVec3 WaterNVec(static_cast<Chaos::FReal>(WaterN.X), static_cast<Chaos::FReal>(WaterN.Y), static_cast<Chaos::FReal>(WaterN.Z));
+
+		const Chaos::FVec3 WorldForcePosition = TriBaryCenterVec;
+		const Chaos::FVec3 WorldCOMToForcePos = WorldForcePosition - WorldCoMVec;
 
 		// project velocity sample onto water plane to support waterfalls and flowing rivers more accurately
-		const Chaos::FVec3 WaterVelocityOnPlane = WaterVelocity - WaterVelocity.Dot(WaterN) * WaterN;
+		const Chaos::FVec3 WaterVelocityOnPlane = WaterVelocityVec - WaterVelocityVec.Dot(WaterNVec) * WaterNVec;
 
 		// Get world space particle linear velocity at current point
 		// note we are including the linear velocity from torque so objects spin properly in flow
@@ -273,7 +279,7 @@ namespace BuoyancyAlgorithms
 
 		// test if this triangle is influenced by the water based on the normal since we have closed shapes only.  This drag algorithm
 		// is derived for two sided planes
-		const float FacingTest = RelativeVelocity.Dot(TriNormal);
+		const float FacingTest = static_cast<float>(RelativeVelocity.Dot(TriNormalVec));
 
 		if (RelativeVelocityMag < SMALL_NUMBER || FacingTest < 0.f)
 		{
@@ -285,10 +291,10 @@ namespace BuoyancyAlgorithms
 		// const FVec3 ForceFromWaterVelocity = .5 * WaterDensity * RelativeVelocityMag * RelativeVelocity.Dot(TriNormal) * TriNormal * WaterDrag * TriArea;
 
 		// https://www.cemyuksel.com/research/waveparticles/cem_yuksel_dissertation.pdf
-		const float FluidA = TriArea * RelativeVelocity.Dot(TriNormal) / RelativeVelocityMag;
+		const float FluidA = TriArea * static_cast<float>(RelativeVelocity.Dot(TriNormalVec)) / RelativeVelocityMag;
 		const Chaos::FVec3 DragForce = .5 * WaterDensity * RelativeVelocityMag * RelativeVelocity * FluidA * WaterDrag;
 
-		const Chaos::FVec3 LiftCrossProd = TriNormal.Cross(RelativeVelocity);
+		const Chaos::FVec3 LiftCrossProd = TriNormalVec.Cross(RelativeVelocity);
 		const float LiftCrossProdLength = LiftCrossProd.Length();
 
 		Chaos::FVec3 LiftForce = {0.0, 0.0, 0.0};
@@ -302,8 +308,14 @@ namespace BuoyancyAlgorithms
 		// compute torque based on the linear force we apply
 		const Chaos::FVec3 TorqueFromWaterVelocity = Chaos::FVec3::CrossProduct(WorldCOMToForcePos, ForceFromWaterVelocity);
 
-		OutTotalWorldForce += ForceFromWaterVelocity;
-		OutTotalWorldTorque += TorqueFromWaterVelocity;
+		OutTotalWorldForce += FVector(
+			static_cast<float>(ForceFromWaterVelocity.X),
+			static_cast<float>(ForceFromWaterVelocity.Y),
+			static_cast<float>(ForceFromWaterVelocity.Z));
+		OutTotalWorldTorque += FVector(
+			static_cast<float>(TorqueFromWaterVelocity.X),
+			static_cast<float>(TorqueFromWaterVelocity.Y),
+			static_cast<float>(TorqueFromWaterVelocity.Z));
 	}
 
 	// compute the force the buoyancy exerts on a shape

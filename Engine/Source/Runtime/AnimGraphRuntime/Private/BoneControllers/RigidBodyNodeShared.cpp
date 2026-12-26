@@ -64,20 +64,24 @@ void CalculateSimulationSpaceMotion(
 	}
 
 	// World-space component linear velocity and acceleration
-	FVector PrevSpaceLinearVel = Chaos::FVec3::CalculateVelocity(
+	Chaos::FVec3 PrevSpaceLinearVelChaos = Chaos::FVec3::CalculateVelocity(
 		MotionState.PreviousPreviousSimulationSpaceTransform.GetTranslation(), 
 		MotionState.PreviousSimulationSpaceTransform.GetTranslation(), 
 		MotionState.PreviousDt);
-	SpaceLinearVel = Chaos::FVec3::CalculateVelocity(MotionState.PreviousSimulationSpaceTransform.GetTranslation(), SimulationSpaceTransform.GetTranslation(), Dt);
+	FVector PrevSpaceLinearVel(PrevSpaceLinearVelChaos.X, PrevSpaceLinearVelChaos.Y, PrevSpaceLinearVelChaos.Z);
+	Chaos::FVec3 SpaceLinearVelChaos = Chaos::FVec3::CalculateVelocity(MotionState.PreviousSimulationSpaceTransform.GetTranslation(), SimulationSpaceTransform.GetTranslation(), Dt);
+	SpaceLinearVel = FVector(SpaceLinearVelChaos.X, SpaceLinearVelChaos.Y, SpaceLinearVelChaos.Z);
 	SpaceLinearAcc = (SpaceLinearVel - PrevSpaceLinearVel) / Dt;
 
 	// World-space component angular velocity and acceleration
-	FVector PrevSpaceAngularVel = Chaos::FRotation3::CalculateAngularVelocity(
+	Chaos::FVec3 PrevSpaceAngularVelChaos = Chaos::FRotation3::CalculateAngularVelocity(
 		MotionState.PreviousPreviousSimulationSpaceTransform.GetRotation(), 
 		MotionState.PreviousSimulationSpaceTransform.GetRotation(), 
 		MotionState.PreviousDt);
-	SpaceAngularVel = Chaos::FRotation3::CalculateAngularVelocity(
+	FVector PrevSpaceAngularVel(PrevSpaceAngularVelChaos.X, PrevSpaceAngularVelChaos.Y, PrevSpaceAngularVelChaos.Z);
+	Chaos::FVec3 SpaceAngularVelChaos = Chaos::FRotation3::CalculateAngularVelocity(
 		MotionState.PreviousSimulationSpaceTransform.GetRotation(), SimulationSpaceTransform.GetRotation(), Dt);
+	SpaceAngularVel = FVector(SpaceAngularVelChaos.X, SpaceAngularVelChaos.Y, SpaceAngularVelChaos.Z);
 	SpaceAngularAcc = (SpaceAngularVel - PrevSpaceAngularVel) / Dt;
 
 	// Apply Z scale

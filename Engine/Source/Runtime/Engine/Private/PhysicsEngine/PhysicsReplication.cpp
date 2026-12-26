@@ -1937,7 +1937,7 @@ void FPhysicsReplicationAsync::ApplyPhysicsReplicationLOD(Chaos::FConstPhysicsOb
 		{
 			Chaos::FReadPhysicsObjectInterface_Internal ReadInterface = Chaos::FPhysicsObjectInternalInterface::GetRead();
 			const Chaos::FGeometryParticleHandle* DebugHandle = ReadInterface.GetParticle(PhysicsObjectHandle);
-			const FVector ParticlePos = DebugHandle ? DebugHandle->GetX() : FVector::ZeroVector;
+			const FVector ParticlePos = DebugHandle ? FVector(DebugHandle->GetX()) : FVector::ZeroVector;
 			const FVector TargetPos = Target.TargetState.Position;
 			UE_LOGF(LogPhysics, Log, "[ReplicationLOD] PreServer | CurrentFrame=%d ServerFrame=%d | ParticlePos=(%.2f,%.2f,%.2f) TargetStatePos=(%.2f,%.2f,%.2f) | RepMode=PredictiveInterpolation"
 				, RigidsSolver->GetCurrentFrame(), Target.ServerFrame
@@ -1981,7 +1981,7 @@ void FPhysicsReplicationAsync::ApplyPhysicsReplicationLOD(Chaos::FConstPhysicsOb
 		{
 			Chaos::FReadPhysicsObjectInterface_Internal ReadInterface = Chaos::FPhysicsObjectInternalInterface::GetRead();
 			const Chaos::FGeometryParticleHandle* DebugHandle = ReadInterface.GetParticle(PhysicsObjectHandle);
-			const FVector ParticlePos = DebugHandle ? DebugHandle->GetX() : FVector::ZeroVector;
+			const FVector ParticlePos = DebugHandle ? FVector(DebugHandle->GetX()) : FVector::ZeroVector;
 			const FVector TargetPos = Target.TargetState.Position;
 			UE_LOGF(LogPhysics, Log, "[ReplicationLOD] OuterZone | CurrentFrame=%d LocalFrame=%d AlignedFrame=%d | FullPredictionFrames=%d FullPredictionTime=%.4f AlignedTime=%.4f | No extrapolation | ParticlePos=(%.2f,%.2f,%.2f) TargetStatePos=(%.2f,%.2f,%.2f) | RepMode=PredictiveInterpolation"
 				, CurrentFrame, LocalFrame, LodData->AlignedFrame
@@ -2038,7 +2038,7 @@ void FPhysicsReplicationAsync::ApplyPhysicsReplicationLOD(Chaos::FConstPhysicsOb
 		{
 			Chaos::FReadPhysicsObjectInterface_Internal ReadInterface = Chaos::FPhysicsObjectInternalInterface::GetRead();
 			const Chaos::FGeometryParticleHandle* DebugHandle = ReadInterface.GetParticle(PhysicsObjectHandle);
-			const FVector ParticlePos = DebugHandle ? DebugHandle->GetX() : FVector::ZeroVector;
+			const FVector ParticlePos = DebugHandle ? FVector(DebugHandle->GetX()) : FVector::ZeroVector;
 			const FVector ExtrapolatedTargetPos = Target.TargetState.Position;
 			const TCHAR* Tag = bShouldSleep ? TEXT("TransitionExtrapolationSleep") : TEXT("TransitionExtrapolation");
 			UE_LOGF(LogPhysics, Log, "[ReplicationLOD] %ls | CurrentFrame=%d LocalFrame=%d AlignedFrame=%d | FullPredictionFrames=%d FullPredictionTime=%.4f AlignedTime=%.4f | AlignDistance=%d ExtrapFramesThreshold=%d | ParticlePos=(%.2f,%.2f,%.2f) ServerTargetPos=(%.2f,%.2f,%.2f) ExtrapolatedTargetPos=(%.2f,%.2f,%.2f) | RepMode=PredictiveInterpolation"
@@ -2071,7 +2071,7 @@ void FPhysicsReplicationAsync::ApplyPhysicsReplicationLOD(Chaos::FConstPhysicsOb
 	{
 		Chaos::FReadPhysicsObjectInterface_Internal ReadInterface = Chaos::FPhysicsObjectInternalInterface::GetRead();
 		const Chaos::FGeometryParticleHandle* DebugHandle = ReadInterface.GetParticle(PhysicsObjectHandle);
-		const FVector ParticlePos = DebugHandle ? DebugHandle->GetX() : FVector::ZeroVector;
+		const FVector ParticlePos = DebugHandle ? FVector(DebugHandle->GetX()) : FVector::ZeroVector;
 		const FVector ServerTargetPos = Target.TargetState.Position;
 		UE_LOGF(LogPhysics, Log, "[ReplicationLOD] TransitionResim | CurrentFrame=%d LocalFrame=%d AlignedFrame=%d | FullPredictionFrames=%d FullPredictionTime=%.4f AlignedTime=%.4f | AlignDistance=%d ExtrapFramesThreshold=%d | SimDecayTimeScale=%.4f | ParticlePos=(%.2f,%.2f,%.2f) ServerTargetPos=(%.2f,%.2f,%.2f) | RepMode=Resimulation"
 			, CurrentFrame, LocalFrame, LodData->AlignedFrame
@@ -2479,7 +2479,8 @@ bool FPhysicsReplicationAsync::PredictiveInterpolation(Chaos::FPBDRigidParticleH
 	if (bXCanEarlyOut)
 	{
 		// Get the rotational offset between the blended rotation target and the current rotation
-		const FQuat TargetRotDelta = Target.TargetState.Quaternion * Handle->GetR().Inverse();
+		const FQuat HandleRotation = FQuat(static_cast<double>(Handle->GetR().X), static_cast<double>(Handle->GetR().Y), static_cast<double>(Handle->GetR().Z), static_cast<double>(Handle->GetR().W));
+		const FQuat TargetRotDelta = Target.TargetState.Quaternion * HandleRotation.Inverse();
 
 		// Convert to angle and axis
 		float Angle;
@@ -3048,9 +3049,11 @@ bool FPhysicsReplicationAsync::ResimulationReplication(Chaos::FPBDRigidParticleH
 
 					// Rotational Correction
 					const float CorrectionAmountR = SettingsCurrent.ResimulationSettings.GetRotStabilityMultiplier() / NumPredictedFrames;
-					const FQuat DeltaQuat = PastState.GetR().Inverse() * Target.TargetState.Quaternion;
-					const FQuat TargetCorrectionR = Handle->GetR() * DeltaQuat;
-					const FQuat CorrectedR = FQuat::Slerp(Handle->GetR(), TargetCorrectionR, CorrectionAmountR);
+					const FQuat PastRotation = FQuat(static_cast<double>(PastState.GetR().X), static_cast<double>(PastState.GetR().Y), static_cast<double>(PastState.GetR().Z), static_cast<double>(PastState.GetR().W));
+					const FQuat HandleRotation = FQuat(static_cast<double>(Handle->GetR().X), static_cast<double>(Handle->GetR().Y), static_cast<double>(Handle->GetR().Z), static_cast<double>(Handle->GetR().W));
+					const FQuat DeltaQuat = PastRotation.Inverse() * Target.TargetState.Quaternion;
+					const FQuat TargetCorrectionR = HandleRotation * DeltaQuat;
+					const FQuat CorrectedR = FQuat::Slerp(HandleRotation, TargetCorrectionR, CorrectionAmountR);
 
 					if (SettingsCurrent.ResimulationSettings.GetRuntimeVelocityCorrectionEnabled())
 					{

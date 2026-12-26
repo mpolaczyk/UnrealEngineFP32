@@ -26,9 +26,9 @@ public:
 
 private:
 
-	Chaos::TVec3<int32> GetCacheKey(const FVector& LocalPos) const;
-
-	FVector GetLocalPos(const Chaos::TVec3<int32>& CacheKey) const;
+	Chaos::TVec3<int32> GetCacheKey(const FVector3f& LocalPos) const;
+	Chaos::TVec3<int32> GetCacheKey(const FVector3d& LocalPos) const;
+	FVector3f GetLocalPos(const Chaos::TVec3<int32>& CacheKey) const;
 
 	float GridSize = 300.f;
 

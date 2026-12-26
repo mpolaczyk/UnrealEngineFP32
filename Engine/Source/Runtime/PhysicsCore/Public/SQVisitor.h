@@ -288,7 +288,7 @@ private:
 				{
 					//todo: use fast raycast
 					Chaos::FReal TmpTime, TmpExitTime;
-					const FVec3 InflatedBoundsTraceStart = SQ == ESQType::Raycast ? StartPoint : QueryGeomWorldBounds.Center();
+					const FVec3 InflatedBoundsTraceStart = SQ == ESQType::Raycast ? FVec3(StartPoint) : QueryGeomWorldBounds.Center();
 					if (!InflatedWorldBounds.RaycastFast(InflatedBoundsTraceStart, CurData->Dir, CurData->InvDir, CurData->bParallel, CurData->CurrentLength, CurData->InvCurrentLength, TmpTime, TmpExitTime))
 					{
 						CVD_SET_SQ_SHAPE_REJECT_REASON(EChaosVDSQVisitRejectReason::FailedFastBoundTest);

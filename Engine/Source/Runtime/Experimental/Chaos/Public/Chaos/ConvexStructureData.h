@@ -294,10 +294,23 @@ namespace Chaos
 
 			if (Ar.IsLoading())
 			{
+				if (Ar.IsError())
+				{
+					ResetDataContainerState();
+					return;
+				}
+
 				// Create the container with the appropriate index size
 				EIndexType NewIndexType;
 				Ar << NewIndexType;
-				CreateDataContainer(NewIndexType);
+				if (NewIndexType == EIndexType::Small || NewIndexType == EIndexType::Medium || NewIndexType == EIndexType::Large)
+				{
+					CreateDataContainerFromLoad(NewIndexType);
+				}
+				else
+				{
+					ResetDataContainerState();
+				}
 			}
 			else
 			{
@@ -365,8 +378,12 @@ namespace Chaos
 		{
 			DestroyDataContainer();
 
-			check(Data.Ptr == nullptr);
-			check(IndexType == EIndexType::None);
+			check(InIndexType != EIndexType::None);
+			if (Data.Ptr != nullptr || IndexType != EIndexType::None)
+			{
+				Data.Ptr = nullptr;
+				IndexType = EIndexType::None;
+			}
 
 			if (InIndexType == EIndexType::Large)
 			{
@@ -384,23 +401,57 @@ namespace Chaos
 			IndexType = InIndexType;
 		}
 
+		void CreateDataContainerFromLoad(EIndexType InIndexType)
+		{
+			check(InIndexType != EIndexType::None);
+			ResetDataContainerState();
+
+			if (InIndexType == EIndexType::Large)
+			{
+				Data.DataL = new FConvexStructureDataLarge();
+			}
+			else if (InIndexType == EIndexType::Medium)
+			{
+				Data.DataM = new FConvexStructureDataMedium();
+			}
+			else
+			{
+				Data.DataS = new FConvexStructureDataSmall();
+			}
+
+			IndexType = InIndexType;
+		}
+
+		void ResetDataContainerState()
+		{
+			Data.Ptr = nullptr;
+			IndexType = EIndexType::None;
+		}
+
 		// Destroy the container we created in CreateDataContainer
 		void DestroyDataContainer()
 		{
-			if (Data.Ptr != nullptr)
+			if (IndexType == EIndexType::None)
 			{
-				check(IndexType != EIndexType::None);
-
-				NonConstDataOp(
-					[](auto& ConcreteData) 
-					{ 
-						delete &ConcreteData;
-					},
-					[]() {});
-
-				IndexType = EIndexType::None;
 				Data.Ptr = nullptr;
+				return;
 			}
+
+			if (Data.Ptr == nullptr)
+			{
+				IndexType = EIndexType::None;
+				return;
+			}
+
+			NonConstDataOp(
+				[](auto& ConcreteData)
+				{
+					delete &ConcreteData;
+				},
+				[]() {});
+
+			IndexType = EIndexType::None;
+			Data.Ptr = nullptr;
 		}
 
 		union FStructureData

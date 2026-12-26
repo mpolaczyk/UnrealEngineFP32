@@ -3053,7 +3053,8 @@ FVector FUpdatedComponentAsyncInput::GetPosition() const
 {
 	if (PhysicsHandle && PhysicsHandle->GetPhysicsThreadAPI())
 	{
-		return PhysicsHandle->GetPhysicsThreadAPI()->X();
+		const Chaos::FVec3 Position = PhysicsHandle->GetPhysicsThreadAPI()->X();
+		return FVector(Position.X, Position.Y, Position.Z);
 	}
 
 	return FVector::ZeroVector;
@@ -3070,8 +3071,9 @@ void FUpdatedComponentAsyncInput::SetRotation(const FQuat& InRotation) const
 	// Eventually will have better support for this and can simplify.
 	if (auto Rigid = PhysicsHandle->GetHandle_LowLevel()->CastToRigidParticle())
 	{
-		PhysicsHandle->GetPhysicsThreadAPI()->SetR(InRotation);
-		Rigid->SetQ(InRotation); // If we don't set Q, UpdateParticlePosition in evolution may stomp over R with Q().
+		const Chaos::FRotation3 Rotation(InRotation);
+		PhysicsHandle->GetPhysicsThreadAPI()->SetR(Rotation);
+		Rigid->SetQ(Rotation); // If we don't set Q, UpdateParticlePosition in evolution may stomp over R with Q().
 
 		// Kinematics do not normal marshall changes back to game thread, mark dirty to ensure game thread
 		// gets change in position.
@@ -3090,7 +3092,8 @@ FQuat FUpdatedComponentAsyncInput::GetRotation() const
 {
 	if (PhysicsHandle && PhysicsHandle->GetPhysicsThreadAPI())
 	{
-		return PhysicsHandle->GetPhysicsThreadAPI()->R();
+		const Chaos::FRotation3 Rotation = PhysicsHandle->GetPhysicsThreadAPI()->R();
+		return FQuat(Rotation.X, Rotation.Y, Rotation.Z, Rotation.W);
 	}
 
 	return FQuat::Identity;

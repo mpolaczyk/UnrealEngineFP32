@@ -792,7 +792,7 @@ namespace Chaos
 		// Generate the vertex indices for all planes in CCW order (used to serialize old data that did not have structure data)
 		static void BuildPlaneVertexIndices(TArray<FPlaneType>& InPlanes, const TArray<FVec3Type>& Vertices, TArray<TArray<int32>>& OutFaceVertexIndices, const FRealType DistanceTolerance = 1.e-3f)
 		{
-			OutFaceVertexIndices.Reset(InPlanes.Num());
+			OutFaceVertexIndices.SetNum(InPlanes.Num());
 			for (int32 PlaneIndex = 0; PlaneIndex < InPlanes.Num(); ++PlaneIndex)
 			{
 				for (int32 VertexIndex = 0; VertexIndex < Vertices.Num(); ++VertexIndex)

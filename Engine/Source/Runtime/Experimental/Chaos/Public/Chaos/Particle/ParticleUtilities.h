@@ -119,7 +119,7 @@ namespace Chaos
 		template<typename T_PARTICLEHANDLE>
 		static inline FRigidTransform3 ParticleLocalToCoMLocal(T_PARTICLEHANDLE Particle, const FRigidTransform3& T)
 		{
-			return FRigidTransform3(ParticleLocalToCoMLocal(Particle, T.GetTranslation()), ParticleLocalToCoMLocal(Particle, T.GetRotation()));
+			return FRigidTransform3(ParticleLocalToCoMLocal(Particle, FVec3(T.GetTranslation())), ParticleLocalToCoMLocal(Particle, FRotation3(T.GetRotation())));
 		}
 
 		/**

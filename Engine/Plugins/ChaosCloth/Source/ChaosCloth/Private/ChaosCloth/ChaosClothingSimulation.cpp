@@ -49,8 +49,8 @@
 
 #if INTEL_ISPC
 static_assert(sizeof(ispc::FVector3f) == sizeof(FVector3f), "sizeof(ispc::FVector3f) != sizeof(FVector3f)");
-static_assert(sizeof(ispc::FVector) == sizeof(Chaos::FVec3), "sizeof(ispc::FVector) != sizeof(Chaos::FVec3)");
-static_assert(sizeof(ispc::FTransform) == sizeof(Chaos::FRigidTransform3), "sizeof(ispc::FTransform) != sizeof(Chaos::FRigidTransform3)");
+static_assert(sizeof(ispc::FTransform3f) == sizeof(FTransform3f), "sizeof(ispc::FTransform3f) != sizeof(FTransform3f)");
+static_assert(sizeof(ispc::FVector3f) == 12, "Unexpected ISPC float vector size");
 
 #if !UE_BUILD_SHIPPING || USE_ISPC_KERNEL_CONSOLE_VARIABLES_IN_SHIPPING
 bool bChaos_GetSimData_ISPC_Enabled = CHAOS_GET_SIM_DATA_ISPC_ENABLED_DEFAULT;
@@ -806,9 +806,9 @@ void FClothingSimulation::AppendSimulationData(
 			ispc::GetClothingSimulationData(
 				(ispc::FVector3f*)Data.Positions.GetData(),
 				(ispc::FVector3f*)Data.Normals.GetData(),
-				(ispc::FTransform&)ReferenceSpaceTransform,
-				(ispc::FVector&)LocalSpaceLocation,
-				LocalSpaceScale,
+				(ispc::FTransform3f&)ReferenceSpaceTransform,
+				(ispc::FVector3f&)LocalSpaceLocation,
+				static_cast<float>(LocalSpaceScale),
 				Data.Positions.Num());
 		}
 		else

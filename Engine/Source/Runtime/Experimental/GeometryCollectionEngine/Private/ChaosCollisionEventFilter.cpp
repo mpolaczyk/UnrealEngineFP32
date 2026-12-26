@@ -47,7 +47,9 @@ void FChaosCollisionEventFilter::FilterEvents(const FTransform& ChaosComponentTr
 
 			if (CollisionEventRequestSettings->MaxDistance > 0.0f)
 			{
-				const float DistSquared = FVector::DistSquared(CollisionData.Location, ChaosComponentTransform.GetLocation());
+				const FVector3d CollisionLocation(CollisionData.Location.X, CollisionData.Location.Y, CollisionData.Location.Z);
+				const FVector3d ComponentLocation(ChaosComponentTransform.GetLocation().X, ChaosComponentTransform.GetLocation().Y, ChaosComponentTransform.GetLocation().Z);
+				const float DistSquared = FVector3d::DistSquared(CollisionLocation, ComponentLocation);
 				if (DistSquared > MaxDistSquared)
 				{
 					continue;
@@ -55,13 +57,13 @@ void FChaosCollisionEventFilter::FilterEvents(const FTransform& ChaosComponentTr
 			}
 
 			FChaosCollisionEventData NewData;
-			NewData.Location = CollisionData.Location;
-			NewData.Normal = CollisionData.Normal;
-			NewData.Velocity1 = CollisionData.Velocity1;
-			NewData.Velocity2 = CollisionData.Velocity2;
+			NewData.Location = FVector(CollisionData.Location.X, CollisionData.Location.Y, CollisionData.Location.Z);
+			NewData.Normal = FVector(CollisionData.Normal.X, CollisionData.Normal.Y, CollisionData.Normal.Z);
+			NewData.Velocity1 = FVector(CollisionData.Velocity1.X, CollisionData.Velocity1.Y, CollisionData.Velocity1.Z);
+			NewData.Velocity2 = FVector(CollisionData.Velocity2.X, CollisionData.Velocity2.Y, CollisionData.Velocity2.Z);
 			NewData.Mass1 = CollisionData.Mass1;
 			NewData.Mass2 = CollisionData.Mass2;
-			NewData.Impulse = CollisionData.AccumulatedImpulse;
+			NewData.Impulse = FVector(CollisionData.AccumulatedImpulse.X, CollisionData.AccumulatedImpulse.Y, CollisionData.AccumulatedImpulse.Z);
 
 			FilteredDataArray.Add(NewData);
 

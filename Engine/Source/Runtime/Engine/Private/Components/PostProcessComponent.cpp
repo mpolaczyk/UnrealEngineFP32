@@ -162,7 +162,8 @@ static FClosestPhysicsObjectResult FindApproximateDistanceTo(TArray<Chaos::FPhys
 
 		Chaos::FVec3 Normal;
 		Result.ClosestDistance = static_cast<double>(Geometry->PhiWithNormal(LocalLocation, Normal));
-		Result.ClosestLocation = WorldTransform.TransformPosition(LocalLocation - Result.ClosestDistance * Normal);
+		const FVector NormalD(static_cast<double>(Normal.X), static_cast<double>(Normal.Y), static_cast<double>(Normal.Z));
+		Result.ClosestLocation = WorldTransform.TransformPosition(LocalLocation - Result.ClosestDistance * NormalD);
 
 		if (!AggregateResult || Result.ClosestDistance < AggregateResult.ClosestDistance)
 		{

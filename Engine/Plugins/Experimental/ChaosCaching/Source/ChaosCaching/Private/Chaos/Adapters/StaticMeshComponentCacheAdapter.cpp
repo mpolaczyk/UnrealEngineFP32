@@ -54,7 +54,7 @@ namespace Chaos
 				FPendingParticleWrite NewData;
 
 				NewData.ParticleIndex = 0; // Only one particle for static caches
-				NewData.PendingTransform = FTransform(AsRigid->GetR(), AsRigid->GetX()).GetRelativeTransform(InRootTransform);
+				NewData.PendingTransform = FTransform(FQuat(AsRigid->GetR()), FVector(AsRigid->GetX())).GetRelativeTransform(InRootTransform);
 
 				OutFrame.PendingParticleData.Add(MoveTemp(NewData));
 			}

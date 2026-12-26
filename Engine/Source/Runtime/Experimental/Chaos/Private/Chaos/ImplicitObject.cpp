@@ -411,6 +411,11 @@ namespace Chaos
 	{
 		int8 ObjectType = Ar.IsLoading() ? 0 : (int8)Obj->Type;
 		Ar << ObjectType;
+		if (Ar.IsLoading() && Ar.IsError())
+		{
+			Ar.SetCriticalError();
+			return nullptr;
+		}
 
 		Ar.UsingCustomVersion(FExternalPhysicsCustomObjectVersion::GUID);
 		if(Ar.CustomVer(FExternalPhysicsCustomObjectVersion::GUID) >= FExternalPhysicsCustomObjectVersion::ScaledGeometryIsConcrete)
@@ -464,7 +469,14 @@ namespace Chaos
 		case ImplicitObjectType::HeightField: if(Ar.IsLoading()) { return new FHeightField(); } break;
 		case ImplicitObjectType::Cylinder: if(Ar.IsLoading()) { return new FCylinder(); } break;
 		default:
-			check(false);
+			if (Ar.IsLoading())
+			{
+				Ar.SetCriticalError();
+			}
+			else
+			{
+				check(false);
+			}
 		}
 		return nullptr;
 	}

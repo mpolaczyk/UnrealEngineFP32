@@ -33,14 +33,14 @@ FCollisionChaosEvent::FCollisionChaosEvent(const Chaos::FCollidingData& Collisio
 	, Normal(CollisionData.Normal)
 	, PenetrationDepth(CollisionData.PenetrationDepth)
 {
-	Body1.Velocity = CollisionData.Velocity1;
-	Body1.DeltaVelocity = CollisionData.DeltaVelocity1;
-	Body1.AngularVelocity = CollisionData.AngularVelocity1;
+	Body1.Velocity = FVector(CollisionData.Velocity1);
+	Body1.DeltaVelocity = FVector(CollisionData.DeltaVelocity1);
+	Body1.AngularVelocity = FVector(CollisionData.AngularVelocity1);
 	Body1.Mass = CollisionData.Mass1;
 
-	Body2.Velocity = CollisionData.Velocity2;
-	Body2.DeltaVelocity = CollisionData.DeltaVelocity2;
-	Body2.AngularVelocity = CollisionData.AngularVelocity2;
+	Body2.Velocity = FVector(CollisionData.Velocity2);
+	Body2.DeltaVelocity = FVector(CollisionData.DeltaVelocity2);
+	Body2.AngularVelocity = FVector(CollisionData.AngularVelocity2);
 	Body2.Mass = CollisionData.Mass2;
 
 }

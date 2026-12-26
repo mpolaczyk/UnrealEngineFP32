@@ -132,8 +132,8 @@ static void SetExternalCollisions(FVector3d MeshScale, UBodySetup* BodySetup, FG
 		CreateGeometryParams.CollisionData.CollisionFlags.bEnableSimCollisionSimple = true;
 		CreateGeometryParams.CollisionTraceType = ECollisionTraceFlag::CTF_UseSimpleAsComplex;
 		CreateGeometryParams.Scale = MeshScale;
-		CreateGeometryParams.LocalTransform = Chaos::FRigidTransform3::Identity;
-		CreateGeometryParams.WorldTransform = Chaos::FRigidTransform3::Identity;
+		CreateGeometryParams.LocalTransform = FTransform::Identity;
+		CreateGeometryParams.WorldTransform = FTransform::Identity;
 		CreateGeometryParams.Geometry = &BodySetup->AggGeom;
 		CreateGeometryParams.TriMeshGeometries = MakeArrayView(BodySetup->TriMeshGeometries);
 

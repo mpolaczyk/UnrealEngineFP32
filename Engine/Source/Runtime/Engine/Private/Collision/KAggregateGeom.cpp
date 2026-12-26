@@ -482,7 +482,7 @@ void FKConvexElem::GetPlanes(TArray<FPlane>& Planes) const
 		{
 			const FChaosPlane& Plane = RawConvex->GetPlane(i);
 
-			Planes.Add({Plane.X(), Plane.Normal()});
+			Planes.Add({FVector(Plane.X()), FVector(Plane.Normal())});
 		}
 	}
 }
@@ -599,7 +599,13 @@ void FKLevelSetElem::BuildLevelSet(const FTransform& GridTransform, const TArray
 	const Chaos::TVec3<int32> ChaosDim(GridDims[0], GridDims[1], GridDims[2]);
 	
 	Chaos::TUniformGrid<Chaos::FReal, 3> ChaosGrid(Min, Max, ChaosDim);
-	Chaos::TArrayND<Chaos::FReal, 3> Phi( Chaos::TVec3<int32>(GridDims[0], GridDims[1], GridDims[2]), GridValues );
+	TArray<Chaos::FReal> ChaosGridValues;
+	ChaosGridValues.Reserve(GridValues.Num());
+	for (double Value : GridValues)
+	{
+		ChaosGridValues.Add(static_cast<Chaos::FReal>(Value));
+	}
+	Chaos::TArrayND<Chaos::FReal, 3> Phi(ChaosDim, ChaosGridValues);
 
 	LevelSet = TSharedPtr<Chaos::FLevelSet>(new Chaos::FLevelSet(MoveTemp(ChaosGrid), MoveTemp(Phi), 0));
 
@@ -643,8 +649,8 @@ void FKLevelSetElem::GetInteriorGridCells( TArray<FBox>& CellBoxes, double Inter
 
 					if (Value <= InteriorThreshold)
 					{
-						const FVector3d CellMin = Grid.MinCorner() + Grid.Dx() * FVector3d(i, j, k);
-						const FVector3d CellMax = CellMin + Grid.Dx() * FVector3d(1, 1, 1);
+						const FVector3d CellMin = FVector3d(Grid.MinCorner()) + FVector3d(Grid.Dx()) * FVector3d(i, j, k);
+						const FVector3d CellMax = CellMin + FVector3d(Grid.Dx());
 						CellBoxes.Emplace( FBox(CellMin, CellMax) );
 					}
 				}
@@ -778,8 +784,8 @@ void FKMLLevelSetElem::GetInteriorGridCells(TArray<FBox>& CellBoxes, double Inte
 
 					if (Value <= InteriorThreshold)
 					{
-						const FVector3d CellMin = Grid.MinCorner() + Grid.Dx() * FVector3d(i, j, k);
-						const FVector3d CellMax = CellMin + Grid.Dx() * FVector3d(1, 1, 1);
+						const FVector3d CellMin = FVector3d(Grid.MinCorner()) + FVector3d(Grid.Dx()) * FVector3d(i, j, k);
+						const FVector3d CellMax = CellMin + FVector3d(Grid.Dx());
 						CellBoxes.Emplace(FBox(CellMin, CellMax));
 					}
 				}

@@ -1229,7 +1229,7 @@ FVector UPhysicsFieldStatics::EvalPhysicsVectorField(const UObject* WorldContext
 		FFieldContext FieldContext{
 			ExecutionDatas,
 			FFieldContext::UniquePointerMap(),
-			ThisWorld->TimeSeconds
+			static_cast<Chaos::FReal>(ThisWorld->TimeSeconds)
 		};
 
 		const EFieldPhysicsType PhysicsType = GetFieldTargetTypes(Field_Output_Vector)[TargetType];
@@ -1260,7 +1260,7 @@ float UPhysicsFieldStatics::EvalPhysicsScalarField(const UObject* WorldContextOb
 		FFieldContext FieldContext{
 			ExecutionDatas,
 			FFieldContext::UniquePointerMap(),
-			ThisWorld->TimeSeconds
+			static_cast<Chaos::FReal>(ThisWorld->TimeSeconds)
 		};
 
 		const EFieldPhysicsType PhysicsType = GetFieldTargetTypes(Field_Output_Scalar)[TargetType];
@@ -1291,7 +1291,7 @@ int32 UPhysicsFieldStatics::EvalPhysicsIntegerField(const UObject* WorldContextO
 		FFieldContext FieldContext{
 			ExecutionDatas,
 			FFieldContext::UniquePointerMap(),
-			ThisWorld->TimeSeconds
+			static_cast<Chaos::FReal>(ThisWorld->TimeSeconds)
 		};
 
 		const EFieldPhysicsType PhysicsType = GetFieldTargetTypes(Field_Output_Scalar)[TargetType];

@@ -359,7 +359,16 @@ private:
 		}
 		else
 		{
-			check(!Ar.IsLoading())	//SerializationFactory must construct new object on load
+			if (Ar.IsLoading())
+			{
+				if (Ar.IsCriticalError())
+				{
+					Serializable.SetFromRawLowLevel(nullptr);
+					return;
+				}
+				check(false); //SerializationFactory must construct new object on load
+				return;
+			}
 		}
 		
 		RawPtr->Serialize(Ar);

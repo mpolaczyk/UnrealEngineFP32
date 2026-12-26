@@ -154,8 +154,11 @@ static void DrawShapes(
 		const TImplicitObjectTransformed<FReal, 3>* Transformed = 
 			ImplicitObject->GetObject<TImplicitObjectTransformed<FReal, 3>>();
 		FTransform TransformedTransform = FTransform(
-			ShapeTransform.GetRotation() * Transformed->GetTransform().GetRotation(),
-			ShapeTransform.TransformPosition(Transformed->GetTransform().GetLocation()));
+			FQuat(ShapeTransform.GetRotation()) * FQuat(static_cast<double>(Transformed->GetTransform().GetRotation().X), static_cast<double>(Transformed->GetTransform().GetRotation().Y), static_cast<double>(Transformed->GetTransform().GetRotation().Z), static_cast<double>(Transformed->GetTransform().GetRotation().W)),
+			FVector(ShapeTransform.TransformPosition(FVector3d(
+				static_cast<double>(Transformed->GetTransform().GetLocation().X),
+				static_cast<double>(Transformed->GetTransform().GetLocation().Y),
+				static_cast<double>(Transformed->GetTransform().GetLocation().Z)))));
 		DrawShapes(
 			DI, VisualizationSettings, bIsKinematic, bCollides, Particle, 
 			TransformedTransform, Transformed->GetTransformedObject(), Shape);

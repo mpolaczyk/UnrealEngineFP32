@@ -29,7 +29,9 @@ void FChaosBreakingEventFilter::FilterEvents(const FTransform& ChaosComponentTra
 
 			if (BreakingEventRequestSettings->MaxDistance > 0.0f)
 			{
-				float DistSquared = FVector::DistSquared(BreakingData.Location, ChaosComponentTransform.GetLocation());
+				const FVector3d BreakingLocation(BreakingData.Location.X, BreakingData.Location.Y, BreakingData.Location.Z);
+				const FVector3d ComponentLocation(ChaosComponentTransform.GetLocation().X, ChaosComponentTransform.GetLocation().Y, ChaosComponentTransform.GetLocation().Z);
+				float DistSquared = FVector3d::DistSquared(BreakingLocation, ComponentLocation);
 				if (DistSquared > MaxDistSquared)
 				{
 					continue;
@@ -37,8 +39,8 @@ void FChaosBreakingEventFilter::FilterEvents(const FTransform& ChaosComponentTra
 			}
 
 			FChaosBreakingEventData NewData;
-			NewData.Location = BreakingData.Location;
-			NewData.Velocity = BreakingData.Velocity;
+			NewData.Location = FVector(BreakingData.Location.X, BreakingData.Location.Y, BreakingData.Location.Z);
+			NewData.Velocity = FVector(BreakingData.Velocity.X, BreakingData.Velocity.Y, BreakingData.Velocity.Z);
 			NewData.Mass = BreakingData.Mass;
 
 			FilteredDataArray.Add(NewData);

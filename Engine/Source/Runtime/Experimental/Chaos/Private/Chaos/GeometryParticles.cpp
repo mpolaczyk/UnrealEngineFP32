@@ -134,9 +134,7 @@ namespace Chaos
 	}
 
 	template class TGeometryParticlesImp<FRealDouble, 3, EGeometryParticlesSimType::RigidBodySim>;
-	template void TGeometryParticlesImp<FRealSingle, 3, EGeometryParticlesSimType::RigidBodySim>::RemoveShapesAtSortedIndices(const int32, const TArrayView<const int32>&);
-	template void TGeometryParticlesImp<FRealSingle, 3, EGeometryParticlesSimType::RigidBodySim>::UpdateShapesArray(int32);
-	template void TGeometryParticlesImp<FRealSingle, 3, EGeometryParticlesSimType::RigidBodySim>::SerializeGeometryParticleHelper(FChaosArchive&, TGeometryParticlesImp<FRealSingle, 3, EGeometryParticlesSimType::RigidBodySim>*);
+	template class TGeometryParticlesImp<FRealSingle, 3, EGeometryParticlesSimType::RigidBodySim>;
 	template class TGeometryParticlesImp<FRealSingle, 3, EGeometryParticlesSimType::Other>;
 	template class TGeometryParticlesImp<FRealDouble, 3, EGeometryParticlesSimType::Other>;
 }

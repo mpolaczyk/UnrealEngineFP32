@@ -62,6 +62,17 @@ namespace Chaos
 		TRotation(const UE::Math::TQuat<OtherType>& Other)
 		    : BaseQuat((FRealSingle)Other.X, (FRealSingle)Other.Y, (FRealSingle)Other.Z, (FRealSingle)Other.W) {}
 
+		operator UE::Math::TQuat<float>() const
+		{
+			return UE::Math::TQuat<float>(X, Y, Z, W);
+		}
+
+		operator UE::Math::TQuat<double>() const
+		{
+			return UE::Math::TQuat<double>(static_cast<double>(X), static_cast<double>(Y), static_cast<double>(Z), static_cast<double>(W));
+		}
+
+
 		inline PMatrix<FRealSingle, 3, 3> ToMatrix() const
 		{
 			PMatrix<FRealSingle, 3, 3> R;
@@ -287,6 +298,17 @@ namespace Chaos
 		template<typename OtherType>
 		TRotation(const UE::Math::TQuat<OtherType>& Other)
 		    : BaseQuat((FRealDouble)Other.X, (FRealDouble)Other.Y, (FRealDouble)Other.Z, (FRealDouble)Other.W) {}
+
+		operator UE::Math::TQuat<float>() const
+		{
+			return UE::Math::TQuat<float>(static_cast<float>(X), static_cast<float>(Y), static_cast<float>(Z), static_cast<float>(W));
+		}
+
+		operator UE::Math::TQuat<double>() const
+		{
+			return UE::Math::TQuat<double>(X, Y, Z, W);
+		}
+
 
 		inline PMatrix<FRealDouble, 3, 3> ToMatrix() const
 		{

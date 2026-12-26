@@ -25,7 +25,9 @@ void FChaosRemovalEventFilter::FilterEvents(const FTransform& ChaosComponentTran
 
 			if (MaxDistanceSquared > 0.0f)
 			{
-				float DistSquared = FVector::DistSquared(RemovalData.Location, ChaosComponentTransform.GetLocation());
+				const FVector3d RemovalLocation(RemovalData.Location.X, RemovalData.Location.Y, RemovalData.Location.Z);
+				const FVector3d ComponentLocation(ChaosComponentTransform.GetLocation().X, ChaosComponentTransform.GetLocation().Y, ChaosComponentTransform.GetLocation().Z);
+				float DistSquared = FVector3d::DistSquared(RemovalLocation, ComponentLocation);
 				if (DistSquared > MaxDistanceSquared)
 				{
 					continue;
@@ -33,7 +35,7 @@ void FChaosRemovalEventFilter::FilterEvents(const FTransform& ChaosComponentTran
 			}
 
 			FChaosRemovalEventData NewData;
-			NewData.Location = RemovalData.Location;
+			NewData.Location = FVector(RemovalData.Location.X, RemovalData.Location.Y, RemovalData.Location.Z);
 			NewData.Mass = RemovalData.Mass;
 #if TODO_MAKE_A_BLUEPRINT_WAY_TO_ACCESS_PARTICLES
 			NewData.ParticleIndex = RemovalData.Particle;

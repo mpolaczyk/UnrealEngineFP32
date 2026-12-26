@@ -129,8 +129,18 @@ void FClothingCacheSchema::PlaybackPreSolve(UChaosCache& InCache, FReal InTime, 
 				const FClothingSimulationCloth* Cloth = GetCloth(ClothGroupId);
 				if (Cloth)
 				{
-					const FRigidTransform3& CurrentTransform = Cloth->GetReferenceSpaceTransform();
-					const FTransform& CachedTransform = NamedTransform.Value;
+					const FRigidTransform3& CurrentTransformChaos = Cloth->GetReferenceSpaceTransform();
+					const FTransform& CachedTransformUE = NamedTransform.Value;
+#if UE_FP32_CHAOS_REAL
+					const FTransform3d CurrentTransform(
+						FQuat4d(static_cast<double>(CurrentTransformChaos.GetRotation().X), static_cast<double>(CurrentTransformChaos.GetRotation().Y), static_cast<double>(CurrentTransformChaos.GetRotation().Z), static_cast<double>(CurrentTransformChaos.GetRotation().W)),
+						FVector3d(CurrentTransformChaos.GetTranslation()),
+						FVector3d(CurrentTransformChaos.GetScale3D()));
+					const FTransform3d CachedTransform(CachedTransformUE);
+#else
+					const FRigidTransform3& CurrentTransform = CurrentTransformChaos;
+					const FTransform& CachedTransform = CachedTransformUE;
+#endif
 					if (!CurrentTransform.Equals(CachedTransform))
 					{
 						const int32 ParticleRangeId = Cloth->GetParticleRangeId(&ClothSolver);
@@ -142,9 +152,33 @@ void FClothingCacheSchema::PlaybackPreSolve(UChaosCache& InCache, FReal InTime, 
 						for (int32 ParticleIndex = GlobalOffset; ParticleIndex < GlobalOffset + NumClothParticles; ++ParticleIndex)
 						{
 							Softs::FSolverVec3& ParticleX = ParticleXs[ParticleIndex];
+#if UE_FP32_CHAOS_REAL
+							const FVector3d ParticlePosition(
+								static_cast<double>(ParticleX.X + LocalSpaceLocation.X),
+								static_cast<double>(ParticleX.Y + LocalSpaceLocation.Y),
+								static_cast<double>(ParticleX.Z + LocalSpaceLocation.Z));
+							const FVector3d TransformedPosition = RelativeTransform.TransformPosition(ParticlePosition);
+							ParticleX = Softs::FSolverVec3(
+								static_cast<Softs::FSolverReal>(TransformedPosition.X - LocalSpaceLocation.X),
+								static_cast<Softs::FSolverReal>(TransformedPosition.Y - LocalSpaceLocation.Y),
+								static_cast<Softs::FSolverReal>(TransformedPosition.Z - LocalSpaceLocation.Z));
+#else
 							ParticleX = Softs::FSolverVec3(RelativeTransform.TransformPosition(FVec3(ParticleX + LocalSpaceLocation)) - LocalSpaceLocation);
+#endif
 							Softs::FSolverVec3& ParticleV = ParticleVs[ParticleIndex];
+#if UE_FP32_CHAOS_REAL
+							const FVector3d ParticleVelocity(
+								static_cast<double>(ParticleV.X),
+								static_cast<double>(ParticleV.Y),
+								static_cast<double>(ParticleV.Z));
+							const FVector3d TransformedVelocity = RelativeTransform.TransformVector(ParticleVelocity);
+							ParticleV = Softs::FSolverVec3(
+								static_cast<Softs::FSolverReal>(TransformedVelocity.X),
+								static_cast<Softs::FSolverReal>(TransformedVelocity.Y),
+								static_cast<Softs::FSolverReal>(TransformedVelocity.Z));
+#else
 							ParticleV = Softs::FSolverVec3(RelativeTransform.TransformVector(FVec3(ParticleV)));
+#endif
 						}
 					}
 				}

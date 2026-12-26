@@ -208,7 +208,7 @@ void DrawGeomOverlaps(const UWorld* InWorld, const Chaos::FImplicitObject& Geom,
 
 	if (const auto Box = Geom.template GetObject<TBox<FReal,3>>())
 	{
-		DrawBoxOverlap(InWorld, Pos, Box->Extents() * 0.5f, Rot, Overlaps, Lifetime);
+		DrawBoxOverlap(InWorld, Pos, FVector(Box->Extents() * 0.5f), Rot, Overlaps, Lifetime);
 	}
 	else if (const auto Sphere = Geom.template GetObject<Chaos::FSphere>())
 	{
@@ -226,7 +226,7 @@ void DrawGeomSweeps(const UWorld* InWorld, const FVector& Start, const FVector& 
 	using namespace Chaos;
 	if (const auto Box = Geom.template GetObject<TBox<FReal, 3>>())
 	{
-		DrawBoxSweeps(InWorld, Start, End, Box->Extents() * 0.5f, Rotation, Hits, Lifetime);
+		DrawBoxSweeps(InWorld, Start, End, FVector(Box->Extents() * 0.5f), Rotation, Hits, Lifetime);
 	}
 	else if (const Chaos::FSphere* Sphere = Geom.template GetObject<Chaos::FSphere>())
 	{

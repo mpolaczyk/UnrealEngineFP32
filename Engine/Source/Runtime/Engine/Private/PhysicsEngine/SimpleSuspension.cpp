@@ -274,10 +274,12 @@ bool FSimpleSuspensionHelpers::ComputeSprungMasses(const TArray<FVector>& MassSp
 		Lambdas.Add(LambdaB0);
 		Lambdas.Add(LambdaB2);
 
-		ComputeSingleAxisLambda(XDotX, SumX, Count, Lambdas);
-
-		Lambda0 = Lambdas[0];
-		Lambda2 = Lambdas[1];
+		TArray<double, TFixedAllocator<2>> DoubleLambdas;
+		DoubleLambdas.Add(static_cast<double>(Lambdas[0]));
+		DoubleLambdas.Add(static_cast<double>(Lambdas[1]));
+		ComputeSingleAxisLambda(XDotX, SumX, Count, DoubleLambdas);
+		Lambda0 = static_cast<FReal>(DoubleLambdas[0]);
+		Lambda2 = static_cast<FReal>(DoubleLambdas[1]);
 	}
 
 	else if (bAlignedX)
@@ -286,10 +288,12 @@ bool FSimpleSuspensionHelpers::ComputeSprungMasses(const TArray<FVector>& MassSp
 		Lambdas.Add(LambdaB1);
 		Lambdas.Add(LambdaB2);
 
-		ComputeSingleAxisLambda(YDotY, SumY, Count, Lambdas);
-
-		Lambda1 = Lambdas[0];
-		Lambda2 = Lambdas[1];
+		TArray<double, TFixedAllocator<2>> DoubleLambdas;
+		DoubleLambdas.Add(static_cast<double>(Lambdas[0]));
+		DoubleLambdas.Add(static_cast<double>(Lambdas[1]));
+		ComputeSingleAxisLambda(YDotY, SumY, Count, DoubleLambdas);
+		Lambda1 = static_cast<FReal>(DoubleLambdas[0]);
+		Lambda2 = static_cast<FReal>(DoubleLambdas[1]);
 	}
 
 	//2D constraint calculation

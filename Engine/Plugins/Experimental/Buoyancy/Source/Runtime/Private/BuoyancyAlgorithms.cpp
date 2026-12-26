@@ -377,6 +377,8 @@ namespace BuoyancyAlgorithms
 
 	bool ComputeSubmergedVolume(FBuoyancyParticleData& ParticleData, const FGeometryParticleHandle* SubmergedParticle, const FGeometryParticleHandle* WaterParticle, const FVector& WaterX, const FVector& WaterN, int32 NumSubdivisions, float MinVolume, float& SubmergedVol, FVec3& SubmergedCoM)
 	{
+		const FVec3 WaterXChaos(static_cast<Chaos::FReal>(WaterX.X), static_cast<Chaos::FReal>(WaterX.Y), static_cast<Chaos::FReal>(WaterX.Z));
+		const FVec3 WaterNChaos(static_cast<Chaos::FReal>(WaterN.X), static_cast<Chaos::FReal>(WaterN.Y), static_cast<Chaos::FReal>(WaterN.Z));
 		// Get some initial data about the submerged particle
 		const FImplicitObject* RootImplicit = SubmergedParticle->GetGeometry();
 		const FShapeInstanceArray& ShapeInstances = SubmergedParticle->ShapeInstances();
@@ -397,7 +399,7 @@ namespace BuoyancyAlgorithms
 
 		// Traverse the submerged particle's leaves
 		RootImplicit->VisitLeafObjects(
-			[SubmergedParticle, ParticleIndex, &ShapeInstances, WaterShapeType, WaterShapeInstance, &ParticleWorldTransform, &WaterX, &WaterN, &NumSubdivisions, &MinVolume, &SubmergedShapes, &SubmergedVol, &SubmergedCoM]
+			[SubmergedParticle, ParticleIndex, &ShapeInstances, WaterShapeType, WaterShapeInstance, &ParticleWorldTransform, &WaterXChaos, &WaterNChaos, &NumSubdivisions, &MinVolume, &SubmergedShapes, &SubmergedVol, &SubmergedCoM]
 			(const FImplicitObject* Implicit, const FRigidTransform3& RelativeTransform, const int32 RootObjectIndex, const int32 ObjectIndex, const int32 LeafObjectIndex)
 		{
 			const FAABB3 RelativeBounds = Implicit->CalculateTransformedBounds(RelativeTransform);
@@ -430,7 +432,11 @@ namespace BuoyancyAlgorithms
 				const FVec3 SphereExtent = FVec3(Sphere->GetRadiusf());
 				LocalBox = FAABB3(-SphereExtent, SphereExtent);
 				ShapeWorldTransform.SetTranslation(SphereCenter);
-				ShapeWorldTransform.SetRotation(FRotationMatrix::MakeFromZ(WaterN).ToQuat());
+				const FVector WaterNForRotation(
+					static_cast<float>(WaterNChaos.X),
+					static_cast<float>(WaterNChaos.Y),
+					static_cast<float>(WaterNChaos.Z));
+				ShapeWorldTransform.SetRotation(Chaos::FRotation3(FRotationMatrix::MakeFromZ(WaterNForRotation).ToQuat()));
 			}
 			const FAABB3 WorldBox = LocalBox.TransformedAABB(ShapeWorldTransform);
 
@@ -449,12 +455,12 @@ namespace BuoyancyAlgorithms
 			const FVec3 ShapePos = ShapeWorldTransform.GetTranslation();
 
 			// Get the projection of the shape position onto the water
-			const FVec3 ShapeDiff = ShapePos - WaterX;
-			const FVec3 ShapeSurfacePos = WaterX + ShapeDiff - (WaterN * FVec3::DotProduct(WaterN, ShapeDiff));
+			const FVec3 ShapeDiff = ShapePos - WaterXChaos;
+			const FVec3 ShapeSurfacePos = WaterXChaos + ShapeDiff - (WaterNChaos * FVec3::DotProduct(WaterNChaos, ShapeDiff));
 
 			// Get the position and normal on the surface relative to the box
 			const FVec3 ShapeSurfacePosLocal = ShapeWorldTransform.InverseTransformPosition(ShapeSurfacePos);
-			const FVec3 SurfaceNormalLocal = ShapeWorldTransform.InverseTransformVector(WaterN);
+			const FVec3 SurfaceNormalLocal = ShapeWorldTransform.InverseTransformVector(WaterNChaos);
 
 			// Generate subdivided bounds list
 			TArray<FAABB3> SubmergedBoxes;
@@ -513,7 +519,7 @@ namespace BuoyancyAlgorithms
 		return false;
 	}
 
-	bool ComputeSubmergedBounds(const FVector& SurfacePoint, const FVector& SurfaceNormal, const FAABB3& RigidBox, FAABB3& OutSubmergedBounds)
+	bool ComputeSubmergedBounds(const FVec3& SurfacePoint, const FVec3& SurfaceNormal, const FAABB3& RigidBox, FAABB3& OutSubmergedBounds)
 	{
 		SCOPE_CYCLE_COUNTER(STAT_BuoyancyAlgorithms_ComputeSubmergedBounds)
 
@@ -798,7 +804,12 @@ namespace BuoyancyAlgorithms
 
 					// #todo(dmp): at this point, we haven't figured out the water normal so we use up vector for now
 					FVec3 TmpWaterN = { 0.f, 0.f, 1.f };
-					ShapeWorldTransform.SetRotation(FRotationMatrix::MakeFromZ(TmpWaterN).ToQuat());
+					const FVector TmpWaterNUE(
+						static_cast<double>(TmpWaterN.X),
+						static_cast<double>(TmpWaterN.Y),
+						static_cast<double>(TmpWaterN.Z));
+					const FQuat TmpWaterQuat = FRotationMatrix::MakeFromZ(TmpWaterNUE).ToQuat();
+					ShapeWorldTransform.SetRotation(Chaos::FRotation3(TmpWaterQuat));
 				}
 				else if (const FConvex* TheConvex = Implicit->AsA<FConvex>())
 				{
@@ -850,10 +861,23 @@ namespace BuoyancyAlgorithms
 #if CHAOS_DEBUG_DRAW
 				if (bBuoyancyDebugDraw)
 				{					
+					const FVector DebugCenter(
+						static_cast<double>(ShapeWorldTransform.TransformPosition(LocalBox.GetCenter()).X),
+						static_cast<double>(ShapeWorldTransform.TransformPosition(LocalBox.GetCenter()).Y),
+						static_cast<double>(ShapeWorldTransform.TransformPosition(LocalBox.GetCenter()).Z));
+					const FVector DebugExtent(
+						static_cast<double>(LocalBox.Extents().X) * 0.5,
+						static_cast<double>(LocalBox.Extents().Y) * 0.5,
+						static_cast<double>(LocalBox.Extents().Z) * 0.5);
+					const FQuat DebugRotation(
+						static_cast<double>(ShapeWorldTransform.GetRotation().X),
+						static_cast<double>(ShapeWorldTransform.GetRotation().Y),
+						static_cast<double>(ShapeWorldTransform.GetRotation().Z),
+						static_cast<double>(ShapeWorldTransform.GetRotation().W));
 					Chaos::FDebugDrawQueue::GetInstance().DrawDebugBox(
-						ShapeWorldTransform.TransformPosition(LocalBox.GetCenter()),
-						LocalBox.Extents() * .5f,
-						ShapeWorldTransform.GetRotation(),
+						DebugCenter,
+						DebugExtent,
+						DebugRotation,
 						FColor::Red, false, -1.f, SDPG_Foreground, 3.f);
 				}
 #endif
@@ -933,7 +957,10 @@ namespace BuoyancyAlgorithms
 		// either use a water plane per shape's centroid or the closest water point to the particle
 		if (WaterSampler->UsePerShapeWaterPlane())
 		{			
-			const FVector WorldBoxCenter = ShapeWorldTransform.TransformPosition(ShapeQuery.GetCenter());
+			const FVector WorldBoxCenter = FVector(
+				static_cast<float>(ShapeWorldTransform.TransformPosition(ShapeQuery.GetCenter()).X),
+				static_cast<float>(ShapeWorldTransform.TransformPosition(ShapeQuery.GetCenter()).Y),
+				static_cast<float>(ShapeWorldTransform.TransformPosition(ShapeQuery.GetCenter()).Z));
 
 			// water plane position is computed from the centroid of the box		
 			FVector CenterVelocity;
@@ -947,7 +974,7 @@ namespace BuoyancyAlgorithms
 				return;
 			}
 						
-			ShapeWaterP = WorldBoxCenter;
+			ShapeWaterP = FVec3(static_cast<Chaos::FReal>(WorldBoxCenter.X), static_cast<Chaos::FReal>(WorldBoxCenter.Y), static_cast<Chaos::FReal>(WorldBoxCenter.Z));
 			ShapeWaterP.Z = CenterHeight;
 		}
 		else
@@ -957,9 +984,10 @@ namespace BuoyancyAlgorithms
 
 		// Sample normal at water plane position
 		// #todo(dmp): just store normals in the shallow water texture rather than finite differencing here
-		ShapeWaterN = WaterSampler->SampleNormalAtPosition(ShapeWaterP);
+		ShapeWaterN = FVec3(WaterSampler->SampleNormalAtPosition(
+			FVector(static_cast<double>(ShapeWaterP.X), static_cast<double>(ShapeWaterP.Y), static_cast<double>(ShapeWaterP.Z))));
 								
-		TArray<FVector, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxVerticesPerShape>> WorldVertexPosition;
+		TArray<FVec3, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxVerticesPerShape>> WorldVertexPosition;
 		TArray<bool, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxVerticesPerShape>> VertexIsUnderwater;
 
 		const int32 TotalNumVertices = ShapeQuery.NumVertices();
@@ -970,7 +998,7 @@ namespace BuoyancyAlgorithms
 		// keep track of a reference point inside the clipped geometry that is the average of all the 
 		// submerged vertices and intersection points this will jump around because it isn't weighted by the area/volume
 		// but is sufficient for tet volume computations since we only need an interior point
-		FVector InteriorRefPoint = FVector::ZeroVector;
+		FVec3 InteriorRefPoint = FVec3::ZeroVector;
 		int32 InteriorRefPointCount = 0;
 		
 		// cache water values for each vertex and determine broadphase of shape interacting with the water	
@@ -979,7 +1007,7 @@ namespace BuoyancyAlgorithms
 			for (int32 i = 0; i < TotalNumVertices; ++i)
 			{			
 				// compute world space position of vertex
-				const FVector CurrWorldVertexPosition = ShapeWorldTransform.TransformPosition(ShapeQuery.GetVertex(i));
+				const FVec3 CurrWorldVertexPosition = ShapeWorldTransform.TransformPosition(ShapeQuery.GetVertex(i));
 				WorldVertexPosition[i] = CurrWorldVertexPosition;
 
 				if ((CurrWorldVertexPosition - ShapeWaterP).Dot(ShapeWaterN) < SMALL_NUMBER)
@@ -1002,15 +1030,15 @@ namespace BuoyancyAlgorithms
 		}
 
 		// find intersection points of the box and water plane
-		FVector IntersectionCenter;			
+		FVec3 IntersectionCenter;			
 
 		// we can have at most 6 intersection points with a box and a plane			
-		TArray<FVector, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxIntersectionPointsPerShape>> OrderedIntersectionPoints;
+		TArray<FVec3, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxIntersectionPointsPerShape>> OrderedIntersectionPoints;
 
 		const int32 NumEdges = ShapeQuery.NumEdges();
 		const int32 MaxBoxPlaneIntersectionsPoints = ShapeQuery.NumMaxIntersectionsPoints();
 
-		TArray<FVector, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxEdgesPerShape>> EdgeIntersectionPoints;
+		TArray<FVec3, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxEdgesPerShape>> EdgeIntersectionPoints;
 		EdgeIntersectionPoints.AddUninitialized(NumEdges);
 
 		OrderedIntersectionPoints.AddUninitialized(MaxBoxPlaneIntersectionsPoints);
@@ -1032,7 +1060,7 @@ namespace BuoyancyAlgorithms
 		const FVec3 ParticleW = RigidParticle->GetW();
 
 		// Hoist SubmergedFaceVertices allocation outside the face loop - reuse via Reset() per face
-		TArray<FVector, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxSubmergedFaceVertices>> SubmergedFaceVertices;
+		TArray<FVec3, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxSubmergedFaceVertices>> SubmergedFaceVertices;
 
 		// Sum up submerged areas and volumes for each face
 		const int32 NumFaces = ShapeQuery.NumFaces();
@@ -1062,7 +1090,7 @@ namespace BuoyancyAlgorithms
 				}
 			}
 
-			FVector SubmergedFaceCenter = FVector::ZeroVector;
+			FVec3 SubmergedFaceCenter = FVec3::ZeroVector;
 			SubmergedFaceVertices.Reset();
 
 			for (int32 i = 0; i < NumVerticesForFace; ++i)
@@ -1075,7 +1103,7 @@ namespace BuoyancyAlgorithms
 				// if there is an intersection for this edge, add it to the list for the current face
 				if (CurrEdgeIdx >= 0 && CurrEdgeIdx < EdgeIntersectionPoints.Num())
 				{
-					const FVector& EdgeIntersection = EdgeIntersectionPoints[CurrEdgeIdx];
+					const FVec3& EdgeIntersection = EdgeIntersectionPoints[CurrEdgeIdx];
 					if (EdgeIntersection.X != TNumericLimits<float>::Max())
 					{
 						SubmergedFaceVertices.Add(EdgeIntersection);
@@ -1089,7 +1117,7 @@ namespace BuoyancyAlgorithms
 				// add the second endpoint if it is underwater
 				if (VertexIsUnderwater[Edge1Idx])
 				{
-					const FVector& V1 = WorldVertexPosition[Edge1Idx];
+					const FVec3& V1 = WorldVertexPosition[Edge1Idx];
 
 					SubmergedFaceVertices.Add(V1);
 					SubmergedFaceCenter += V1;
@@ -1111,14 +1139,13 @@ namespace BuoyancyAlgorithms
 				// fan layout for points on face, sum up areas and volume for the current face
 				for (int32 i = 0; i < NumSubmergedFaceVertices; i++)
 				{					
-					const FVector &V0 = SubmergedFaceVertices[i];
-					const FVector &V1 = SubmergedFaceVertices[(i + 1) % NumSubmergedFaceVertices];
-					const FVector &V2 = SubmergedFaceCenter;
-
-					FVector TriBaryCenter;
+					const FVec3 &V0 = SubmergedFaceVertices[i];
+					const FVec3 &V1 = SubmergedFaceVertices[(i + 1) % NumSubmergedFaceVertices];
+					const FVec3 &V2 = SubmergedFaceCenter;
+					FVec3 TriBaryCenter;
 					float TriArea;
 					float TetVolume;
-					FVector TriNormal;
+					FVec3 TriNormal;
 					BuoyancyAlgorithms::ComputeTriangleAreaAndVolume(V0, V1, V2, InteriorRefPoint, TriBaryCenter, TriNormal, TriArea, TetVolume);
 
 #if CHAOS_DEBUG_DRAW
@@ -1152,7 +1179,8 @@ namespace BuoyancyAlgorithms
 #if BUOYANCY_INNER_LOOP_STATS
 						SCOPE_CYCLE_COUNTER(STAT_BuoyancyAlgorithms_ComputeSubmergedVolumeAndForcesForShape_SampleVelocity)
 #endif
-						CurrWaterVelocity = WaterSampler->SampleVelocityAtPosition(TriBaryCenter);
+						CurrWaterVelocity = WaterSampler->SampleVelocityAtPosition(
+							FVector(static_cast<double>(TriBaryCenter.X), static_cast<double>(TriBaryCenter.Y), static_cast<double>(TriBaryCenter.Z)));
 					}
 
 					FVector TotalWorldForce;
@@ -1160,10 +1188,10 @@ namespace BuoyancyAlgorithms
 
 					BuoyancyAlgorithms::ComputeFluidForceForTriangle(
 						WaterDrag, WaterLift, WaterDensity, DeltaSeconds, ParticleV, ParticleW, WorldCoM, TriBaryCenter, TriNormal, TriArea, TetVolume,
-						CurrWaterVelocity, ShapeWaterP, ShapeWaterN, TotalWorldForce, TotalWorldTorque);
+						FVec3(CurrWaterVelocity), ShapeWaterP, ShapeWaterN, TotalWorldForce, TotalWorldTorque);
 
-					OutForce += TotalWorldForce;
-					OutTorque += TotalWorldTorque;					
+					OutForce += FVec3(static_cast<Chaos::FReal>(TotalWorldForce.X), static_cast<Chaos::FReal>(TotalWorldForce.Y), static_cast<Chaos::FReal>(TotalWorldForce.Z));
+					OutTorque += FVec3(static_cast<Chaos::FReal>(TotalWorldTorque.X), static_cast<Chaos::FReal>(TotalWorldTorque.Y), static_cast<Chaos::FReal>(TotalWorldTorque.Z));
 
 #if CHAOS_DEBUG_DRAW
 					if (bBuoyancyDebugDraw)
@@ -1184,14 +1212,13 @@ namespace BuoyancyAlgorithms
 		int32 NumUniqueIntersectionPoints = OrderedIntersectionPoints.Num();
 		for (int32 i = 0; i < NumUniqueIntersectionPoints; i++)
 		{
-			const FVector &V0 = OrderedIntersectionPoints[i];
-			const FVector &V1 = OrderedIntersectionPoints[(i + 1) % NumUniqueIntersectionPoints];
-			const FVector &V2 = IntersectionCenter;
-
-			FVector TriBaryCenter;
+			const FVec3 &V0 = OrderedIntersectionPoints[i];
+			const FVec3 &V1 = OrderedIntersectionPoints[(i + 1) % NumUniqueIntersectionPoints];
+			const FVec3 &V2 = IntersectionCenter;
+			FVec3 TriBaryCenter;
 			float TriArea;
 			float TetVolume;
-			FVector TriNormal;
+			FVec3 TriNormal;
 			BuoyancyAlgorithms::ComputeTriangleAreaAndVolume(V0, V1, V2, InteriorRefPoint, TriBaryCenter, TriNormal, TriArea, TetVolume);
 
 #if CHAOS_DEBUG_DRAW
@@ -1231,7 +1258,11 @@ namespace BuoyancyAlgorithms
 #if CHAOS_DEBUG_DRAW
 		if (bBuoyancyDebugDraw)
 		{
-			FVector WorldBoxCenter = ShapeWorldTransform.TransformPosition(ShapeQuery.GetCenter());
+			const FVec3 WorldBoxCenterChaos = ShapeWorldTransform.TransformPosition(ShapeQuery.GetCenter());
+			const FVector WorldBoxCenter(
+				static_cast<double>(WorldBoxCenterChaos.X),
+				static_cast<double>(WorldBoxCenterChaos.Y),
+				static_cast<double>(WorldBoxCenterChaos.Z));
 
 			Chaos::FDebugDrawQueue::GetInstance().DrawDebugDirectionalArrow(OutSubmergedCoM, OutSubmergedCoM + OutForce * .00005, 20, FColor::Black, false, -1.f, -1, 2.f);
 			Chaos::FDebugDrawQueue::GetInstance().DrawDebugSphere(WorldBoxCenter, 10, 10, FColor::Green, false, -1.f, -1, 2.0f);
@@ -1247,18 +1278,18 @@ namespace BuoyancyAlgorithms
 
 	template <typename ShapeType>
 	void FindAllIntersectionPoints(const Chaos::FVec3& WaterP, const Chaos::FVec3& WaterN, const ShapeType&ShapeQuery,
-		const TArray<FVector, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxVerticesPerShape>> &WorldVertexPosition,
+		const TArray<Chaos::FVec3, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxVerticesPerShape>> &WorldVertexPosition,
 		const TArray<bool, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxVerticesPerShape>> &VertexIsUnderwater,
-		TArray<FVector, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxEdgesPerShape>>& EdgeIntersectionPoints, int32 &NumIntersections,
-		TArray<FVector, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxIntersectionPointsPerShape>>& OutOrderedIntersectionPoints, FVector& OutIntersectionCenter)
+		TArray<Chaos::FVec3, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxEdgesPerShape>>& EdgeIntersectionPoints, int32 &NumIntersections,
+		TArray<Chaos::FVec3, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxIntersectionPointsPerShape>>& OutOrderedIntersectionPoints, Chaos::FVec3& OutIntersectionCenter)
 	{
 		SCOPE_CYCLE_COUNTER(STAT_BuoyancyAlgorithms_FindAllIntersectionPoints)
 
-		OutIntersectionCenter = FVector::ZeroVector;
+		OutIntersectionCenter = Chaos::FVec3::ZeroVector;
 		NumIntersections = 0;
 
 		// Sentinel value for non-intersecting edges
-		const FVector SentinelValue(TNumericLimits<float>::Max());
+		const Chaos::FVec3 SentinelValue(static_cast<Chaos::FReal>(TNumericLimits<float>::Max()));
 
 		// loop over all edges and compute intersection points
 		const int32 NumEdges = ShapeQuery.NumEdges();
@@ -1279,7 +1310,7 @@ namespace BuoyancyAlgorithms
 			Chaos::FVec3 IntersectionPoint;
 			if (EdgePlaneIntersection(WaterP, WaterN, WorldVertexPosition[Index0], WorldVertexPosition[Index1], IntersectionPoint))
 			{
-				EdgeIntersectionPoints[CurrEdgeIdx] = FVector(IntersectionPoint);
+				EdgeIntersectionPoints[CurrEdgeIdx] = IntersectionPoint;
 				OutIntersectionCenter += EdgeIntersectionPoints[CurrEdgeIdx];
 				NumIntersections++;
 			}
@@ -1303,9 +1334,9 @@ namespace BuoyancyAlgorithms
 	}
 
 	void SortIntersectionPointsByAngle(const Chaos::FVec3& WaterN, const Chaos::FVec3& IntersectionCenter,
-		const TArray<FVector, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxEdgesPerShape>>& EdgeIntersectionPoints,
+		const TArray<Chaos::FVec3, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxEdgesPerShape>>& EdgeIntersectionPoints,
 		int32 NumIntersections,
-		TArray<FVector, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxIntersectionPointsPerShape>>& OutOrderedIntersectionPoints)
+		TArray<Chaos::FVec3, TInlineAllocator<FBuoyancyShapeTopologyLimits::MaxIntersectionPointsPerShape>>& OutOrderedIntersectionPoints)
 	{
 		SCOPE_CYCLE_COUNTER(STAT_BuoyancyAlgorithms_SortIntersectionPointsByAngle)
 
@@ -1317,14 +1348,14 @@ namespace BuoyancyAlgorithms
 		OutOrderedIntersectionPoints.Reserve(NumIntersections);
 
 		// first element is assigned to be angle 0
-		FVector AngleStart;
+		Chaos::FVec3 AngleStart;
 		bool FoundFirst = false;
 
 		// loop over all edges, find valid intersection points then determine angle to reference point
 		const int32 NumEdges = EdgeIntersectionPoints.Num();
 		for (int32 EdgeIdx = 0; EdgeIdx < NumEdges; ++EdgeIdx)
 		{
-			const FVector& CurrPoint = EdgeIntersectionPoints[EdgeIdx];
+			const Chaos::FVec3& CurrPoint = EdgeIntersectionPoints[EdgeIdx];
 
 			// Skip edges with no intersection (sentinel value)
 			if (CurrPoint.X == TNumericLimits<float>::Max())
@@ -1344,7 +1375,7 @@ namespace BuoyancyAlgorithms
 			}
 			else // compute angle from the first point to this one
 			{
-				FVector CurrVector = CurrPoint - IntersectionCenter;
+				Chaos::FVec3 CurrVector = CurrPoint - IntersectionCenter;
 				CurrVector.Normalize();
 
 				CurrAngle = FMath::Acos(FMath::Clamp(AngleStart.Dot(CurrVector), -1.0, 1.0));
@@ -1374,11 +1405,11 @@ namespace BuoyancyAlgorithms
 	{
 		// #todo(dmp): we currently use a fixed array with sentinel values for edges that have no intersection point
 		// we could use a bit mask or sparse array instead.  We switched from using a map due to perf
-		IntersectionPoint = FVector(TNumericLimits<float>::Max());
+		IntersectionPoint = Chaos::FVec3(static_cast<Chaos::FReal>(TNumericLimits<float>::Max()));
 
 		// edge plane intersection for each edge in counterclockwise order
-		const FVector& RayOrigin = V0;
-		const FVector RayDir = V1 - V0;
+		const Chaos::FVec3& RayOrigin = V0;
+		const Chaos::FVec3 RayDir = V1 - V0;
 
 		// if the water plane intersects the current edge, add intersection point it to the list
 		const float DirDotN = RayDir.Dot(WaterN);

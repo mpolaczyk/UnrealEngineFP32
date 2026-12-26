@@ -289,16 +289,20 @@ void FChaosVDDebugDrawUtils::DrawImplicitObject(FPrimitiveDrawInterface* PDI, co
 
 	if (const TSharedPtr<UE::Geometry::FMeshShapeGenerator> MeshGenerator = GeometryGenerator->CreateMeshGeneratorForImplicitObject(ImplicitObjectToProcess, SimpleShapesComplexityFactor))
 	{
-		GeometryGenerator->AdjustedTransformForImplicit(ImplicitObject, ExtractedTransform);
+		FTransform UnrealExtractedTransform(ExtractedTransform);
+		GeometryGenerator->AdjustedTransformForImplicit(ImplicitObject, UnrealExtractedTransform);
 		MeshGenerator->Generate();
 
 		PDI->AddReserveLines(static_cast<uint8>(DepthPriority), MeshGenerator->Triangles.Num() * 3, false, Thickness > SMALL_NUMBER);
 
 		for (const UE::Geometry::FIndex3i& Triangle : MeshGenerator->Triangles)
 		{
-			FVector VertexA = ExtractedTransform.TransformPosition(MeshGenerator->Vertices[Triangle.A]);
-			FVector VertexB = ExtractedTransform.TransformPosition(MeshGenerator->Vertices[Triangle.B]);
-			FVector VertexC = ExtractedTransform.TransformPosition(MeshGenerator->Vertices[Triangle.C]);
+			const FVector3d& V0 = MeshGenerator->Vertices[Triangle.A];
+			const FVector3d& V1 = MeshGenerator->Vertices[Triangle.B];
+			const FVector3d& V2 = MeshGenerator->Vertices[Triangle.C];
+			FVector VertexA = UnrealExtractedTransform.TransformPosition(FVector(V0));
+			FVector VertexB = UnrealExtractedTransform.TransformPosition(FVector(V1));
+			FVector VertexC = UnrealExtractedTransform.TransformPosition(FVector(V2));
 	
 			DrawLine(PDI, VertexA, VertexB, InColor, FText::GetEmpty(), DepthPriority, Thickness);
 			DrawLine(PDI, VertexB, VertexC, InColor, FText::GetEmpty(), DepthPriority, Thickness);

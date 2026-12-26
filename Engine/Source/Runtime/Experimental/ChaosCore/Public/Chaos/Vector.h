@@ -108,6 +108,23 @@ namespace Chaos
 			V[1] = static_cast<FElement>(Other.Y);
 			V[2] = static_cast<FElement>(Other.Z); //-V557
 		}
+
+		template <int N=d, typename std::enable_if<N==3, int>::type = 0>
+		operator FVector3f() const
+		{
+			return FVector3f(static_cast<float>(V[0]), static_cast<float>(V[1]), static_cast<float>(V[2]));
+		}
+
+		template <int N=d, typename std::enable_if<N==3, int>::type = 0>
+		operator FVector3d() const
+		{
+			return FVector3d(static_cast<double>(V[0]), static_cast<double>(V[1]), static_cast<double>(V[2]));
+		}
+
+		operator FVector() const
+		{
+			return FVector(static_cast<double>(V[0]), static_cast<double>(V[1]), static_cast<double>(V[2]));
+		}
 #endif
 
 		template<class T2>
@@ -449,6 +466,11 @@ namespace Chaos
 		TVector(const UE::Math::TVector4<FRealDouble>& vec)					// LWC_TODO: Precision loss. Make explicit for FRealSingle = FRealSingle?
 			: UE::Math::TVector<FRealSingle>((UE::Math::TVector4<FRealSingle>)vec) {}
 
+		operator FVector3d() const
+		{
+			return FVector3d(static_cast<double>(X), static_cast<double>(Y), static_cast<double>(Z));
+		}
+
 #if COMPILE_WITHOUT_UNREAL_SUPPORT
 		TVector(std::istream& Stream)
 		{
@@ -467,6 +489,13 @@ namespace Chaos
 		static inline TVector<FRealSingle, 3> Lerp(const TVector<FRealSingle, 3>& V1, const TVector<FRealSingle, 3>& V2, const FRealSingle F) { return FMath::Lerp<UE::Math::TVector<FRealSingle>, FRealSingle>(V1, V2, F); }
 		static inline TVector<FRealSingle, 3> CrossProduct(const TVector<FRealSingle, 3>& V1, const TVector<FRealSingle, 3>& V2) { return UE::Math::TVector<FRealSingle>::CrossProduct(V1, V2); }
 		static inline FRealSingle DotProduct(const TVector<FRealSingle, 3>& V1, const TVector<FRealSingle, 3>& V2) { return UE::Math::TVector<FRealSingle>::DotProduct(V1, V2); }
+		TVector<FRealSingle, 3>& operator+=(const TVector<FRealSingle, 3>& Other)
+		{
+			X += Other.X;
+			Y += Other.Y;
+			Z += Other.Z;
+			return *this;
+		}
 		bool operator<=(const TVector<FRealSingle, 3>& V) const
 		{
 			return X <= V.X && Y <= V.Y && Z <= V.Z;
@@ -655,6 +684,12 @@ namespace Chaos
 			: UE::Math::TVector<FRealDouble>((UE::Math::TVector<FRealDouble>)vec) {}
 		TVector(const FVector4& vec)
 			: UE::Math::TVector<FRealDouble>(vec.X, vec.Y, vec.Z) {}
+
+		operator FVector3f() const
+		{
+			return FVector3f(static_cast<float>(X), static_cast<float>(Y), static_cast<float>(Z));
+		}
+
 #if COMPILE_WITHOUT_UNREAL_SUPPORT
 		TVector(std::istream& Stream)
 		{
@@ -673,6 +708,13 @@ namespace Chaos
 		static inline TVector<FRealDouble, 3> Lerp(const TVector<FRealDouble, 3>& V1, const TVector<FRealDouble, 3>& V2, const FRealDouble F) { return FMath::Lerp<UE::Math::TVector<FRealDouble>, FRealDouble>(V1, V2, F); }
 		static inline TVector<FRealDouble, 3> CrossProduct(const TVector<FRealDouble, 3>& V1, const TVector<FRealDouble, 3>& V2) { return UE::Math::TVector<FRealDouble>::CrossProduct(V1, V2); }
 		static inline FRealDouble DotProduct(const TVector<FRealDouble, 3>& V1, const TVector<FRealDouble, 3>& V2) { return UE::Math::TVector<FRealDouble>::DotProduct(V1, V2); }
+		TVector<FRealDouble, 3>& operator+=(const TVector<FRealDouble, 3>& Other)
+		{
+			X += Other.X;
+			Y += Other.Y;
+			Z += Other.Z;
+			return *this;
+		}
 		bool operator<=(const TVector<FRealDouble, 3>& V) const
 		{
 			return X <= V.X && Y <= V.Y && Z <= V.Z;

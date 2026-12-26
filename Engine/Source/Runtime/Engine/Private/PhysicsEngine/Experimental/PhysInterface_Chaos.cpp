@@ -130,7 +130,7 @@ Chaos::FChaosPhysicsMaterial* GetMaterialFromInternalFaceIndexAndHitLocation(con
 
 							// Convert hit location to local
 							Chaos::FRigidTransform3 ActorToWorld(Actor.X(), Actor.R(), Scale);
-							const FVector LocalHitPos = ActorToWorld.InverseTransformPosition(HitLocation);
+							const FVector LocalHitPos = FVector(ActorToWorld.InverseTransformPosition(Chaos::FVec3(HitLocation)));
 
 							uint8 Index = Shape.GetGeometry()->GetMaterialIndex(InternalFaceIndex);
 							if (Shape.GetMaterialMasks().IsValidIndex(Index))
@@ -1031,7 +1031,7 @@ bool FPhysInterface_Chaos::Sweep_Geom(FHitResult& OutHit, const FBodyInstance* I
 
 				FTransform StartTM(ShapeAdapter.GetGeomOrientation(), InStart);
 
-				const Chaos::FVec3 Dir = DeltaMag > 0 ? (Delta / DeltaMag) : Chaos::FVec3(1, 0, 0);
+				const Chaos::FVec3 Dir = DeltaMag > 0 ? Chaos::FVec3(Delta / DeltaMag) : Chaos::FVec3(1, 0, 0);
 
 				FSweepHit Hit;
 				Hit.Distance = TNumericLimits<float>::Max();

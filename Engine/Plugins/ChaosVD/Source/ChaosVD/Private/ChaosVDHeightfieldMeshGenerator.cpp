@@ -69,7 +69,7 @@ void FChaosVDHeightFieldMeshGenerator::GenerateFromHeightField(const Chaos::FHei
 				continue;
 			}
 
-			Chaos::TVec2<Chaos::FReal> CellCoordinates(ColumIndex,RowIndex);
+			Chaos::TVec2<Chaos::FReal> CellCoordinates(static_cast<Chaos::FReal>(ColumIndex), static_cast<Chaos::FReal>(RowIndex));
 
 			// Vertices of each corner of the current cell
 			// Starting from the vertex index in the actual vertex grid instead of the polygon one

@@ -5,11 +5,11 @@
 #include "AnimBoneCompressionCodec_ACLCustom.h"
 #include "AnimBoneCompressionCodec_ACLDatabase.h"
 #include "AnimBoneCompressionCodec_ACLSafe.h"
-#include "AnimBoneCompressionCodec_ACL.h"
 #include "Animation/AnimData/IAnimationDataModel.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimBoneCompressionSettings.h"
 #include "Animation/AnimCompressionTypes.h"
+#include "Animation/Skeleton.h"
 #include "AnimationUtils.h"
 #include "Interfaces/ITargetPlatformManagerModule.h"
 #include "Misc/AutomationTest.h"
@@ -65,6 +65,7 @@ bool FACLDecompressionFallbackTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+#if WITH_EDITOR
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FTransientACLClipTest,
 	"System.Animation.NativeFP32Clip.TransientACL",
@@ -94,7 +95,7 @@ bool FTransientACLClipTest::RunTest(const FString& Parameters)
 	}
 
 	const ITargetPlatform* Platform = GetTargetPlatformManagerRef().GetRunningTargetPlatform();
-	UAnimBoneCompressionSettings* Settings = NewObject<UAnimBoneCompressionSettings>(GetTransientPackage());
+	UAnimBoneCompressionSettings* Settings = NewObject<UAnimBoneCompressionSettings>();
 	UAnimBoneCompressionCodec_ACL* Codec = NewObject<UAnimBoneCompressionCodec_ACL>(Settings);
 	Settings->Codecs.Add(Codec);
 
@@ -144,7 +145,8 @@ bool FTransientACLClipTest::RunTest(const FString& Parameters)
 
 	FCompressedAnimSequence Compressed;
 	Compressible.Update(Compressed);
-	Compressed.CompressedByteStream = MoveTemp(CompressionResult.CompressedByteStream);
+	Compressed.CompressedByteStream.Reset();
+	Compressed.CompressedByteStream.Append(CompressionResult.CompressedByteStream);
 	Compressed.CompressedDataStructure = MoveTemp(CompressionResult.AnimData);
 	Compressed.BoneCompressionCodec = CompressionResult.Codec;
 
@@ -157,7 +159,6 @@ bool FTransientACLClipTest::RunTest(const FString& Parameters)
 
 	const TArray<uint8> BeforeBytes(Compressed.CompressedByteStream.GetData(), Compressed.CompressedByteStream.Num());
 	const FIoHash BeforeKey = Sequence->GetDerivedDataKeyHash(Platform);
-	const FReferenceSkeleton& RefSkeleton = Sequence->GetSkeleton()->GetReferenceSkeleton();
 	const TArray<FTransform>& RefPose = Sequence->GetSkeleton()->GetRefLocalPoses();
 	const FFrameRate Rate = Sequence->GetSamplingFrameRate();
 	const double Duration = Sequence->GetPlayLength();
@@ -233,4 +234,5 @@ bool FTransientACLClipTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+#endif
 #endif

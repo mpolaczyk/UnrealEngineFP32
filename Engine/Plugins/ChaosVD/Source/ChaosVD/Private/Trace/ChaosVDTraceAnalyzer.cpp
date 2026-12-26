@@ -303,8 +303,12 @@ bool FChaosVDTraceAnalyzer::OnEvent(uint16 RouteId, EStyle Style, const FOnEvent
 			// This can be null if the recording started Mid-Frame. In this case we just discard the data for now
 			if (FChaosVDSolverFrameData* FrameData = ChaosVDTraceProvider->GetCurrentSolverFrame(SolverID))
 			{
-				FrameData->SimulationTransform.SetLocation(Position);
-				FrameData->SimulationTransform.SetRotation(Rotation);
+				FrameData->SimulationTransform.SetLocation(FVector3f(static_cast<float>(Position.X), static_cast<float>(Position.Y), static_cast<float>(Position.Z)));
+				FrameData->SimulationTransform.SetRotation(FQuat4f(
+					static_cast<float>(Rotation.X),
+					static_cast<float>(Rotation.Y),
+					static_cast<float>(Rotation.Z),
+					static_cast<float>(Rotation.W)));
 			}
 			break;
 		}

@@ -925,20 +925,54 @@ namespace Chaos
 			Ar.UsingCustomVersion(FUE5ReleaseStreamObjectVersion::GUID);
 			FImplicitObject::SerializeImp(Ar);
 
+			const bool bLegacyFP32Asset =
+				Ar.IsLoading()
+				&& UE_FP32_CHAOS_REAL
+				&& Ar.CustomVer(FPhysicsObjectVersion::GUID) < FPhysicsObjectVersion::FP32ChaosRealSerialization;
+
 			if (Ar.CustomVer(FExternalPhysicsCustomObjectVersion::GUID) < FExternalPhysicsCustomObjectVersion::ConvexUsesTPlaneConcrete)
 			{
-				TArray<TPlane<FRealType, 3>> TmpPlanes;
-				Ar << TmpPlanes;
-
-				Planes.SetNum(TmpPlanes.Num());
-				for(int32 Idx = 0; Idx < Planes.Num(); ++Idx)
+				if (bLegacyFP32Asset)
 				{
-					Planes[Idx] = TmpPlanes[Idx].PlaneConcrete();
+					TArray<TPlaneConcrete<FRealDouble, 3>> TmpPlanes;
+					Ar << TmpPlanes;
+					Planes.SetNum(TmpPlanes.Num());
+					for (int32 Idx = 0; Idx < Planes.Num(); ++Idx)
+					{
+						Planes[Idx] = FPlaneType(
+							TVector<FRealType, 3>(TmpPlanes[Idx].X()),
+							TVector<FRealType, 3>(TmpPlanes[Idx].Normal()));
+					}
+				}
+				else
+				{
+					TArray<TPlaneConcrete<FRealType, 3>> TmpPlanes;
+					Ar << TmpPlanes;
+					Planes.SetNum(TmpPlanes.Num());
+					for (int32 Idx = 0; Idx < Planes.Num(); ++Idx)
+					{
+						Planes[Idx] = TmpPlanes[Idx];
+					}
 				}
 			}
 			else
 			{
-				Ar << Planes;
+				if (bLegacyFP32Asset)
+				{
+					TArray<TPlaneConcrete<FRealDouble, 3>> LegacyPlanes;
+					Ar << LegacyPlanes;
+					Planes.SetNum(LegacyPlanes.Num());
+					for (int32 Idx = 0; Idx < Planes.Num(); ++Idx)
+					{
+						Planes[Idx] = FPlaneType(
+							TVector<FRealType, 3>(LegacyPlanes[Idx].X()),
+							TVector<FRealType, 3>(LegacyPlanes[Idx].Normal()));
+					}
+				}
+				else
+				{
+					Ar << Planes;
+				}
 			}
 
 			// Do we use the old Particles array or the new Vertices array?
@@ -952,23 +986,58 @@ namespace Chaos
 
 			if (!bConvexVerticesNewFormat)
 			{
-				TParticles<FRealType, 3> TmpSurfaceParticles;
-				Ar << TmpSurfaceParticles;
-
-				const int32 NumVertices = (int32)TmpSurfaceParticles.Size();
-				Vertices.SetNum(NumVertices);
-				for (int32 VertexIndex = 0; VertexIndex < NumVertices; ++VertexIndex)
+				if (bLegacyFP32Asset)
 				{
-					Vertices[VertexIndex] = TmpSurfaceParticles.GetX(VertexIndex);
+					TParticles<FRealDouble, 3> LegacyParticles;
+					Ar << LegacyParticles;
+					const int32 NumVertices = (int32)LegacyParticles.Size();
+					Vertices.SetNum(NumVertices);
+					for (int32 VertexIndex = 0; VertexIndex < NumVertices; ++VertexIndex)
+					{
+						Vertices[VertexIndex] = TVector<FRealType, 3>(LegacyParticles.GetX(VertexIndex));
+					}
+				}
+				else
+				{
+					TParticles<FRealType, 3> TmpSurfaceParticles;
+					Ar << TmpSurfaceParticles;
+					const int32 NumVertices = (int32)TmpSurfaceParticles.Size();
+					Vertices.SetNum(NumVertices);
+					for (int32 VertexIndex = 0; VertexIndex < NumVertices; ++VertexIndex)
+					{
+						Vertices[VertexIndex] = TmpSurfaceParticles.GetX(VertexIndex);
+					}
 				}
 			}
 			else
 			{
-				Ar << Vertices;
+				if (bLegacyFP32Asset)
+				{
+					TArray<TVector<FRealDouble, 3>> LegacyVertices;
+					Ar << LegacyVertices;
+					Vertices.SetNum(LegacyVertices.Num());
+					for (int32 VertexIndex = 0; VertexIndex < Vertices.Num(); ++VertexIndex)
+					{
+						Vertices[VertexIndex] = TVector<FRealType, 3>(LegacyVertices[VertexIndex]);
+					}
+				}
+				else
+				{
+					Ar << Vertices;
+				}
 			}
 			
 
-			TBox<FRealType,3>::SerializeAsAABB(Ar, LocalBoundingBox);
+			if (bLegacyFP32Asset)
+			{
+				TAABB<FRealDouble, 3> LegacyBounds;
+				TBox<FRealDouble, 3>::SerializeAsAABB(Ar, LegacyBounds);
+				LocalBoundingBox = TAABB<FRealType, 3>(LegacyBounds);
+			}
+			else
+			{
+				TBox<FRealType, 3>::SerializeAsAABB(Ar, LocalBoundingBox);
+			}
 
 			if (Ar.CustomVer(FExternalPhysicsCustomObjectVersion::GUID) >= FExternalPhysicsCustomObjectVersion::AddConvexCenterOfMassAndVolume)
 			{
@@ -983,7 +1052,16 @@ namespace Chaos
 					Volume = 0;
 				}
 
-				Ar << CenterOfMass;
+				if (bLegacyFP32Asset)
+				{
+					TVector<FRealDouble, 3> LegacyCenterOfMass;
+					Ar << LegacyCenterOfMass;
+					CenterOfMass = TVector<FRealType, 3>(LegacyCenterOfMass);
+				}
+				else
+				{
+					Ar << CenterOfMass;
+				}
 			}
 			else if (Ar.IsLoading())
 			{
@@ -1007,7 +1085,17 @@ namespace Chaos
 
 			if (Ar.CustomVer(FReleaseObjectVersion::GUID) >= FReleaseObjectVersion::StructureDataAddedToConvex)
 			{
+				if (Ar.IsLoading() && Ar.IsError())
+				{
+					return;
+				}
 				Ar << StructureData;
+				if (Ar.IsLoading() && (bLegacyFP32Asset || !StructureData.IsValid()))
+				{
+					TArray<TArray<int32>> FaceIndices;
+					FConvexBuilder::BuildPlaneVertexIndices(Planes, Vertices, FaceIndices);
+					CreateStructureData(MoveTemp(FaceIndices));
+				}
 			}
 			else if (Ar.IsLoading())
 			{
@@ -1019,8 +1107,23 @@ namespace Chaos
 
 			if (Ar.CustomVer(FUE5ReleaseStreamObjectVersion::GUID) >= FUE5ReleaseStreamObjectVersion::AddedInertiaTensorAndRotationOfMassAddedToConvex)
 			{
-				Ar << UnitMassInertiaTensor;
-				Ar << RotationOfMass;
+				if (bLegacyFP32Asset)
+				{
+					TVector<FRealDouble, 3> LegacyInertiaTensor;
+					TRotation<FRealDouble, 3> LegacyRotationOfMass;
+					Ar << LegacyInertiaTensor;
+					Ar << LegacyRotationOfMass;
+					UnitMassInertiaTensor = TVector<FReal, 3>(
+						static_cast<FReal>(LegacyInertiaTensor.X),
+						static_cast<FReal>(LegacyInertiaTensor.Y),
+						static_cast<FReal>(LegacyInertiaTensor.Z));
+					RotationOfMass = FRotation3(LegacyRotationOfMass);
+				}
+				else
+				{
+					Ar << UnitMassInertiaTensor;
+					Ar << RotationOfMass;
+				}
 			}
 			else if (Ar.IsLoading())
 			{

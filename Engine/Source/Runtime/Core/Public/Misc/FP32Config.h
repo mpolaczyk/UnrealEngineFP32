@@ -3,13 +3,19 @@
 
 #pragma once
 
+// Validates that a switch value is 0 or 1.
 #define UE_FP32_CONFIG_VALID_0 1
+// Validates that a switch value is 0 or 1.
 #define UE_FP32_CONFIG_VALID_1 1
+// Joins macro prefixes and switch values for validation.
 #define UE_FP32_CONFIG_JOIN_IMPL(A, B) A##B
+// Builds the validation macro name for a switch value.
 #define UE_FP32_CONFIG_JOIN(A, B) UE_FP32_CONFIG_JOIN_IMPL(A, B)
+// Expands to a validation marker for the supplied switch value.
 #define UE_FP32_CONFIG_IS_VALID(Value) UE_FP32_CONFIG_JOIN(UE_FP32_CONFIG_VALID_, Value)
 
 #ifndef UE_FORCE_FP32
+// Master migration switch. 1 enables native FP32 paths, 0 selects stock paths.
 #define UE_FORCE_FP32 1
 #endif
 
@@ -18,7 +24,8 @@
 #endif
 
 #ifndef UE_FP32_ANIMATION
-#define UE_FP32_ANIMATION UE_FORCE_FP32
+// Animation native-pose switch. Explicitly enabled for the S49 combined checkpoint.
+#define UE_FP32_ANIMATION 1
 #endif
 
 #if !UE_FP32_CONFIG_IS_VALID(UE_FP32_ANIMATION)
@@ -26,7 +33,8 @@
 #endif
 
 #ifndef UE_FP32_CHAOS
-#define UE_FP32_CHAOS UE_FORCE_FP32
+// Chaos migration switch. Explicitly enabled for the S49 combined checkpoint.
+#define UE_FP32_CHAOS 1
 #endif
 
 #if !UE_FP32_CONFIG_IS_VALID(UE_FP32_CHAOS)
@@ -34,7 +42,8 @@
 #endif
 
 #ifndef UE_FP32_CHAOS_REAL
-#define UE_FP32_CHAOS_REAL 0
+// Selects float storage and operations for Chaos when enabled.
+#define UE_FP32_CHAOS_REAL 1
 #endif
 
 #if !UE_FP32_CONFIG_IS_VALID(UE_FP32_CHAOS_REAL)
@@ -58,6 +67,7 @@
 #endif
 
 #ifndef UE_FP32_CORE_MATH
+// Core math remains double for S49; this switch must stay 0.
 #define UE_FP32_CORE_MATH 0
 #endif
 

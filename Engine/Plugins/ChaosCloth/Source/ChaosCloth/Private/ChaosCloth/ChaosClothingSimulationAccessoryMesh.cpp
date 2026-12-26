@@ -93,10 +93,16 @@ void FClothingSimulationAccessoryMesh::SkinPhysicsMesh(int32 ActiveMorphTargetIn
 	SCOPE_CYCLE_COUNTER(STAT_ClothSkinPhysMesh);
 
 	FTransform ComponentToLocalSpaceReal = Mesh.GetComponentToWorldTransform();
-	ComponentToLocalSpaceReal.AddToTranslation(-LocalSpaceLocation);
+	ComponentToLocalSpaceReal.AddToTranslation(FVector3d(
+		-static_cast<double>(LocalSpaceLocation.X),
+		-static_cast<double>(LocalSpaceLocation.Y),
+		-static_cast<double>(LocalSpaceLocation.Z)));
 	check(LocalSpaceScale > UE_SMALL_NUMBER);
 	const FReal LocalSpaceScaleInv = 1. / LocalSpaceScale;
-	ComponentToLocalSpaceReal.MultiplyScale3D(FVec3(LocalSpaceScaleInv));
+	ComponentToLocalSpaceReal.MultiplyScale3D(FVector3d(
+		static_cast<double>(LocalSpaceScaleInv),
+		static_cast<double>(LocalSpaceScaleInv),
+		static_cast<double>(LocalSpaceScaleInv)));
 	ComponentToLocalSpaceReal.ScaleTranslation(LocalSpaceScaleInv);
 	const FTransform3f ComponentToLocalSpace(ComponentToLocalSpaceReal);  // LWC: Now in local space, therefore it is safe to use single precision which is the asset data format
 

@@ -165,8 +165,18 @@ namespace Chaos
 		TRigidTransform(const BaseTransform& Transform)
 			: BaseTransform(Transform) {}
 		template<typename OtherType>
-		explicit TRigidTransform(const OtherType& Other)
+		TRigidTransform(const OtherType& Other)
 			: BaseTransform(TRotation<FRealSingle, 3>(Other.GetRotation()), TVector<FRealSingle, 3>(Other.GetTranslation())) {}
+
+		operator UE::Math::TTransform<float>() const
+		{
+			return UE::Math::TTransform<float>(UE::Math::TQuat<float>(GetRotation().X, GetRotation().Y, GetRotation().Z, GetRotation().W), UE::Math::TVector<float>(GetTranslation()), UE::Math::TVector<float>(GetScale3D()));
+		}
+
+		operator UE::Math::TTransform<double>() const
+		{
+			return UE::Math::TTransform<double>(UE::Math::TQuat<double>(GetRotation()), UE::Math::TVector<double>(GetTranslation()), UE::Math::TVector<double>(GetScale3D()));
+		}
 
 		TRigidTransform<FRealSingle, 3> Inverse() const
 		{
@@ -316,8 +326,20 @@ namespace Chaos
 		TRigidTransform(const BaseTransform& Transform)
 			: BaseTransform(Transform) {}
 		template<typename OtherType>
-		explicit TRigidTransform(const OtherType& Other)
+		TRigidTransform(const OtherType& Other)
 			: BaseTransform(TRotation<FRealDouble, 3>(Other.GetRotation()), TVector<FRealDouble, 3>(Other.GetTranslation())) {}
+
+		operator UE::Math::TTransform<float>() const
+		{
+			return UE::Math::TTransform<float>(UE::Math::TQuat<float>(GetRotation()), UE::Math::TVector<float>(GetTranslation()), UE::Math::TVector<float>(GetScale3D()));
+		}
+
+		operator UE::Math::TTransform<double>() const
+		{
+			return UE::Math::TTransform<double>(UE::Math::TQuat<double>(GetRotation().X, GetRotation().Y, GetRotation().Z, GetRotation().W), UE::Math::TVector<double>(GetTranslation()), UE::Math::TVector<double>(GetScale3D()));
+		}
+
+
 
 		TRigidTransform<FRealDouble, 3> Inverse() const
 		{

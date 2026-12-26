@@ -87,8 +87,12 @@ namespace Chaos::VisualDebugger::Utils
 		const FRigidTransform3& XL0 = ParticleLocalToCoMLocal(ParticleDataToEvaluate0, InJointConstraintData.JointSettings.ConnectorTransforms[1]);
 		const FRigidTransform3& XL1 = ParticleLocalToCoMLocal(ParticleDataToEvaluate1,  InJointConstraintData.JointSettings.ConnectorTransforms[0]);
 
-		OutX0 = P0 + Q0 * XL0.GetTranslation();
-		OutX1 = P1 + Q1 * XL1.GetTranslation();
+		const Chaos::FVec3 P0Chaos(static_cast<float>(P0.X), static_cast<float>(P0.Y), static_cast<float>(P0.Z));
+		const Chaos::FVec3 P1Chaos(static_cast<float>(P1.X), static_cast<float>(P1.Y), static_cast<float>(P1.Z));
+		const Chaos::FVec3 X0Chaos = P0Chaos + Q0 * XL0.GetTranslation();
+		const Chaos::FVec3 X1Chaos = P1Chaos + Q1 * XL1.GetTranslation();
+		OutX0 = FVector(static_cast<double>(X0Chaos.X), static_cast<double>(X0Chaos.Y), static_cast<double>(X0Chaos.Z));
+		OutX1 = FVector(static_cast<double>(X1Chaos.X), static_cast<double>(X1Chaos.Y), static_cast<double>(X1Chaos.Z));
 		OutR0 = FRotation3(Q0 * XL0.GetRotation()).ToMatrix();
 		OutR1 = FRotation3(Q1 * XL1.GetRotation()).ToMatrix();
 	}

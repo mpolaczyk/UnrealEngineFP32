@@ -310,7 +310,7 @@ void UChaosDebugDrawComponent::TickComponent(float DeltaTime, enum ELevelTick Ti
 	UWorld* World = GetWorld();
 	if (World != nullptr)
 	{
-		FVector RegionOfInterestOrigin = FVec3(0);
+		FVector RegionOfInterestOrigin = FVector(0.0, 0.0, 0.0);
 		float RegionOfInterestRadius = ChaosDebugDraw_Radius;
 
 		if (World->ViewLocationsRenderedLastFrame.Num() > 0)

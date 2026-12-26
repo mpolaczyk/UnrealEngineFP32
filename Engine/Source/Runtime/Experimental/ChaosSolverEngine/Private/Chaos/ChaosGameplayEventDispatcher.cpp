@@ -473,8 +473,15 @@ void UChaosGameplayEventDispatcher::HandleCollisionEvents(const Chaos::FCollisio
 									FCollisionNotifyInfo& NotifyInfo = GetPendingCollisionForContactPair(PhysicsProxy0, PhysicsProxy1, bNewEntry);
 
 									// #note: we only notify on the first contact, though we will still accumulate the impulse data from subsequent contacts
-									const FVector NormalImpulse = FVector::DotProduct(CollisionDataItem.AccumulatedImpulse, CollisionDataItem.Normal) * CollisionDataItem.Normal;	// project impulse along normal
-									const FVector FrictionImpulse = FVector(CollisionDataItem.AccumulatedImpulse) - NormalImpulse; // friction is component not along contact normal
+									const Chaos::FVec3 AccumulatedImpulse = CollisionDataItem.AccumulatedImpulse;
+									const Chaos::FVec3 Normal = CollisionDataItem.Normal;
+									const Chaos::FReal NormalImpulseMagnitude = Chaos::FVec3::DotProduct(AccumulatedImpulse, Normal);
+									const Chaos::FVec3 NormalImpulseChaos = NormalImpulseMagnitude * Normal;
+									const FVector NormalImpulse(NormalImpulseChaos.X, NormalImpulseChaos.Y, NormalImpulseChaos.Z);	// project impulse along normal
+									const FVector FrictionImpulse(
+										AccumulatedImpulse.X - NormalImpulseChaos.X,
+										AccumulatedImpulse.Y - NormalImpulseChaos.Y,
+										AccumulatedImpulse.Z - NormalImpulseChaos.Z); // friction is component not along contact normal
 									NotifyInfo.RigidCollisionData.TotalNormalImpulse += NormalImpulse;
 									NotifyInfo.RigidCollisionData.TotalFrictionImpulse += FrictionImpulse;
 
@@ -495,8 +502,8 @@ void UChaosGameplayEventDispatcher::HandleCollisionEvents(const Chaos::FCollisio
 										SetCollisionInfoFromComp(NotifyInfo.Info1, Comp1);
 
 										FRigidBodyContactInfo& NewContact = NotifyInfo.RigidCollisionData.ContactInfos.AddZeroed_GetRef();
-										NewContact.ContactNormal = CollisionDataItem.Normal;
-										NewContact.ContactPosition = CollisionDataItem.Location;
+										NewContact.ContactNormal = FVector(CollisionDataItem.Normal.X, CollisionDataItem.Normal.Y, CollisionDataItem.Normal.Z);
+										NewContact.ContactPosition = FVector(CollisionDataItem.Location.X, CollisionDataItem.Location.Y, CollisionDataItem.Location.Z);
 										NewContact.ContactPenetration = CollisionDataItem.PenetrationDepth;
 										// NewContact.PhysMaterial[1] UPhysicalMaterial required here
 
@@ -513,7 +520,10 @@ void UChaosGameplayEventDispatcher::HandleCollisionEvents(const Chaos::FCollisio
 									FChaosPendingCollisionNotify& ChaosNotifyInfo = GetPendingChaosCollisionForContactPair(PhysicsProxy0, PhysicsProxy1, bNewEntry);
 
 									// #note: we only notify on the first contact, though we will still accumulate the impulse data from subsequent contacts
-									ChaosNotifyInfo.CollisionInfo.AccumulatedImpulse += CollisionDataItem.AccumulatedImpulse;
+									ChaosNotifyInfo.CollisionInfo.AccumulatedImpulse += FVector(
+										CollisionDataItem.AccumulatedImpulse.X,
+										CollisionDataItem.AccumulatedImpulse.Y,
+										CollisionDataItem.AccumulatedImpulse.Z);
 
 									if (bNewEntry)
 									{
@@ -526,30 +536,30 @@ void UChaosGameplayEventDispatcher::HandleCollisionEvents(const Chaos::FCollisio
 										// fill in Chaos contact data
 										ChaosNotifyInfo.CollisionInfo.Component = Comp0;
 										ChaosNotifyInfo.CollisionInfo.OtherComponent = Comp1;
-										ChaosNotifyInfo.CollisionInfo.Location = CollisionDataItem.Location;
+										ChaosNotifyInfo.CollisionInfo.Location = FVector(CollisionDataItem.Location.X, CollisionDataItem.Location.Y, CollisionDataItem.Location.Z);
 										ChaosNotifyInfo.NotifyRecipients = HandlerSet.ChaosHandlers;
 
 										if (bSwapOrder)
 										{
-											ChaosNotifyInfo.CollisionInfo.AccumulatedImpulse = -CollisionDataItem.AccumulatedImpulse;
-											ChaosNotifyInfo.CollisionInfo.Normal = -CollisionDataItem.Normal;
+											ChaosNotifyInfo.CollisionInfo.AccumulatedImpulse = FVector(-CollisionDataItem.AccumulatedImpulse.X, -CollisionDataItem.AccumulatedImpulse.Y, -CollisionDataItem.AccumulatedImpulse.Z);
+											ChaosNotifyInfo.CollisionInfo.Normal = FVector(-CollisionDataItem.Normal.X, -CollisionDataItem.Normal.Y, -CollisionDataItem.Normal.Z);
 
-											ChaosNotifyInfo.CollisionInfo.Velocity = CollisionDataItem.Velocity2;
-											ChaosNotifyInfo.CollisionInfo.OtherVelocity = CollisionDataItem.Velocity1;
-											ChaosNotifyInfo.CollisionInfo.AngularVelocity = CollisionDataItem.AngularVelocity2;
-											ChaosNotifyInfo.CollisionInfo.OtherAngularVelocity = CollisionDataItem.AngularVelocity1;
+											ChaosNotifyInfo.CollisionInfo.Velocity = FVector(CollisionDataItem.Velocity2.X, CollisionDataItem.Velocity2.Y, CollisionDataItem.Velocity2.Z);
+											ChaosNotifyInfo.CollisionInfo.OtherVelocity = FVector(CollisionDataItem.Velocity1.X, CollisionDataItem.Velocity1.Y, CollisionDataItem.Velocity1.Z);
+											ChaosNotifyInfo.CollisionInfo.AngularVelocity = FVector(CollisionDataItem.AngularVelocity2.X, CollisionDataItem.AngularVelocity2.Y, CollisionDataItem.AngularVelocity2.Z);
+											ChaosNotifyInfo.CollisionInfo.OtherAngularVelocity = FVector(CollisionDataItem.AngularVelocity1.X, CollisionDataItem.AngularVelocity1.Y, CollisionDataItem.AngularVelocity1.Z);
 											ChaosNotifyInfo.CollisionInfo.Mass = CollisionDataItem.Mass2;
 											ChaosNotifyInfo.CollisionInfo.OtherMass = CollisionDataItem.Mass1;
 										}
 										else
 										{
-											ChaosNotifyInfo.CollisionInfo.AccumulatedImpulse = CollisionDataItem.AccumulatedImpulse;
-											ChaosNotifyInfo.CollisionInfo.Normal = CollisionDataItem.Normal;
+											ChaosNotifyInfo.CollisionInfo.AccumulatedImpulse = FVector(CollisionDataItem.AccumulatedImpulse.X, CollisionDataItem.AccumulatedImpulse.Y, CollisionDataItem.AccumulatedImpulse.Z);
+											ChaosNotifyInfo.CollisionInfo.Normal = FVector(CollisionDataItem.Normal.X, CollisionDataItem.Normal.Y, CollisionDataItem.Normal.Z);
 
-											ChaosNotifyInfo.CollisionInfo.Velocity = CollisionDataItem.Velocity1;
-											ChaosNotifyInfo.CollisionInfo.OtherVelocity = CollisionDataItem.Velocity2;
-											ChaosNotifyInfo.CollisionInfo.AngularVelocity = CollisionDataItem.AngularVelocity1;
-											ChaosNotifyInfo.CollisionInfo.OtherAngularVelocity = CollisionDataItem.AngularVelocity2;
+											ChaosNotifyInfo.CollisionInfo.Velocity = FVector(CollisionDataItem.Velocity1.X, CollisionDataItem.Velocity1.Y, CollisionDataItem.Velocity1.Z);
+											ChaosNotifyInfo.CollisionInfo.OtherVelocity = FVector(CollisionDataItem.Velocity2.X, CollisionDataItem.Velocity2.Y, CollisionDataItem.Velocity2.Z);
+											ChaosNotifyInfo.CollisionInfo.AngularVelocity = FVector(CollisionDataItem.AngularVelocity1.X, CollisionDataItem.AngularVelocity1.Y, CollisionDataItem.AngularVelocity1.Z);
+											ChaosNotifyInfo.CollisionInfo.OtherAngularVelocity = FVector(CollisionDataItem.AngularVelocity2.X, CollisionDataItem.AngularVelocity2.Y, CollisionDataItem.AngularVelocity2.Z);
 											ChaosNotifyInfo.CollisionInfo.Mass = CollisionDataItem.Mass1;
 											ChaosNotifyInfo.CollisionInfo.OtherMass = CollisionDataItem.Mass2;
 										}
@@ -661,7 +671,7 @@ void UChaosGameplayEventDispatcher::HandleRemovalEvents(const Chaos::FRemovalEve
 						// queue them up so we can release the physics data before trigging BP events
 						FChaosRemovalEvent& RemovalEvent = PendingRemovalEvents.AddZeroed_GetRef();
 						RemovalEvent.Component = PrimComp;
-						RemovalEvent.Location = RemovalDataItem.Location;
+						RemovalEvent.Location = FVector(RemovalDataItem.Location.X, RemovalDataItem.Location.Y, RemovalDataItem.Location.Z);
 						RemovalEvent.Mass = RemovalDataItem.Mass;
 					}
 				}
@@ -699,10 +709,10 @@ void UChaosGameplayEventDispatcher::HandleCrumblingEvents(const Chaos::FCrumblin
 					// queue them up so we can release the physics data before triggering BP events
 					FChaosCrumblingEvent& CrumblingEvent = PendingCrumblingEvent.AddZeroed_GetRef();
 					CrumblingEvent.Component = PrimComp;
-					CrumblingEvent.Location = CrumblingDataItem.Location;
+					CrumblingEvent.Location = FVector(CrumblingDataItem.Location.X, CrumblingDataItem.Location.Y, CrumblingDataItem.Location.Z);
 					CrumblingEvent.Orientation = CrumblingDataItem.Orientation;
-					CrumblingEvent.LinearVelocity = CrumblingDataItem.LinearVelocity;
-					CrumblingEvent.AngularVelocity = CrumblingDataItem.AngularVelocity;
+					CrumblingEvent.LinearVelocity = FVector(CrumblingDataItem.LinearVelocity.X, CrumblingDataItem.LinearVelocity.Y, CrumblingDataItem.LinearVelocity.Z);
+					CrumblingEvent.AngularVelocity = FVector(CrumblingDataItem.AngularVelocity.X, CrumblingDataItem.AngularVelocity.Y, CrumblingDataItem.AngularVelocity.Z);
 					CrumblingEvent.Mass = static_cast<float>(CrumblingDataItem.Mass);
 					CrumblingEvent.LocalBounds = FBox(CrumblingDataItem.LocalBounds.Min(), CrumblingDataItem.LocalBounds.Max());
 					CrumblingEvent.Children = CrumblingDataItem.Children;

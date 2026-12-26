@@ -209,7 +209,7 @@ ImmediatePhysics::FJointHandle* CreatePhysicsJoint(
 	Settings.bCollisionEnabled = true;
 
 	FVector ChildCoMPositionOffset = ChildActorHandle.GetLocalCoMTransform().GetLocation();
-	Settings.ConnectorTransforms[ConstraintChildIndex].SetLocation(ChildCoMPositionOffset);
+	Settings.ConnectorTransforms[ConstraintChildIndex].SetLocation(Chaos::FVec3(ChildCoMPositionOffset));
 
 	Settings.Sanitize();
 	JointHandle = Simulation.CreateJoint(ImmediatePhysics::FJointSetup(Settings, &ChildActorHandle, &ParentActorHandle));
@@ -686,7 +686,7 @@ void FAnimNode_RigidBodyWithControl::ApplyControl(FRigidBodyControlRecord& Contr
 			}
 
 			Constraint->SetCollisionEnabled(!ControlRecord.Control.ControlData.bDisableCollision);
-			Constraint->SetParentInvMassScale(ControlRecord.Control.ControlData.bOnlyControlChildObject ? 0 : 1);
+			Constraint->SetParentInvMassScale(ControlRecord.Control.ControlData.bOnlyControlChildObject ? 0.0f : 1.0f);
 
 			const Chaos::FPBDJointSettings& JointSettings = Constraint->GetSettings();
 			if (UpdateDriveSpringDamperSettings(

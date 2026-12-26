@@ -380,7 +380,8 @@ void FAnimNode_AnimDynamics::CalculateSimulationSpaceMotion(
 	const FTransform CurrentSimSpaceTM = GetSimToWorldSpaceTransform(SimulationSpace, Output);
 
 	// World-space component angular velocity and acceleration
-	SpaceAngularVel = Chaos::FRotation3::CalculateAngularVelocity(PreviousSimSpaceTM.GetRotation(), CurrentSimSpaceTM.GetRotation(), Dt);
+	const Chaos::FVec3 CalculatedAngularVelocity = Chaos::FRotation3::CalculateAngularVelocity(PreviousSimSpaceTM.GetRotation(), CurrentSimSpaceTM.GetRotation(), Dt);
+	SpaceAngularVel = FVector(CalculatedAngularVelocity.X, CalculatedAngularVelocity.Y, CalculatedAngularVelocity.Z);
 	SpaceAngularAcc = (SpaceAngularVel - PreviousSimSpaceAngularVelocity) / Dt;
 
 	PreviousSimSpaceAngularVelocity = SpaceAngularVel;

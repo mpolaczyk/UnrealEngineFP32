@@ -94,7 +94,11 @@ static float CalculateTriangleWeight(const UE::Geometry::FTriangle3d& Triangle, 
 		else
 		{
 			double Alpha;
-			Chaos::FindClosestPointAndAlphaOnLineSegment(Chaos::FVec3(Triangle.V[1]), Chaos::FVec3(Triangle.V[2]), Location, Alpha);
+			Chaos::FindClosestPointAndAlphaOnLineSegment<Chaos::FRealDouble, 3>(
+				Chaos::TVector<Chaos::FRealDouble, 3>(Triangle.V[1]),
+				Chaos::TVector<Chaos::FRealDouble, 3>(Triangle.V[2]),
+				Chaos::TVector<Chaos::FRealDouble, 3>(Location),
+				Alpha);
 			return (1. - Alpha) * TriangleWeights.Y + Alpha * TriangleWeights.Z;
 		}
 	}
@@ -108,14 +112,22 @@ static float CalculateTriangleWeight(const UE::Geometry::FTriangle3d& Triangle, 
 		else
 		{
 			double Alpha;
-			Chaos::FindClosestPointAndAlphaOnLineSegment(Chaos::FVec3(Triangle.V[0]), Chaos::FVec3(Triangle.V[2]), Location, Alpha);
+			Chaos::FindClosestPointAndAlphaOnLineSegment<Chaos::FRealDouble, 3>(
+				Chaos::TVector<Chaos::FRealDouble, 3>(Triangle.V[0]),
+				Chaos::TVector<Chaos::FRealDouble, 3>(Triangle.V[2]),
+				Chaos::TVector<Chaos::FRealDouble, 3>(Location),
+				Alpha);
 			return (1. - Alpha) * TriangleWeights.X + Alpha * TriangleWeights.Z;
 		}
 	}
 	else if (TriangleWeights.Z == 0.f)
 	{
 		double Alpha;
-		Chaos::FindClosestPointAndAlphaOnLineSegment(Chaos::FVec3(Triangle.V[0]), Chaos::FVec3(Triangle.V[1]), Location, Alpha);
+		Chaos::FindClosestPointAndAlphaOnLineSegment<Chaos::FRealDouble, 3>(
+			Chaos::TVector<Chaos::FRealDouble, 3>(Triangle.V[0]),
+			Chaos::TVector<Chaos::FRealDouble, 3>(Triangle.V[1]),
+			Chaos::TVector<Chaos::FRealDouble, 3>(Location),
+			Alpha);
 		return (1. - Alpha) * TriangleWeights.X + Alpha * TriangleWeights.Y;
 
 	}
@@ -179,8 +191,8 @@ void FSkinnedLevelSetBuilder::AddBoneInfluence(int32 PrimaryBoneIndex, const TAr
 		}
 	}
 	
-	const Chaos::TUniformGrid<double, 3>& LatticeGrid = GetGrid();
-	const Chaos::TUniformGrid<double, 3>& LevelsetGrid = LevelSet->GetGrid();
+	const Chaos::TUniformGrid<Chaos::FReal, 3>& LatticeGrid = GetGrid();
+	const Chaos::TUniformGrid<Chaos::FReal, 3>& LevelsetGrid = LevelSet->GetGrid();
 	// Surface is almost certainly not closed, but we want to diffuse differently inside vs outside, so we
 	// need a closed surface. Using solidify to do this.
 	UE::Geometry::FDynamicMesh3 DynamicMesh;
@@ -210,7 +222,7 @@ void FSkinnedLevelSetBuilder::AddBoneInfluence(int32 PrimaryBoneIndex, const TAr
 	UE::Geometry::FAxisAlignedBox3d SolidBBox = SolidSpatial.GetBoundingBox();
 	const Chaos::TVec3<int32> MinCornerCell = (LatticeGrid.Cell(SolidBBox.Min) - Chaos::TVec3<int32>(OuterWeightExpandCells)).ComponentwiseMax(Chaos::TVec3<int32>(0));
 	const Chaos::TVec3<int32> MaxCornerCell = (LatticeGrid.Cell(SolidBBox.Max) + Chaos::TVec3<int32>(OuterWeightExpandCells)).ComponentwiseMin(LatticeGrid.Counts() - Chaos::TVec3<int32>(1));
-	const Chaos::TUniformGrid<double, 3> SubGrid = LatticeGrid.SubGrid(MinCornerCell, MaxCornerCell);
+	const Chaos::TUniformGrid<Chaos::FReal, 3> SubGrid = LatticeGrid.SubGrid(MinCornerCell, MaxCornerCell);
 	// Get constrained nodes and weights for poisson solve
 	TArray<int32> ConstrainedNodes;
 	TArray<float> ConstrainedWeights;
@@ -275,7 +287,7 @@ void FSkinnedLevelSetBuilder::AddBoneInfluence(int32 PrimaryBoneIndex, const TAr
 	constexpr float Res = 1e-4f;
 	constexpr bool bCheckResidual = true;
 	constexpr int32 MinParallelBatchSize = 10000;
-	Chaos::PoissonSolve<float, double, true>(ConstrainedNodes, ConstrainedWeights, SubGrid, MaxIter, Res, Weights, bCheckResidual, MinParallelBatchSize);
+	Chaos::PoissonSolve<float, float, true>(ConstrainedNodes, ConstrainedWeights, SubGrid, MaxIter, Res, Weights, bCheckResidual, MinParallelBatchSize);
 	for (int32 Idx = 0; Idx < Weights.Num(); ++Idx)
 	{
 		if (Weights[Idx] > 0)

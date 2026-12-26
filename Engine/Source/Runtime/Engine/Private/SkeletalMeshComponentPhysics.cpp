@@ -3582,8 +3582,9 @@ void USkeletalMeshComponent::UpdateRigidBodyScaling(ETeleportType TeleportType)
 			if (Chaos::FJointConstraint* JointConstraint = static_cast<Chaos::FJointConstraint*>(Constraints[i]->ConstraintHandle.Constraint))
 			{
 				Chaos::FTransformPair JointTransforms = JointConstraint->GetJointTransforms();
-				JointTransforms[0].SetTranslation(JointTransforms[0].GetTranslation() * RelativeScale3DLocal);
-				JointTransforms[1].SetTranslation(JointTransforms[1].GetTranslation() * RelativeScale3DLocal);
+				const Chaos::FVec3 RelativeScale(static_cast<Chaos::FReal>(RelativeScale3DLocal.X), static_cast<Chaos::FReal>(RelativeScale3DLocal.Y), static_cast<Chaos::FReal>(RelativeScale3DLocal.Z));
+				JointTransforms[0].SetTranslation(JointTransforms[0].GetTranslation() * RelativeScale);
+				JointTransforms[1].SetTranslation(JointTransforms[1].GetTranslation() * RelativeScale);
 
 				JointConstraint->SetJointTransforms(JointTransforms);
 			}

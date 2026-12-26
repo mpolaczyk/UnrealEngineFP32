@@ -230,7 +230,9 @@ void FChaosVDSceneStreaming::ProcessPendingOperations()
 			FWriteScopeLock WriteLock(StreamingAccelerationOperationsLock);
 			if (PendingOperation.OperationType == FPendingTrackingOperation::EType::AddOrUpdate)
 			{
-				StreamingAccelerationStructure.UpdateElement(PendingOperation.ObjectID, Chaos::TAABB<double,3>(PendingOperation.Bounds.Min, PendingOperation.Bounds.Max), true);
+				StreamingAccelerationStructure.UpdateElement(PendingOperation.ObjectID, Chaos::TAABB<Chaos::FReal,3>(
+					Chaos::FVec3(PendingOperation.Bounds.Min),
+					Chaos::FVec3(PendingOperation.Bounds.Max)), true);
 			}
 			else if (PendingOperation.OperationType == FPendingTrackingOperation::EType::Remove)
 			{
@@ -254,7 +256,9 @@ void FChaosVDSceneStreaming::UpdateStreamingState()
 	{
 		FQueryVisitor Collector(InStreamingRangeObjects);
 		FReadScopeLock ReadLock(StreamingAccelerationOperationsLock);
-		StreamingAccelerationStructure.Overlap(Chaos::TAABB<double,3>(SteamingViewBox.Min, SteamingViewBox.Max), Collector);
+		StreamingAccelerationStructure.Overlap(Chaos::TAABB<Chaos::FReal,3>(
+			Chaos::FVec3(SteamingViewBox.Min),
+			Chaos::FVec3(SteamingViewBox.Max)), Collector);
 	}
 
 	TQueue<TSharedPtr<FChaosVDBaseSceneObject>, EQueueMode::Mpsc> ObjectsThatNeedStreamingStateUpdate;
@@ -338,7 +342,9 @@ void FChaosVDSceneStreaming::ReBuildAccelStructureFromSourceDataArray()
 		for (const TSharedRef<FChaosVDBaseSceneObject>& SceneObject : StreamableObjectsArray)
 		{
 			FBox ObjectStreamingBounds = SceneObject->GetStreamingBounds();
-			StreamingAccelerationStructure.UpdateElement(SceneObject->GetStreamingID(), Chaos::TAABB<double, 3>(ObjectStreamingBounds.Min, ObjectStreamingBounds.Max), true);
+			StreamingAccelerationStructure.UpdateElement(SceneObject->GetStreamingID(), Chaos::TAABB<Chaos::FReal, 3>(
+				Chaos::FVec3(ObjectStreamingBounds.Min),
+				Chaos::FVec3(ObjectStreamingBounds.Max)), true);
 		}
 	}
 

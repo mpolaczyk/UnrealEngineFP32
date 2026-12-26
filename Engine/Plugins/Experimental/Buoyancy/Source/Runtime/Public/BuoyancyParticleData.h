@@ -127,8 +127,8 @@ public:
 	virtual void InitializeForSubmersion() 
 	{
 		WaterVel = WaterSpline.Velocity.IsSet()
-			? WaterSpline.Velocity->Eval(ClosestSplineKey) * ClosestPointDerivative.GetSafeNormal()
-			: Chaos::FVec3::ZeroVector;
+			? FVector(WaterSpline.Velocity->Eval(ClosestSplineKey) * ClosestPointDerivative.GetSafeNormal())
+			: FVector::ZeroVector;
 
 		AverageVelocity = WaterVel;
 	}
@@ -274,16 +274,16 @@ struct FBuoyancySubmersion
 	TWeakPtr<FProxyTimestampBase, ESPMode::ThreadSafe> SyncTimestamp = nullptr;
 	
 	float Vol = 0.f;
-	FVector CoM = FVector::ZeroVector;
+	Chaos::FVec3 CoM = Chaos::FVec3::ZeroVector;
 
-	FVector Vel = FVector::ZeroVector;
+	Chaos::FVec3 Vel = Chaos::FVec3::ZeroVector;
 	FVector Norm = FVector::ZeroVector;
 
 	// #todo(dmp): only used for accurate submersion calculations for now because we integrate those per body.  Ideally we'd
 	// convert to only using this 
 	bool HasIntegratedQuantities = false;
-	FVector DeltaV = FVector::ZeroVector;
-	FVector DeltaW = FVector::ZeroVector;
+	Chaos::FVec3 DeltaV = Chaos::FVec3::ZeroVector;
+	Chaos::FVec3 DeltaW = Chaos::FVec3::ZeroVector;
 };
 
 // Metadata for submersions, used for event callbacks
@@ -294,8 +294,8 @@ struct FBuoyancySubmersionMetaData
 		Chaos::FGeometryParticleHandle* Water = nullptr;
 		TWeakPtr<FProxyTimestampBase, ESPMode::ThreadSafe> SyncTimestamp = nullptr;
 		float Vol = 0.f;
-		FVector CoM = FVector::ZeroVector;
-		FVector Vel = FVector::ZeroVector;
+		Chaos::FVec3 CoM = Chaos::FVec3::ZeroVector;
+		Chaos::FVec3 Vel = Chaos::FVec3::ZeroVector;
 	};
 
 	// How many metadata's allowed per submerged particle

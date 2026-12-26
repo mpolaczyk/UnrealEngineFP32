@@ -70,6 +70,9 @@ struct FPhysicsObjectVersion
 		// add convex geometry to older collections that did not have any
 		GeometryCollectionConvexDefaults,
 
+		// Chaos convex and geometry collection data has been migrated for the configured FP32 real precision
+		FP32ChaosRealSerialization,
+
 		// -----<new versions can be added above this line>-------------------------------------------------
 		VersionPlusOne,
 		LatestVersion = VersionPlusOne - 1

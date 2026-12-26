@@ -994,7 +994,15 @@ bool TVector4<T>::SerializeFromVector3(FName StructTag, FArchive& Ar)
 } // namespace UE
 
 
-UE_DECLARE_LWC_TYPE(Vector4);
+namespace UE {
+	namespace Math {
+		template<typename T> struct TVector4;
+	}
+} 
+typedef UE::Math::TVector4<float> FVector4f; 
+typedef UE::Math::TVector4<double> FVector4d; typedef UE::Math::TVector4<double> FVector4; namespace ispc {
+	struct FVector4;
+};
 
 template<> struct TIsPODType<FVector4f> { enum { Value = true }; };
 template<> struct TIsPODType<FVector4d> { enum { Value = true }; };

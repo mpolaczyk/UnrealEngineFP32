@@ -828,7 +828,10 @@ FAABB3 FClothingSimulationCloth::CalculateBoundingBox(const FClothingSimulationS
 	}
 
 	// Return world space bounding box
-	return FAABB3(BoundingBox).TransformedAABB(FTransform(FRotation3::Identity, Solver->GetLocalSpaceLocation(), FVector(Solver->GetLocalSpaceScale())));
+	return FAABB3(BoundingBox).TransformedAABB(FTransform(
+		FQuat4d::Identity,
+		FVector3d(static_cast<double>(Solver->GetLocalSpaceLocation().X), static_cast<double>(Solver->GetLocalSpaceLocation().Y), static_cast<double>(Solver->GetLocalSpaceLocation().Z)),
+		FVector3d(static_cast<double>(Solver->GetLocalSpaceScale()), static_cast<double>(Solver->GetLocalSpaceScale()), static_cast<double>(Solver->GetLocalSpaceScale()))));
 }
 
 int32 FClothingSimulationCloth::GetParticleRangeId(const FClothingSimulationSolver* Solver) const

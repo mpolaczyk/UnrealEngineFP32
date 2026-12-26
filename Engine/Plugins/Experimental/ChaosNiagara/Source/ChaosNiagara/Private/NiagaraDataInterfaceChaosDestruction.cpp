@@ -1467,9 +1467,9 @@ void UNiagaraDataInterfaceChaosDestruction::HandleBreakingEvents(const Chaos::FB
 			Chaos::FRigidTransform3 Transform;
 
 			// Ext Data..
-			CopyData.TransformTranslation = Transform.GetTranslation();
-			CopyData.TransformRotation = Transform.GetRotation();
-			CopyData.TransformScale = Transform.GetScale3D();
+			CopyData.TransformTranslation = FVector(static_cast<double>(Transform.GetTranslation().X), static_cast<double>(Transform.GetTranslation().Y), static_cast<double>(Transform.GetTranslation().Z));
+			CopyData.TransformRotation = FQuat(static_cast<double>(Transform.GetRotation().X), static_cast<double>(Transform.GetRotation().Y), static_cast<double>(Transform.GetRotation().Z), static_cast<double>(Transform.GetRotation().W));
+			CopyData.TransformScale = FVector(static_cast<double>(Transform.GetScale3D().X), static_cast<double>(Transform.GetScale3D().Y), static_cast<double>(Transform.GetScale3D().Z));
 
 			CopyData.BoundingBox = FBox(DataIn.BoundingBox.Min(), DataIn.BoundingBox.Max());
 			FVector Extents = CopyData.BoundingBox.GetSize();

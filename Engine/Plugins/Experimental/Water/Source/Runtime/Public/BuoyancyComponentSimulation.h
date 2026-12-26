@@ -365,12 +365,39 @@ public:
 				const Chaos::FRigidTransform3 CurrentTransform = TParticleUtilities::GetActorWorldTransform(Body);
 				if (Pontoon.bUseCenterSocket)
 				{
-					Pontoon.CenterLocation = CurrentTransform.TransformPosition(Pontoon.SocketTransform.GetLocation()) + Pontoon.Offset;
-					Pontoon.SocketRotation = CurrentTransform.TransformRotation(Pontoon.SocketTransform.GetRotation());
+					const Chaos::FVec3 SocketLocation(
+						static_cast<Chaos::FReal>(Pontoon.SocketTransform.GetLocation().X),
+						static_cast<Chaos::FReal>(Pontoon.SocketTransform.GetLocation().Y),
+						static_cast<Chaos::FReal>(Pontoon.SocketTransform.GetLocation().Z));
+					const Chaos::FVec3 WorldLocation = CurrentTransform.TransformPosition(SocketLocation);
+					Pontoon.CenterLocation = FVector(
+						static_cast<double>(WorldLocation.X),
+						static_cast<double>(WorldLocation.Y),
+						static_cast<double>(WorldLocation.Z)) + Pontoon.Offset;
+					const Chaos::FRotation3 SocketRotation(
+						UE::Math::TQuat<Chaos::FReal>(
+							static_cast<Chaos::FReal>(Pontoon.SocketTransform.GetRotation().X),
+							static_cast<Chaos::FReal>(Pontoon.SocketTransform.GetRotation().Y),
+							static_cast<Chaos::FReal>(Pontoon.SocketTransform.GetRotation().Z),
+							static_cast<Chaos::FReal>(Pontoon.SocketTransform.GetRotation().W)));
+					const Chaos::FRotation3 WorldRotation = CurrentTransform.TransformRotation(SocketRotation);
+					Pontoon.SocketRotation = FQuat(
+						static_cast<double>(WorldRotation.X),
+						static_cast<double>(WorldRotation.Y),
+						static_cast<double>(WorldRotation.Z),
+						static_cast<double>(WorldRotation.W));
 				}
 				else
 				{
-					Pontoon.CenterLocation = CurrentTransform.TransformPosition(Pontoon.RelativeLocation);
+					const Chaos::FVec3 RelativeLocation(
+						static_cast<Chaos::FReal>(Pontoon.RelativeLocation.X),
+						static_cast<Chaos::FReal>(Pontoon.RelativeLocation.Y),
+						static_cast<Chaos::FReal>(Pontoon.RelativeLocation.Z));
+					const Chaos::FVec3 WorldLocation = CurrentTransform.TransformPosition(RelativeLocation);
+					Pontoon.CenterLocation = FVector(
+						static_cast<double>(WorldLocation.X),
+						static_cast<double>(WorldLocation.Y),
+						static_cast<double>(WorldLocation.Z));
 				}
 
 				//GetWaterSplineKey(Pontoon.CenterLocation, Pontoon.SplineInputKeys, Pontoon.SplineSegments);
@@ -445,7 +472,11 @@ public:
 			{
 				for (int j = 0; j < NumPoints; ++j)
 				{
-					FVector Location = TParticleUtilities::GetCoMWorldPosition(Body) + (FVector::RightVector * (i - StartOffset) * Scale) + (FVector::ForwardVector * (j - StartOffset) * Scale);
+					const Chaos::FVec3 WorldCoM = TParticleUtilities::GetCoMWorldPosition(Body);
+					const FVector Location = FVector(
+						static_cast<double>(WorldCoM.X),
+						static_cast<double>(WorldCoM.Y),
+						static_cast<double>(WorldCoM.Z)) + (FVector::RightVector * (i - StartOffset) * Scale) + (FVector::ForwardVector * (j - StartOffset) * Scale);
 
 					FSphericalPontoon DummyPontoon;
 					for (const FSolverSafeWaterBodyData* WaterBody : SolverWaterBodies)

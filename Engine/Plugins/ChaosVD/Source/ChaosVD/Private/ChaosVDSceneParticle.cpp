@@ -178,11 +178,13 @@ void FChaosVDSceneParticle::PreUpdateFromRecordedParticleData(const TSharedPtr<F
 
 	if (InRecordedData->ParticlePositionRotation.HasValidData())
 	{
-		const FVector TargetLocation = SimulationTransform.TransformPosition(InRecordedData->ParticlePositionRotation.MX);
-		const FVector CurrentLocation = SimulationTransform.TransformPosition(ParticleDataPtr && ParticleDataPtr->ParticlePositionRotation.HasValidData() ? ParticleDataPtr->ParticlePositionRotation.MX : FVector::ZeroVector);
+		const FVector TargetLocation = FVector(SimulationTransform.TransformPosition(Chaos::FVec3(InRecordedData->ParticlePositionRotation.MX)));
+		const FVector CurrentLocation = FVector(SimulationTransform.TransformPosition(Chaos::FVec3(ParticleDataPtr && ParticleDataPtr->ParticlePositionRotation.HasValidData() ? ParticleDataPtr->ParticlePositionRotation.MX : FVector::ZeroVector)));
 
-		const FQuat TargetRotation = SimulationTransform.GetRotation() * InRecordedData->ParticlePositionRotation.MR;
-		const FQuat CurrentRotation = SimulationTransform.GetRotation() * (ParticleDataPtr && ParticleDataPtr->ParticlePositionRotation.HasValidData() ? ParticleDataPtr->ParticlePositionRotation.MR : FQuat::Identity);
+		const Chaos::FRotation3 TargetParticleRotation(InRecordedData->ParticlePositionRotation.MR);
+		const Chaos::FRotation3 CurrentParticleRotation(ParticleDataPtr && ParticleDataPtr->ParticlePositionRotation.HasValidData() ? ParticleDataPtr->ParticlePositionRotation.MR : FQuat::Identity);
+		const FQuat TargetRotation = FQuat(SimulationTransform.GetRotation() * TargetParticleRotation);
+		const FQuat CurrentRotation = FQuat(SimulationTransform.GetRotation() * CurrentParticleRotation);
 
 		PendingParticleTransform.SetLocation(TargetLocation);
 		PendingParticleTransform.SetRotation(TargetRotation);

@@ -162,7 +162,7 @@ namespace Chaos
 					Pending.ParticleIndex = TransformIndex;
 					
 					// All recorded transforms are in actor space, ie relative to the Cache Manager making the recording.
-					FTransform LocalTransform = MassToLocal[TransformIndex].Inverse() * FTransform(Handle->GetR(), Handle->GetX());
+					FTransform LocalTransform = MassToLocal[TransformIndex].Inverse() * FTransform(FQuat(Handle->GetR()), FVector(Handle->GetX()));
 					FTransform ActorSpaceTransform = LocalTransform * WorldToActor;
 					Pending.PendingTransform = ActorSpaceTransform;
 				}
@@ -185,7 +185,7 @@ namespace Chaos
 					OutFrame.PendingParticleData.AddDefaulted();
 					FPendingParticleWrite& Pending = OutFrame.PendingParticleData.Last();
 					Pending.ParticleIndex = TransformIndex;
-					FTransform LocalTransform = MassToLocal[TransformIndex].Inverse() * FTransform(Handle->GetR(), Handle->GetX());
+					FTransform LocalTransform = MassToLocal[TransformIndex].Inverse() * FTransform(FQuat(Handle->GetR()), FVector(Handle->GetX()));
 					FTransform ActorSpaceTransform = LocalTransform * WorldToActor;
 					Pending.PendingTransform = ActorSpaceTransform;
 					Pending.bPendingDeactivate = true;

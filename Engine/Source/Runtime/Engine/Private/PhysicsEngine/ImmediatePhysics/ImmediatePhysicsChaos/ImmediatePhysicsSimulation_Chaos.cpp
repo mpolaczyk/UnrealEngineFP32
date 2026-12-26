@@ -1123,11 +1123,11 @@ namespace ImmediatePhysics_Chaos
 								FVec3 JointArm = FVec3(0);
 								if (JointActors[0] == Actor)
 								{
-									JointArm = Actor->GetLocalCoMTransform().InverseTransformPositionNoScale(Joint->GetConstraint()->GetSettings().ConnectorTransforms[0].GetTranslation());
+									JointArm = FVec3(Actor->GetLocalCoMTransform().InverseTransformPositionNoScale(FVector(Joint->GetConstraint()->GetSettings().ConnectorTransforms[0].GetTranslation())));
 								}
 								else if (JointActors[1] == Actor)
 								{
-									JointArm = Actor->GetLocalCoMTransform().InverseTransformPositionNoScale(Joint->GetConstraint()->GetSettings().ConnectorTransforms[1].GetTranslation());
+									JointArm = FVec3(Actor->GetLocalCoMTransform().InverseTransformPositionNoScale(FVector(Joint->GetConstraint()->GetSettings().ConnectorTransforms[1].GetTranslation())));
 								}
 								ConstraintExtents = FVec3::Max(ConstraintExtents, JointArm.GetAbs());
 							}

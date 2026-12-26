@@ -2339,10 +2339,14 @@ bool FBodyInstance::UpdateBodyScale(const FVector& InScale3D, bool bForceUpdate)
 					HalfExtents.Z = FMath::Max<FReal>((0.5f * BoxElem->Z * AdjustedScale3DAbs.Z), FCollisionShape::MinBoxExtent());
 
 					FRigidTransform3 LocalTransform = BoxElem->GetTransform() * RelativeTM;
-					LocalTransform.ScaleTranslation(AdjustedScale3D);
+					LocalTransform.ScaleTranslation(Chaos::FVec3(AdjustedScale3D));
 
 					// If not already transformed and has a rotation, must convert to transformed geometry.
-					if (bIsTransformed || (LocalTransform.GetRotation() == FQuat::Identity))
+					const bool bHasIdentityRotation = FMath::IsNearlyZero(LocalTransform.GetRotation().X)
+						&& FMath::IsNearlyZero(LocalTransform.GetRotation().Y)
+						&& FMath::IsNearlyZero(LocalTransform.GetRotation().Z)
+						&& FMath::IsNearlyEqual(LocalTransform.GetRotation().W, static_cast<FReal>(1.0));
+					if (bIsTransformed || bHasIdentityRotation)
 					{
 						// Center at origin, transform holds translation
 						const FVec3 Min = -HalfExtents;

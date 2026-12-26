@@ -442,11 +442,17 @@ void FClothingSimulationCollider::FLODData::Update(
 		TArrayView<Softs::FSolverRigidTransform3> CollisionTransforms = Solver->GetCollisionTransformsView(CollisionRangeId);
 
 		FTransform ComponentToLocalSpaceReal = ComponentTransform;
-		ComponentToLocalSpaceReal.AddToTranslation(-Solver->GetLocalSpaceLocation());
+		ComponentToLocalSpaceReal.AddToTranslation(FVector3d(
+			-static_cast<double>(Solver->GetLocalSpaceLocation().X),
+			-static_cast<double>(Solver->GetLocalSpaceLocation().Y),
+			-static_cast<double>(Solver->GetLocalSpaceLocation().Z)));
 		const FReal LocalSpaceScale = Solver->GetLocalSpaceScale();
 		check(LocalSpaceScale > UE_SMALL_NUMBER);
 		const FReal LocalSpaceScaleInv = 1. / LocalSpaceScale;
-		ComponentToLocalSpaceReal.MultiplyScale3D(FVector(LocalSpaceScaleInv));
+		ComponentToLocalSpaceReal.MultiplyScale3D(FVector3d(
+			static_cast<double>(LocalSpaceScaleInv),
+			static_cast<double>(LocalSpaceScaleInv),
+			static_cast<double>(LocalSpaceScaleInv)));
 		ComponentToLocalSpaceReal.ScaleTranslation(LocalSpaceScaleInv);
 		const Softs::FSolverTransform3 ComponentToLocalSpace(ComponentToLocalSpaceReal);  // LWC, now in local space, therefore it is safe to use the solver transform type
 	

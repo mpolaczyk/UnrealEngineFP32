@@ -199,17 +199,20 @@ protected:
 		
 		}
 
-		bool VisitOverlap(const Chaos::TSpatialVisitorData<int32>& Instance)
+		template<typename T>
+		bool VisitOverlap(const Chaos::TSpatialVisitorData<int32, T>& Instance)
 		{
 			CollectedResults.Add(Instance.Payload);
 			return true;
 		}
-		bool VisitSweep(const Chaos::TSpatialVisitorData<int32>& Instance, Chaos::FQueryFastData& CurData)
+		template<typename T>
+		bool VisitSweep(const Chaos::TSpatialVisitorData<int32, T>& Instance, Chaos::FQueryFastData& CurData)
 		{
 			check(false);
 			return true;
 		}
-		bool VisitRaycast(const Chaos::TSpatialVisitorData<int32>& Instance, Chaos::FQueryFastData& CurData)
+		template<typename T>
+		bool VisitRaycast(const Chaos::TSpatialVisitorData<int32, T>& Instance, Chaos::FQueryFastData& CurData)
 		{
 			check(false);
 			return true;

@@ -117,7 +117,7 @@ namespace ImmediatePhysics_Chaos
 			if (Dynamic && Dynamic->ObjectState() == EObjectStateType::Dynamic)
 			{
 				FReal MassInv = (ActorSetup.Mass > 0.0f) ? 1.0f / ActorSetup.Mass : 0.0f;
-				FVec3 InertiaInv = (ActorSetup.Mass > 0.0f) ? ActorSetup.Inertia.Reciprocal() : FVec3::ZeroVector;
+				FVec3 InertiaInv = (ActorSetup.Mass > 0.0f) ? FVec3(ActorSetup.Inertia.Reciprocal()) : FVec3::ZeroVector;
 				Dynamic->SetM(ActorSetup.Mass);
 				Dynamic->SetInvM(MassInv);
 				Dynamic->SetCenterOfMass(ActorSetup.CoMTransform.GetTranslation());
@@ -545,7 +545,7 @@ namespace ImmediatePhysics_Chaos
 		if (FPBDRigidParticleHandle* Rigid = Handle()->CastToRigidParticle())
 		{
 			const FRigidTransform3& PCOMTransform = FParticleUtilities::GetCoMWorldTransform(Rigid);
-			FVec3 Delta = PCOMTransform.GetTranslation() - Origin;
+			FVec3 Delta = PCOMTransform.GetTranslation() - FVec3(Origin);
 
 			const FReal Mag = Delta.Size();
 			if (Mag > Radius)

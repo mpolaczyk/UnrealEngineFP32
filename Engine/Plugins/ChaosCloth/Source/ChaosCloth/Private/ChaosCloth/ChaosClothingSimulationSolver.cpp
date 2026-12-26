@@ -53,8 +53,8 @@ bool bChaos_PreSubstepInterpolation_ISPC_Enabled = CHAOS_PRE_SUBSTEP_INTERPOLATI
 FAutoConsoleVariableRef CVarChaosPreSubstepInterpolationISPCEnabled(TEXT("p.Chaos.PreSubstepInterpolation.ISPC"), bChaos_PreSubstepInterpolation_ISPC_Enabled, TEXT("Whether to use ISPC optimization in PreSubstep"));
 #endif
 
-static_assert(sizeof(ispc::FVector3f) == sizeof(Chaos::Softs::FSolverVec3), "sizeof(ispc::FVector) != sizeof(Chaos::Softs::FSolverVec3)");
-static_assert(sizeof(ispc::FTransform3f) == sizeof(Chaos::Softs::FSolverRigidTransform3), "sizeof(ispc::FVector) != sizeof(Chaos::Softs::FSolverRigidTransform3)");
+static_assert(sizeof(ispc::FVector3f) == sizeof(Chaos::Softs::FSolverVec3), "sizeof(ispc::FVector3f) != sizeof(Chaos::Softs::FSolverVec3)");
+static_assert(sizeof(ispc::FTransform3f) == sizeof(Chaos::Softs::FSolverRigidTransform3), "sizeof(ispc::FTransform3f) != sizeof(Chaos::Softs::FSolverRigidTransform3)");
 #endif
 
 namespace Chaos
@@ -1651,13 +1651,21 @@ void FClothingSimulationSolver::AddExternalForces(uint32 GroupId, bool bUseLegac
 				const TArray<FVector>& LinearVelocities = PerSolverField.GetOutputResults(EFieldCommandOutputType::LinearVelocity);
 				if (!LinearVelocities.IsEmpty())
 				{
-					Forces += LinearVelocities[Index] * Particles.M(Index) / Dt;
+					const FVector3d& LinearVelocity = LinearVelocities[Index];
+					Forces += FVec3(
+						static_cast<Chaos::FReal>(LinearVelocity.X) * Particles.M(Index) / Dt,
+						static_cast<Chaos::FReal>(LinearVelocity.Y) * Particles.M(Index) / Dt,
+						static_cast<Chaos::FReal>(LinearVelocity.Z) * Particles.M(Index) / Dt);
 				}
 
 				const TArray<FVector>& LinearForces = PerSolverField.GetOutputResults(EFieldCommandOutputType::LinearForce);
 				if (!LinearForces.IsEmpty())
 				{
-					Forces += LinearForces[Index];
+					const FVector3d& LinearForce = LinearForces[Index];
+					Forces += FVec3(
+						static_cast<Chaos::FReal>(LinearForce.X),
+						static_cast<Chaos::FReal>(LinearForce.Y),
+						static_cast<Chaos::FReal>(LinearForce.Z));
 				}
 
 				if (bHasFictitiousForces)
@@ -2080,7 +2088,10 @@ void FClothingSimulationSolver::UpdateSolverField()
 					for (int32 LocalParticleIndex = 0; LocalParticleIndex < Particles.GetRangeSize(); ++LocalParticleIndex)
 					{
 						const int32 GlobalParticleIndex = LocalParticleIndex + Particles.GetOffset();
-						SamplePositions[GlobalParticleIndex] = LocalSpaceScale * FVector(Particles.X(LocalParticleIndex)) + LocalSpaceLocation;
+						SamplePositions[GlobalParticleIndex] = FVector3d(
+							static_cast<double>(LocalSpaceScale) * static_cast<double>(Particles.X(LocalParticleIndex).X) + static_cast<double>(LocalSpaceLocation.X),
+							static_cast<double>(LocalSpaceScale) * static_cast<double>(Particles.X(LocalParticleIndex).Y) + static_cast<double>(LocalSpaceLocation.Y),
+							static_cast<double>(LocalSpaceScale) * static_cast<double>(Particles.X(LocalParticleIndex).Z) + static_cast<double>(LocalSpaceLocation.Z));
 						SampleIndices[SampleIndex] = FFieldContextIndex(GlobalParticleIndex, SampleIndex);
 						++SampleIndex;
 					}
@@ -2099,7 +2110,10 @@ void FClothingSimulationSolver::UpdateSolverField()
 			PBDEvolution->ParticlesActiveView().SequentialFor(
 				[this, &SamplePositions, &SampleIndices, &SampleIndex](Softs::FSolverParticles& Particles, int32 ParticleIndex)
 			{
-				SamplePositions[ParticleIndex] = LocalSpaceScale * FVector(Particles.X(ParticleIndex)) + LocalSpaceLocation;
+				SamplePositions[ParticleIndex] = FVector3d(
+					static_cast<double>(LocalSpaceScale) * static_cast<double>(Particles.X(ParticleIndex).X) + static_cast<double>(LocalSpaceLocation.X),
+					static_cast<double>(LocalSpaceScale) * static_cast<double>(Particles.X(ParticleIndex).Y) + static_cast<double>(LocalSpaceLocation.Y),
+					static_cast<double>(LocalSpaceScale) * static_cast<double>(Particles.X(ParticleIndex).Z) + static_cast<double>(LocalSpaceLocation.Z));
 				SampleIndices[SampleIndex] = FFieldContextIndex(ParticleIndex, SampleIndex);
 				++SampleIndex;
 			});
@@ -2416,7 +2430,10 @@ FBoxSphereBounds FClothingSimulationSolver::CalculateBounds() const
 
 		if (BoundingBox.IsEmpty())
 		{
-			return FBoxSphereBounds(LocalSpaceLocation, FVector(0.f), 0.f);
+			return FBoxSphereBounds(
+				FVector3d(static_cast<double>(LocalSpaceLocation.X), static_cast<double>(LocalSpaceLocation.Y), static_cast<double>(LocalSpaceLocation.Z)),
+				FVector3d::ZeroVector,
+				0.f);
 		}
 
 		// Calculate (squared) radius
@@ -2450,7 +2467,15 @@ FBoxSphereBounds FClothingSimulationSolver::CalculateBounds() const
 		}
 
 		// Update bounds with this cloth
-		return FBoxSphereBounds(LocalSpaceLocation + LocalSpaceScale * BoundingBox.Center(), LocalSpaceScale * FVector(BoundingBox.Extents() * 0.5f), LocalSpaceScale * FMath::Sqrt(SquaredRadius));
+		const FVector3d BoundsOrigin(
+			static_cast<double>(LocalSpaceLocation.X) + static_cast<double>(LocalSpaceScale) * static_cast<double>(BoundingBox.Center().X),
+			static_cast<double>(LocalSpaceLocation.Y) + static_cast<double>(LocalSpaceScale) * static_cast<double>(BoundingBox.Center().Y),
+			static_cast<double>(LocalSpaceLocation.Z) + static_cast<double>(LocalSpaceScale) * static_cast<double>(BoundingBox.Center().Z));
+		const FVector3d BoundsExtent(
+			static_cast<double>(LocalSpaceScale) * static_cast<double>(BoundingBox.Extents().X) * 0.5,
+			static_cast<double>(LocalSpaceScale) * static_cast<double>(BoundingBox.Extents().Y) * 0.5,
+			static_cast<double>(LocalSpaceScale) * static_cast<double>(BoundingBox.Extents().Z) * 0.5);
+		return FBoxSphereBounds(BoundsOrigin, BoundsExtent, static_cast<double>(LocalSpaceScale) * FMath::Sqrt(static_cast<double>(SquaredRadius)));
 	}
 	else
 	{
@@ -2519,10 +2544,21 @@ FBoxSphereBounds FClothingSimulationSolver::CalculateBounds() const
 			}
 
 			// Update bounds with this cloth
-			return FBoxSphereBounds(LocalSpaceLocation + LocalSpaceScale * BoundingBox.Center(), LocalSpaceScale * FVector(BoundingBox.Extents() * 0.5f), LocalSpaceScale * FMath::Sqrt(SquaredRadius));
+			const FVector3d BoundsOrigin(
+				static_cast<double>(LocalSpaceLocation.X) + static_cast<double>(LocalSpaceScale) * static_cast<double>(BoundingBox.Center().X),
+				static_cast<double>(LocalSpaceLocation.Y) + static_cast<double>(LocalSpaceScale) * static_cast<double>(BoundingBox.Center().Y),
+				static_cast<double>(LocalSpaceLocation.Z) + static_cast<double>(LocalSpaceScale) * static_cast<double>(BoundingBox.Center().Z));
+			const FVector3d BoundsExtent(
+				static_cast<double>(LocalSpaceScale) * static_cast<double>(BoundingBox.Extents().X) * 0.5,
+				static_cast<double>(LocalSpaceScale) * static_cast<double>(BoundingBox.Extents().Y) * 0.5,
+				static_cast<double>(LocalSpaceScale) * static_cast<double>(BoundingBox.Extents().Z) * 0.5);
+			return FBoxSphereBounds(BoundsOrigin, BoundsExtent, static_cast<double>(LocalSpaceScale) * FMath::Sqrt(static_cast<double>(SquaredRadius)));
 		}
 
-		return FBoxSphereBounds(LocalSpaceLocation, FVector(0.f), 0.f);
+		return FBoxSphereBounds(
+			FVector3d(static_cast<double>(LocalSpaceLocation.X), static_cast<double>(LocalSpaceLocation.Y), static_cast<double>(LocalSpaceLocation.Z)),
+			FVector3d::ZeroVector,
+			0.f);
 	}
 }
 

@@ -10,7 +10,12 @@ float FSplineKeyCacheGrid::GetClosestSplineKey(const FBuoyancyWaterSplineData& W
 	LLM_SCOPE_BYTAG(BuoyancyParticleDataTag);
 
 	// Convert the world position into a position local to the water spline
-	const FVector LocalPosition = WaterSplineData.Transform.InverseTransformPosition(WorldPosition);
+	#if UE_FP32_CHAOS_REAL
+		const FVector3f WorldPositionForSpline(static_cast<float>(WorldPosition.X), static_cast<float>(WorldPosition.Y), static_cast<float>(WorldPosition.Z));
+	#else
+		const FVector3d WorldPositionForSpline(static_cast<double>(WorldPosition.X), static_cast<double>(WorldPosition.Y), static_cast<double>(WorldPosition.Z));
+	#endif
+		const auto LocalPosition = WaterSplineData.Transform.InverseTransformPosition(WorldPositionForSpline);
 
 	// Get the grid corresponding with this particular spline
 	TMap<Chaos::TVec3<int32>, float>& CacheMap = SplineKeyCache.FindOrAdd(&WaterSplineData);
@@ -34,7 +39,7 @@ float FSplineKeyCacheGrid::GetClosestSplineKey(const FBuoyancyWaterSplineData& W
 
 		// If there's no cached value in this grid coordinate, compute the
 		// location of the center of the cell and get the spline key.
-		const FVector LocalPos = GetLocalPos(CacheKey);
+		const FVector LocalPos(GetLocalPos(CacheKey));
 		float DistanceSq;
 		const float SplineKey = WaterSplineData.Position.FindNearest(LocalPos, DistanceSq);
 		CacheMap.Add(CacheKey) = SplineKey;
@@ -55,7 +60,7 @@ void FSplineKeyCacheGrid::ForEachSplineKey(const TFunction<void(const FBuoyancyW
 		{
 			for (const TPair<Chaos::TVec3<int32>, float> &KeyPair : SplinePair.Value)
 			{
-				Lambda(*SplineData, GetLocalPos(KeyPair.Key), KeyPair.Value);
+				Lambda(*SplineData, FVector(GetLocalPos(KeyPair.Key)), KeyPair.Value);
 			}
 		}
 	}
@@ -93,7 +98,7 @@ SIZE_T FSplineKeyCacheGrid::GetAllocatedSize() const
 	return SplineKeyCache.GetAllocatedSize();
 }
 
-Chaos::TVec3<int32> FSplineKeyCacheGrid::GetCacheKey(const FVector& LocalPos) const
+Chaos::TVec3<int32> FSplineKeyCacheGrid::GetCacheKey(const FVector3f& LocalPos) const
 {
 	const float GridSizeInv = 1.f / GridSize;
 	return Chaos::TVec3<int32>(
@@ -102,9 +107,18 @@ Chaos::TVec3<int32> FSplineKeyCacheGrid::GetCacheKey(const FVector& LocalPos) co
 		FMath::FloorToInt32(LocalPos.Z * GridSizeInv));
 }
 
-FVector FSplineKeyCacheGrid::GetLocalPos(const Chaos::TVec3<int32>& CacheKey) const
+Chaos::TVec3<int32> FSplineKeyCacheGrid::GetCacheKey(const FVector3d& LocalPos) const
 {
-	return FVector(
+	const double GridSizeInv = 1.0 / static_cast<double>(GridSize);
+	return Chaos::TVec3<int32>(
+		FMath::FloorToInt32(LocalPos.X * GridSizeInv),
+		FMath::FloorToInt32(LocalPos.Y * GridSizeInv),
+		FMath::FloorToInt32(LocalPos.Z * GridSizeInv));
+}
+
+FVector3f FSplineKeyCacheGrid::GetLocalPos(const Chaos::TVec3<int32>& CacheKey) const
+{
+	return FVector3f(
 		((float)CacheKey[0] + .5f) * GridSize,
 		((float)CacheKey[1] + .5f) * GridSize,
 		((float)CacheKey[2] + .5f) * GridSize);

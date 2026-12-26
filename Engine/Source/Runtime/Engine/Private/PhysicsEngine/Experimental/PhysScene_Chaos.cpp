@@ -1066,7 +1066,9 @@ FORCEINLINE void FPhysScene_Chaos::HandleEachCollisionEvent(const TArray<int32>&
 		FCollisionNotifyInfo& NotifyInfo = GetPendingCollisionForContactPair(PhysicsProxy0, PhysicsProxy1, CollisionDataItem.SolverTime, bNewEntry);
 
 		// #note: we only notify on the first contact, though we will still accumulate the impulse data from subsequent contacts
-		const FVector NormalImpulse = FVector::DotProduct(CollisionDataItem.AccumulatedImpulse, CollisionDataItem.Normal) * CollisionDataItem.Normal;	// project impulse along normal
+		const FVector AccumulatedImpulse(CollisionDataItem.AccumulatedImpulse);
+		const FVector ContactNormal(CollisionDataItem.Normal);
+		const FVector NormalImpulse = FVector::DotProduct(AccumulatedImpulse, ContactNormal) * ContactNormal;	// project impulse along normal
 		const FVector FrictionImpulse = FVector(CollisionDataItem.AccumulatedImpulse) - NormalImpulse; // friction is component not along contact normal
 		NotifyInfo.RigidCollisionData.TotalNormalImpulse += NormalImpulse;
 		NotifyInfo.RigidCollisionData.TotalFrictionImpulse += FrictionImpulse;
@@ -2556,14 +2558,14 @@ void FPhysScene_Chaos::OnSyncBodies(Chaos::FPhysicsSolverBase* Solver)
 					bool bPendingMove = false;
 					FRigidTransform3 NewTransform(DirtyParticle->X(), DirtyParticle->R());
 
-					if (!NewTransform.EqualsNoScale(OwnerComponent->GetComponentTransform()))
+					if (!UE::Math::TTransform<float>(NewTransform).EqualsNoScale(UE::Math::TTransform<float>(OwnerComponent->GetComponentTransform())))
 					{
 						if (BodyInstance->InstanceBodyIndex == INDEX_NONE)
 						{
 
 							bPendingMove = true;
-							const FVector MoveBy = NewTransform.GetLocation() - OwnerComponent->GetComponentTransform().GetLocation();
-							const FQuat NewRotation = NewTransform.GetRotation();
+							const FVector MoveBy = FVector(NewTransform.GetLocation()) - FVector(OwnerComponent->GetComponentTransform().GetLocation());
+							const FQuat NewRotation = FQuat(static_cast<double>(NewTransform.GetRotation().X), static_cast<double>(NewTransform.GetRotation().Y), static_cast<double>(NewTransform.GetRotation().Z), static_cast<double>(NewTransform.GetRotation().W));
 							PendingTransforms.Add(FPhysScenePendingComponentTransform_Chaos(OwnerComponent, MoveBy, NewRotation, Proxy->GetWakeEvent()));
 
 						}
@@ -2662,11 +2664,12 @@ void FPhysScene_Chaos::OnSyncBodies(Chaos::FPhysicsSolverBase* Solver)
 				const FRigidTransform3 NewTransform(DirtyParticle->X(), DirtyParticle->R());
 
 				bool bHasMoved = false;
-				if (!NewTransform.EqualsNoScale(ParentComponent->GetComponentTransform()))
+				if (!UE::Math::TTransform<float>(NewTransform).EqualsNoScale(UE::Math::TTransform<float>(ParentComponent->GetComponentTransform())))
 				{
 					bHasMoved = true;
-					const FVector MoveBy = NewTransform.GetLocation() - ParentComponent->GetComponentTransform().GetLocation();
-					PendingTransforms.Add(FPhysScenePendingComponentTransform_Chaos(ParentComponent, MoveBy, NewTransform.GetRotation(), DirtyParticle->GetWakeEvent()));
+					const FVector MoveBy = FVector(NewTransform.GetLocation()) - FVector(ParentComponent->GetComponentTransform().GetLocation());
+					const FQuat NewRotation(static_cast<double>(NewTransform.GetRotation().X), static_cast<double>(NewTransform.GetRotation().Y), static_cast<double>(NewTransform.GetRotation().Z), static_cast<double>(NewTransform.GetRotation().W));
+					PendingTransforms.Add(FPhysScenePendingComponentTransform_Chaos(ParentComponent, MoveBy, NewRotation, DirtyParticle->GetWakeEvent()));
 				}
 
 				if (DirtyParticle->GetWakeEvent() != Chaos::EWakeEventEntry::None && !bHasMoved)

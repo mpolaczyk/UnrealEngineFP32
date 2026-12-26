@@ -35,7 +35,9 @@ void FChaosTrailingEventFilter::FilterEvents(const FTransform& ChaosComponentTra
 
 			if (MaxDistanceSquared > 0.0f)
 			{
-				float DistSquared = FVector::DistSquared(TrailingData.Location, ChaosComponentTransform.GetLocation());
+				const FVector3d TrailingLocation(TrailingData.Location.X, TrailingData.Location.Y, TrailingData.Location.Z);
+				const FVector3d ComponentLocation(ChaosComponentTransform.GetLocation().X, ChaosComponentTransform.GetLocation().Y, ChaosComponentTransform.GetLocation().Z);
+				float DistSquared = FVector3d::DistSquared(TrailingLocation, ComponentLocation);
 				if (DistSquared > MaxDistanceSquared)
 				{
 					continue;
@@ -43,9 +45,9 @@ void FChaosTrailingEventFilter::FilterEvents(const FTransform& ChaosComponentTra
 			}
 
 			FChaosTrailingEventData NewData;
-			NewData.Location = TrailingData.Location;
-			NewData.Velocity = TrailingData.Velocity;
-			NewData.AngularVelocity = TrailingData.AngularVelocity;
+			NewData.Location = FVector(TrailingData.Location.X, TrailingData.Location.Y, TrailingData.Location.Z);
+			NewData.Velocity = FVector(TrailingData.Velocity.X, TrailingData.Velocity.Y, TrailingData.Velocity.Z);
+			NewData.AngularVelocity = FVector(TrailingData.AngularVelocity.X, TrailingData.AngularVelocity.Y, TrailingData.AngularVelocity.Z);
 			NewData.Mass = TrailingData.Mass;
 #if TODO_MAKE_A_BLUEPRINT_WAY_TO_ACCESS_PARTICLES
 			NewData.ParticleIndex = TrailingData.Particle;
