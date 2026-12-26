@@ -37,16 +37,18 @@ CSV_DECLARE_CATEGORY_MODULE_EXTERN(ENGINE_API, Animation);
 
 namespace UE::Chaos::ClothAsset
 {
-#if INTEL_ISPC && !UE_BUILD_SHIPPING
+#if INTEL_ISPC
 	static_assert(sizeof(ispc::FVector3f) == sizeof(FVector3f), "sizeof(ispc::FVector3f) != sizeof(FVector3f)");
 #if UE_FP32_CHAOS_REAL
-	static_assert(sizeof(ispc::FVector3f) == 12, "Unexpected ISPC float vector size");
+	static_assert(sizeof(ispc::FTransform3f) == sizeof(::Chaos::FRigidTransform3), "ISPC and Chaos float transform layouts differ");
 #else
 	static_assert(sizeof(ispc::FTransform) == sizeof(::Chaos::FRigidTransform3), "sizeof(ispc::FTransform) != sizeof(::Chaos::FRigidTransform3)");
 #endif
 
+#if !UE_BUILD_SHIPPING
 	bool bTransformClothSimulData_ISPC_Enabled = CHAOS_TRANSFORM_CLOTH_SIMUL_DATA_ISPC_ENABLED_DEFAULT;
 	FAutoConsoleVariableRef CVarTransformClothSimukDataISPCEnabled(TEXT("p.ChaosClothAsset.TransformClothSimulData.ISPC"), bTransformClothSimulData_ISPC_Enabled, TEXT("Whether to use ISPC optimizations when transforming simulation data back to reference bone space."));
+#endif
 #endif
 
 	float DeltaTimeDecay = 0.03f;
@@ -961,12 +963,17 @@ namespace UE::Chaos::ClothAsset
 				check(sizeof(ispc::FVector3f) == Data.Positions.GetTypeSize());
 				check(sizeof(ispc::FVector3f) == Data.Normals.GetTypeSize());
 
+#if UE_FP32_CHAOS_REAL
+				const ispc::FTransform3f& ISPCReferenceSpaceTransform = (const ispc::FTransform3f&)ReferenceSpaceTransform;
+#else
+				const ispc::FTransform& ISPCReferenceSpaceTransform = (const ispc::FTransform&)ReferenceSpaceTransform;
+#endif
 				if (bSimulationDataCheckFinite)
 				{
 					bSimDataIsFinite = ispc::TransformClothSimulDataAndCheckFinite(
 						(ispc::FVector3f*)Data.Positions.GetData(),
 						(ispc::FVector3f*)Data.Normals.GetData(),
-						(ispc::FTransform&)ReferenceSpaceTransform,
+						ISPCReferenceSpaceTransform,
 						LocalSpaceScale,
 						Data.Positions.Num());
 				}
@@ -975,7 +982,7 @@ namespace UE::Chaos::ClothAsset
 					ispc::TransformClothSimulData(
 						(ispc::FVector3f*)Data.Positions.GetData(),
 						(ispc::FVector3f*)Data.Normals.GetData(),
-						(ispc::FTransform&)ReferenceSpaceTransform,
+						ISPCReferenceSpaceTransform,
 						LocalSpaceScale,
 						Data.Positions.Num());
 				}

@@ -1,0 +1,30 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+// Use of this file is governed by the Unreal Engine End User License Agreement in LICENSE.txt (https://www.unrealengine.com/eula), unless a custom license from Epic governs your use.
+
+#ifndef CHAOS_CLOTH_SIMULATION_DATA_ISPH
+#define CHAOS_CLOTH_SIMULATION_DATA_ISPH
+
+#include "Misc/FP32Config.h"
+#include "Math/Vector.isph"
+#include "Math/Quat.isph"
+#include "Math/Transform.isph"
+
+#if UE_FP32_CHAOS_REAL
+#define FClothSimReal float
+#define FClothSimVector FVector3f
+#define FClothSimVector4 FVector4f
+#define FClothSimTransform FTransform3f
+#define CLOTH_SIM_SMALL_NUMBER FLOAT_SMALL_NUMBER
+#define ClothToSimVector(Value) (Value)
+#define ClothToFloatVector(Value) (Value)
+#else
+#define FClothSimReal double
+#define FClothSimVector FVector
+#define FClothSimVector4 FVector4
+#define FClothSimTransform FTransform
+#define CLOTH_SIM_SMALL_NUMBER SMALL_NUMBER
+#define ClothToSimVector(Value) ConvertVector3fTo3Native(Value)
+#define ClothToFloatVector(Value) ConvertVector3NativeTo3f(Value)
+#endif
+
+#endif

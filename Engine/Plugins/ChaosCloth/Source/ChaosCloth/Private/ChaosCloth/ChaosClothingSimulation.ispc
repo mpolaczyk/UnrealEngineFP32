@@ -3,40 +3,29 @@
 
 #define EXPLICIT_VECTOR4 1
 
-#include "Math/Vector.isph"
-#include "Math/Quat.isph"
-#include "Math/Transform.isph"
+#include "ChaosCloth/ClothSimulationData.isph"
 
 export void GetClothingSimulationData(uniform FVector3f Positions[],
-									uniform FVector3f Normals[],
-									const uniform FTransform3f &ReferenceSpaceTransform,
-									const uniform FVector3f &LocalSpaceLocation,
-									const uniform float LocalSpaceScale,
-									const uniform int NumPositions)
+									  uniform FVector3f Normals[],
+									  const uniform FClothSimTransform &ReferenceSpaceTransform,
+									  const uniform FClothSimVector &LocalSpaceLocation,
+									  const uniform FClothSimReal LocalSpaceScale,
+									  const uniform int NumPositions)
 {
-	const uniform FVector4f RotationInverse = QuatInverse(ReferenceSpaceTransform.Rotation);
-	const uniform FVector3f Translation = SetVector(ReferenceSpaceTransform.Translation);
-	const uniform FVector3f SafeReciprocal = TransformGetSafeScaleReciprocal(SetVector(ReferenceSpaceTransform.Scale3D), FLOAT_SMALL_NUMBER);
+	const uniform FClothSimVector4 RotationInverse = QuatInverse(ReferenceSpaceTransform.Rotation);
+	const uniform FClothSimVector Translation = SetVector(ReferenceSpaceTransform.Translation);
+	const uniform FClothSimVector SafeReciprocal = TransformGetSafeScaleReciprocal(SetVector(ReferenceSpaceTransform.Scale3D), CLOTH_SIM_SMALL_NUMBER);
 
 	foreach(i = 0 ... NumPositions)
 	{
 		const uniform int Index = extract(i, 0);
-		const FVector3f PositionFloat = VectorLoad(&Positions[Index]);
-		const FVector3f NormalFloat = VectorLoad(&Normals[Index]);
+		const FClothSimVector Position = ClothToSimVector(VectorLoad(&Positions[Index]));
+		const FClothSimVector Normal = ClothToSimVector(VectorLoad(&Normals[Index]) * -FLOAT_ONE);
+		const FClothSimVector TranslatedPosition = LocalSpaceScale * Position + LocalSpaceLocation - Translation;
+		const FClothSimVector OutPosition = VectorQuaternionRotateVector(RotationInverse, TranslatedPosition) * SafeReciprocal;
+		const FClothSimVector OutNormal = VectorQuaternionRotateVector(RotationInverse, Normal) * SafeReciprocal;
 
-		const FVector3f InputPositionVector = LocalSpaceScale * PositionFloat + LocalSpaceLocation;
-
-		const FVector3f InputNormalVectorFloat = NormalFloat * -FLOAT_ONE;
-
-		const FVector3f TranslatedPosition = InputPositionVector - Translation;
-
-		const FVector3f VRPosition = VectorQuaternionRotateVector(RotationInverse, TranslatedPosition);
-		const FVector3f VRNormal = VectorQuaternionRotateVector(RotationInverse, InputNormalVectorFloat);
-
-		const FVector3f OutPosition = VRPosition * SafeReciprocal;
-		const FVector3f OutNormal = VRNormal * SafeReciprocal;
-
-		VectorStore(&Positions[Index], OutPosition);
-		VectorStore(&Normals[Index], OutNormal);
+		VectorStore(&Positions[Index], ClothToFloatVector(OutPosition));
+		VectorStore(&Normals[Index], ClothToFloatVector(OutNormal));
 	}
 }

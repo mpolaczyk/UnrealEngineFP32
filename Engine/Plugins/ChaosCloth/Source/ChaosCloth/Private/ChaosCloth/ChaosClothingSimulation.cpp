@@ -49,8 +49,13 @@
 
 #if INTEL_ISPC
 static_assert(sizeof(ispc::FVector3f) == sizeof(FVector3f), "sizeof(ispc::FVector3f) != sizeof(FVector3f)");
-static_assert(sizeof(ispc::FTransform3f) == sizeof(FTransform3f), "sizeof(ispc::FTransform3f) != sizeof(FTransform3f)");
-static_assert(sizeof(ispc::FVector3f) == 12, "Unexpected ISPC float vector size");
+#if UE_FP32_CHAOS_REAL
+static_assert(sizeof(ispc::FTransform3f) == sizeof(Chaos::FRigidTransform3), "ISPC and Chaos float transform layouts differ");
+static_assert(sizeof(ispc::FVector3f) == sizeof(Chaos::FVec3), "ISPC and Chaos float vector layouts differ");
+#else
+static_assert(sizeof(ispc::FTransform) == sizeof(Chaos::FRigidTransform3), "ISPC and Chaos double transform layouts differ");
+static_assert(sizeof(ispc::FVector) == sizeof(Chaos::FVec3), "ISPC and Chaos double vector layouts differ");
+#endif
 
 #if !UE_BUILD_SHIPPING || USE_ISPC_KERNEL_CONSOLE_VARIABLES_IN_SHIPPING
 bool bChaos_GetSimData_ISPC_Enabled = CHAOS_GET_SIM_DATA_ISPC_ENABLED_DEFAULT;
@@ -803,12 +808,19 @@ void FClothingSimulation::AppendSimulationData(
 			check(sizeof(ispc::FVector3f) == Data.Positions.GetTypeSize());
 			check(sizeof(ispc::FVector3f) == Data.Normals.GetTypeSize());
 
+#if UE_FP32_CHAOS_REAL
+			const ispc::FTransform3f& ISPCReferenceSpaceTransform = (const ispc::FTransform3f&)ReferenceSpaceTransform;
+			const ispc::FVector3f& ISPCLocalSpaceLocation = (const ispc::FVector3f&)LocalSpaceLocation;
+#else
+			const ispc::FTransform& ISPCReferenceSpaceTransform = (const ispc::FTransform&)ReferenceSpaceTransform;
+			const ispc::FVector& ISPCLocalSpaceLocation = (const ispc::FVector&)LocalSpaceLocation;
+#endif
 			ispc::GetClothingSimulationData(
 				(ispc::FVector3f*)Data.Positions.GetData(),
 				(ispc::FVector3f*)Data.Normals.GetData(),
-				(ispc::FTransform3f&)ReferenceSpaceTransform,
-				(ispc::FVector3f&)LocalSpaceLocation,
-				static_cast<float>(LocalSpaceScale),
+				ISPCReferenceSpaceTransform,
+				ISPCLocalSpaceLocation,
+				LocalSpaceScale,
 				Data.Positions.Num());
 		}
 		else
